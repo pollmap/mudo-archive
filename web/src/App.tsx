@@ -1,0 +1,368 @@
+import { useEffect, useMemo, useState } from 'react';
+import type {
+  ArchiveDataset,
+  Episode,
+  OntologyAxisKey,
+  Special,
+  WatchState,
+  YouTubeLinkPlan,
+  YouTubeUrlMode,
+} from './types/archive';
+import {
+  getEpisodeById,
+  getEpisodesForSpecial,
+  getEraById,
+  getPlaylistById,
+  getSpecialById,
+  loadArchiveDataset,
+} from './lib/dataLoader';
+import {
+  getOverallCompletionStats,
+  loadWatchState,
+  resetWatchState,
+  saveWatchState,
+  toggleBookmark,
+  toggleEpisodeWatched,
+  togglePartWatched,
+} from './lib/watchStore';
+import LayoutShell, { type NavTab } from './components/LayoutShell';
+import QuickLaunchCard from './components/QuickLaunchCard';
+import OntologyExplorer, {
+  DEFAULT_EXPLORE_FILTERS,
+  type ExploreFilterState,
+} from './components/OntologyExplorer';
+import TastePicker from './components/TastePicker';
+import WatchProgressView from './components/WatchProgressView';
+import DetailDrawer from './components/DetailDrawer';
+import YouTubeGuideModal from './components/YouTubeGuideModal';
+
+const URL_MODE_STORAGE_KEY = 'mudo_archive_yt_mode_v1';
+
+function loadSavedUrlMode(): YouTubeUrlMode {
+  try {
+    const saved = window.localStorage.getItem(URL_MODE_STORAGE_KEY);
+    if (saved === 'android_intent' || saved === 'https') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access failures
+  }
+  return 'https';
+}
+
+export default function App() {
+  const [dataset, setDataset] = useState<ArchiveDataset | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [watchState, setWatchState] = useState<WatchState>(() => loadWatchState());
+  const [urlMode, setUrlMode] = useState<YouTubeUrlMode>(() => loadSavedUrlMode());
+  const [exploreFilters, setExploreFilters] = useState<ExploreFilterState>(
+    DEFAULT_EXPLORE_FILTERS
+  );
+  const [selectedEpisode, setSelectedEpisode] = useState<Episode | null>(null);
+
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [modalPlan, setModalPlan] = useState<YouTubeLinkPlan | null>(null);
+  const [modalPlanTitle, setModalPlanTitle] = useState('');
+  const [modalInitialView, setModalInitialView] = useState<'queue' | 'guide'>('guide');
+
+  const fetchDataset = async (force = false) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const loaded = await loadArchiveDataset(force);
+      setDataset(loaded);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : '아카이브 데이터를 불러오지 못했습니다.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchDataset(false);
+  }, []);
+
+  const updateWatchState = (updater: (prev: WatchState) => WatchState) => {
+    setWatchState((prev) => {
+      const next = updater(prev);
+      saveWatchState(next);
+      return next;
+    });
+  };
+
+  const handleUrlModeChange = (nextMode: YouTubeUrlMode) => {
+    setUrlMode(nextMode);
+    try {
+      window.localStorage.setItem(URL_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage access failures
+    }
+  };
+
+  const handleToggleWatched = (episode: Episode) => {
+    updateWatchState((prev) => toggleEpisodeWatched(prev, episode));
+  };
+
+  const handleTogglePartWatched = (episode: Episode, partIndex: number) => {
+    updateWatchState((prev) => togglePartWatched(prev, episode, partIndex));
+  };
+
+  const handleToggleBookmark = (episodeId: string) => {
+    updateWatchState((prev) => toggleBookmark(prev, episodeId));
+  };
+
+  const handleImportWatchState = (next: WatchState) => {
+    saveWatchState(next);
+    setWatchState(next);
+  };
+
+  const handleResetWatchState = () => {
+    const empty = resetWatchState();
+    setWatchState(empty);
+  };
+
+  const handleOpenQueueSheet = (plan: YouTubeLinkPlan, title: string) => {
+    setModalPlan(plan);
+    setModalPlanTitle(title);
+    setModalInitialView('queue');
+    setGuideModalOpen(true);
+  };
+
+  const handleOpenYouTubeGuide = () => {
+    setModalPlan(null);
+    setModalPlanTitle('');
+    setModalInitialView('guide');
+    setGuideModalOpen(true);
+  };
+
+  const handleSelectOntologyTag = (axis: OntologyAxisKey, tagId: string) => {
+    setSelectedEpisode(null);
+    setExploreFilters({
+      ...DEFAULT_EXPLORE_FILTERS,
+      viewMode: 'episodes',
+      [axis]: tagId,
+    });
+    setActiveTab('explore');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectSpecialFromDrawer = (special: Special) => {
+    if (!dataset) return;
+    const eps = getEpisodesForSpecial(special.special_id, dataset);
+    if (eps.length > 0) {
+      setSelectedEpisode(eps[0]);
+    } else {
+      setSelectedEpisode(null);
+      setExploreFilters({
+        ...DEFAULT_EXPLORE_FILTERS,
+        viewMode: 'specials',
+        query: special.title_ko,
+      });
+      setActiveTab('explore');
+    }
+  };
+
+  const overallStats = useMemo(() => {
+    if (!dataset) {
+      return {
+        watchedCount: 0,
+        totalCount: 616,
+        bookmarkedCount: watchState.bookmarked.length,
+      };
+    }
+    return getOverallCompletionStats(watchState, dataset.episodes);
+  }, [dataset, watchState]);
+
+  const selectedContext = useMemo(() => {
+    if (!dataset || !selectedEpisode) return null;
+    const era = getEraById(selectedEpisode.era_id, dataset);
+    const special = selectedEpisode.special_id
+      ? getSpecialById(selectedEpisode.special_id, dataset)
+      : undefined;
+    const specialEpisodes = special
+      ? getEpisodesForSpecial(special.special_id, dataset)
+      : [];
+    const specialPlaylist = special?.playlist_id
+      ? getPlaylistById(special.playlist_id, dataset)
+      : undefined;
+    const prevEpisode = selectedEpisode.relations.prev_episode_id
+      ? getEpisodeById(selectedEpisode.relations.prev_episode_id, dataset)
+      : undefined;
+    const nextEpisode = selectedEpisode.relations.next_episode_id
+      ? getEpisodeById(selectedEpisode.relations.next_episode_id, dataset)
+      : undefined;
+    const relatedSpecials = selectedEpisode.relations.related_special_ids
+      .map((id) => getSpecialById(id, dataset))
+      .filter((s): s is Special => Boolean(s));
+
+    return {
+      era,
+      special,
+      specialEpisodes,
+      specialPlaylist,
+      prevEpisode,
+      nextEpisode,
+      relatedSpecials,
+    };
+  }, [dataset, selectedEpisode]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F6F5F0] flex items-center justify-center p-6">
+        <div className="w-full max-w-[360px] bg-white rounded-2xl border border-[#E4E1D8] p-6 text-center space-y-3">
+          <div className="w-10 h-10 mx-auto rounded-xl bg-[#1B2E59] flex flex-col items-center justify-center">
+            <span className="text-[11px] font-extrabold text-white leading-none">무도</span>
+            <span className="mt-1 w-4 h-1 rounded-full bg-[#F4B400]" />
+          </div>
+          <p className="text-[14px] font-bold text-[#141519]">
+            무한도전 616화 아카이브를 불러오는 중입니다
+          </p>
+          <p className="text-[12px] text-[#5A5D66]">
+            온톨로지 태그와 공식 YouTube 원본 인덱스를 준비하고 있습니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !dataset) {
+    return (
+      <div className="min-h-screen bg-[#F6F5F0] flex items-center justify-center p-6">
+        <div className="w-full max-w-[360px] bg-white rounded-2xl border border-[#E4E1D8] p-6 text-center space-y-3">
+          <h1 className="text-[16px] font-extrabold text-[#141519]">
+            데이터를 불러오지 못했습니다
+          </h1>
+          <p className="text-[12px] text-[#5A5D66] leading-relaxed">
+            {loadError ?? 'data/*.json 파일을 확인해 주세요.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void fetchDataset(true)}
+            className="w-full min-h-[44px] rounded-xl bg-[#1B2E59] text-white text-[13px] font-bold"
+          >
+            다시 불러오기
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <LayoutShell
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0 });
+        }}
+        urlMode={urlMode}
+        onOpenYouTubeGuide={handleOpenYouTubeGuide}
+        watchedCount={overallStats.watchedCount}
+        totalCount={overallStats.totalCount}
+        bookmarkedCount={overallStats.bookmarkedCount}
+      >
+        {activeTab === 'home' && (
+          <QuickLaunchCard
+            dataset={dataset}
+            watchState={watchState}
+            urlMode={urlMode}
+            onOpenDetail={setSelectedEpisode}
+            onOpenQueueSheet={handleOpenQueueSheet}
+            onOpenYouTubeGuide={handleOpenYouTubeGuide}
+            onGoExploreSpecials={() => {
+              setExploreFilters({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials' });
+              setActiveTab('explore');
+            }}
+            onGoExploreBeginner={() => {
+              setExploreFilters({
+                ...DEFAULT_EXPLORE_FILTERS,
+                viewMode: 'episodes',
+                viewing_context: 'first_timer_pick',
+              });
+              setActiveTab('explore');
+            }}
+            onGoTaste={() => setActiveTab('taste')}
+          />
+        )}
+
+        {activeTab === 'explore' && (
+          <OntologyExplorer
+            dataset={dataset}
+            watchState={watchState}
+            urlMode={urlMode}
+            filters={exploreFilters}
+            onFiltersChange={setExploreFilters}
+            onOpenDetail={setSelectedEpisode}
+            onToggleWatched={handleToggleWatched}
+            onToggleBookmark={handleToggleBookmark}
+            onOpenQueueSheet={handleOpenQueueSheet}
+          />
+        )}
+
+        {activeTab === 'taste' && (
+          <TastePicker
+            dataset={dataset}
+            watchState={watchState}
+            urlMode={urlMode}
+            onOpenDetail={setSelectedEpisode}
+            onOpenQueueSheet={handleOpenQueueSheet}
+          />
+        )}
+
+        {activeTab === 'progress' && (
+          <WatchProgressView
+            dataset={dataset}
+            watchState={watchState}
+            urlMode={urlMode}
+            onOpenDetail={setSelectedEpisode}
+            onToggleBookmark={handleToggleBookmark}
+            onImportWatchState={handleImportWatchState}
+            onResetWatchState={handleResetWatchState}
+            onOpenQueueSheet={handleOpenQueueSheet}
+          />
+        )}
+      </LayoutShell>
+
+      {/* Episode Detail Bottom Sheet */}
+      {selectedEpisode && selectedContext && (
+        <DetailDrawer
+          episode={selectedEpisode}
+          era={selectedContext.era}
+          special={selectedContext.special}
+          specialEpisodes={selectedContext.specialEpisodes}
+          specialPlaylist={selectedContext.specialPlaylist}
+          prevEpisode={selectedContext.prevEpisode}
+          nextEpisode={selectedContext.nextEpisode}
+          relatedSpecials={selectedContext.relatedSpecials}
+          ontology={dataset.ontology}
+          watchState={watchState}
+          urlMode={urlMode}
+          onClose={() => setSelectedEpisode(null)}
+          onSelectEpisode={setSelectedEpisode}
+          onSelectSpecial={handleSelectSpecialFromDrawer}
+          onToggleWatched={handleToggleWatched}
+          onTogglePartWatched={handleTogglePartWatched}
+          onToggleBookmark={handleToggleBookmark}
+          onSelectOntologyTag={handleSelectOntologyTag}
+          onOpenQueueSheet={handleOpenQueueSheet}
+        />
+      )}
+
+      {/* Mobile YouTube Guide + >50-Video Batch Queue Sheet */}
+      <YouTubeGuideModal
+        isOpen={guideModalOpen}
+        onClose={() => setGuideModalOpen(false)}
+        urlMode={urlMode}
+        onUrlModeChange={handleUrlModeChange}
+        activePlan={modalPlan}
+        activePlanTitle={modalPlanTitle}
+        initialView={modalInitialView}
+      />
+    </>
+  );
+}

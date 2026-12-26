@@ -1,0 +1,969 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Filter,
+  ListVideo,
+  Play,
+  RotateCcw,
+  Search,
+  Tv,
+} from 'lucide-react';
+import type {
+  ArchiveDataset,
+  Episode,
+  OntologyAxisKey,
+  Special,
+  WatchState,
+  YouTubeLinkPlan,
+  YouTubeUrlMode,
+} from '../types/archive';
+import { getEpisodesForSpecial } from '../lib/dataLoader';
+import { isOriginalFullStatus } from '../lib/tasteEngine';
+import { buildSpecialLinkPlan, buildEpisodeQueuePlan } from '../lib/youtubeLinker';
+import {
+  getEpisodeWatchStatus,
+  getWatchedEpisodeIdSet,
+  getWatchedPartKeySet,
+  isEpisodeBookmarked,
+} from '../lib/watchStore';
+import EpisodeCard, {
+  AvailabilityBadge,
+  buildOntologyLabelMap,
+  formatDurationKo,
+} from './EpisodeCard';
+import {
+  SpecialThumbnailCollage,
+  ThumbnailImage,
+  getEpisodeThumbnailUrls,
+} from './ThumbnailImage';
+
+export type ExploreViewMode = 'specials' | 'episodes' | 'ontology';
+export type SpecialScopeFilter = 'all' | 'multi' | 'single';
+export type SpecialSortMode = 'chronological' | 'newest' | 'episode_count';
+
+export interface ExploreFilterState {
+  viewMode: ExploreViewMode;
+  query: string;
+  eraId: string;
+  format: string;
+  themes: string;
+  members_focus: string;
+  mood: string;
+  viewing_context: string;
+  intensity: string;
+  onlyFullAvailable: boolean;
+  onlyUnwatched: boolean;
+  onlyBookmarked: boolean;
+  specialScope?: SpecialScopeFilter;
+  specialSort?: SpecialSortMode;
+}
+
+export const DEFAULT_EXPLORE_FILTERS: ExploreFilterState = {
+  viewMode: 'specials',
+  query: '',
+  eraId: '',
+  format: '',
+  themes: '',
+  members_focus: '',
+  mood: '',
+  viewing_context: '',
+  intensity: '',
+  onlyFullAvailable: false,
+  onlyUnwatched: false,
+  onlyBookmarked: false,
+  specialScope: 'all',
+  specialSort: 'chronological',
+};
+
+interface OntologyExplorerProps {
+  dataset: ArchiveDataset;
+  watchState: WatchState;
+  urlMode: YouTubeUrlMode;
+  filters: ExploreFilterState;
+  onFiltersChange: (next: ExploreFilterState) => void;
+  onOpenDetail: (episode: Episode) => void;
+  onToggleWatched: (episode: Episode) => void;
+  onToggleBookmark: (episodeId: string) => void;
+  onOpenQueueSheet: (plan: YouTubeLinkPlan, title: string) => void;
+}
+
+const PAGE_SIZE = 30;
+
+const AXIS_SECTIONS: Array<{ key: OntologyAxisKey; title: string; subtitle: string }> = [
+  { key: 'format', title: '장르 · 포맷', subtitle: '추격전, 가요제, 무한상사, 장기 프로젝트 등' },
+  { key: 'themes', title: '소재 · 테마', subtitle: '두뇌싸움, 레트로, 패러디, 먹방, 역사' },
+  { key: 'members_focus', title: '핵심 멤버 · 조합', subtitle: '하와수, 사기꾼 라인, 개인 활약 및 단체 케미' },
+  { key: 'mood', title: '분위기 · 감성', subtitle: '도파민, 밥친구, 대환장 병맛, 감동, 추억' },
+  { key: 'viewing_context', title: '시청 상황 · 호흡', subtitle: '단발 1화, 주말 정주행, 새벽, 입문 추천' },
+  { key: 'intensity', title: '몰입도', subtitle: '틀어두기 좋음부터 고몰입 추리까지' },
+];
+
+function matchesOntologyFilters(
+  ontology: Episode['ontology'],
+  filters: ExploreFilterState
+): boolean {
+  if (filters.format && !ontology.format.includes(filters.format)) return false;
+  if (filters.themes && !ontology.themes.includes(filters.themes)) return false;
+  if (filters.members_focus && !ontology.members_focus.includes(filters.members_focus)) return false;
+  if (filters.mood && !ontology.mood.includes(filters.mood)) return false;
+  if (filters.viewing_context && !ontology.viewing_context.includes(filters.viewing_context)) {
+    return false;
+  }
+  if (filters.intensity && ontology.intensity !== filters.intensity) return false;
+  return true;
+}
+
+export default function OntologyExplorer({
+  dataset,
+  watchState,
+  urlMode,
+  filters,
+  onFiltersChange,
+  onOpenDetail,
+  onToggleWatched,
+  onToggleBookmark,
+  onOpenQueueSheet,
+}: OntologyExplorerProps) {
+  const [showFilters, setShowFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [expandedSpecialId, setExpandedSpecialId] = useState<string | null>(null);
+  const [specialScope, setSpecialScope] = useState<SpecialScopeFilter>(
+    filters.specialScope ?? 'all'
+  );
+  const [specialSort, setSpecialSort] = useState<SpecialSortMode>(
+    filters.specialSort ?? 'chronological'
+  );
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [filters, specialScope, specialSort]);
+
+  useEffect(() => {
+    if (filters.specialScope !== undefined) {
+      setSpecialScope(filters.specialScope);
+    }
+  }, [filters.specialScope]);
+
+  useEffect(() => {
+    if (filters.specialSort !== undefined) {
+      setSpecialSort(filters.specialSort);
+    }
+  }, [filters.specialSort]);
+
+  const tagLabelMap = useMemo(() => buildOntologyLabelMap(dataset.ontology), [dataset.ontology]);
+  const eraById = useMemo(
+    () => new Map(dataset.eras.map((e) => [e.era_id, e])),
+    [dataset.eras]
+  );
+  const specialById = useMemo(
+    () => new Map(dataset.specials.map((s) => [s.special_id, s])),
+    [dataset.specials]
+  );
+  const watchedSet = useMemo(() => getWatchedEpisodeIdSet(watchState), [watchState]);
+  const watchedPartKeySet = useMemo(() => getWatchedPartKeySet(watchState), [watchState]);
+
+  const activeAxisFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.eraId) count += 1;
+    if (filters.format) count += 1;
+    if (filters.themes) count += 1;
+    if (filters.members_focus) count += 1;
+    if (filters.mood) count += 1;
+    if (filters.viewing_context) count += 1;
+    if (filters.intensity) count += 1;
+    return count;
+  }, [filters]);
+
+  const normalizedQuery = filters.query.trim().toLowerCase();
+
+  // Filtered Episodes
+  const filteredEpisodes = useMemo(() => {
+    return dataset.episodes.filter((ep) => {
+      if (filters.eraId && ep.era_id !== filters.eraId) return false;
+      if (!matchesOntologyFilters(ep.ontology, filters)) return false;
+      if (filters.onlyFullAvailable && !isOriginalFullStatus(ep.youtube.availability_status)) {
+        return false;
+      }
+      if (filters.onlyUnwatched && getEpisodeWatchStatus(watchState, ep.episode_id) === 'watched') {
+        return false;
+      }
+      if (filters.onlyBookmarked && !isEpisodeBookmarked(watchState, ep.episode_id)) {
+        return false;
+      }
+
+      if (normalizedQuery) {
+        const spTitle = ep.special_id ? specialById.get(ep.special_id)?.title_ko ?? '' : '';
+        const haystack = [
+          ep.title_ko,
+          ep.title_en,
+          ep.synopsis_ko,
+          spTitle,
+          String(ep.episode_number),
+          String(ep.global_number),
+          ep.air_date,
+          ...ep.cast_members,
+          ...ep.guests,
+          ...ep.filming_locations,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(normalizedQuery)) return false;
+      }
+
+      return true;
+    });
+  }, [dataset.episodes, filters, normalizedQuery, specialById, watchState]);
+
+  // Filtered & Sorted Specials
+  const filteredSpecials = useMemo(() => {
+    const matched = dataset.specials.filter((sp) => {
+      if (specialScope === 'multi' && sp.episode_count < 2) return false;
+      if (specialScope === 'single' && sp.episode_count !== 1) return false;
+      if (filters.eraId && sp.era_id !== filters.eraId) return false;
+      if (!matchesOntologyFilters(sp.ontology, filters)) return false;
+      if (filters.onlyFullAvailable && !isOriginalFullStatus(sp.availability_status)) {
+        return false;
+      }
+
+      const spEpisodes = getEpisodesForSpecial(sp.special_id, dataset);
+      if (filters.onlyUnwatched) {
+        const hasUnwatched = spEpisodes.some(
+          (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
+        );
+        if (!hasUnwatched) return false;
+      }
+      if (filters.onlyBookmarked) {
+        const hasBookmarked = spEpisodes.some((ep) =>
+          isEpisodeBookmarked(watchState, ep.episode_id)
+        );
+        if (!hasBookmarked) return false;
+      }
+
+      if (normalizedQuery) {
+        const epText = spEpisodes
+          .map((e) =>
+            [
+              e.title_ko,
+              e.title_en,
+              ...e.guests,
+              ...e.cast_members,
+              ...e.filming_locations,
+            ].join(' ')
+          )
+          .join(' ');
+        const haystack = `${sp.title_ko} ${sp.summary_ko} ${sp.start_date} ${sp.end_date} ${epText}`.toLowerCase();
+        if (!haystack.includes(normalizedQuery)) return false;
+      }
+
+      return true;
+    });
+
+    const sorted = [...matched];
+    if (specialSort === 'newest') {
+      sorted.sort((a, b) => {
+        if (b.start_date !== a.start_date) return b.start_date.localeCompare(a.start_date);
+        if (b.end_date !== a.end_date) return b.end_date.localeCompare(a.end_date);
+        return a.special_id.localeCompare(b.special_id);
+      });
+    } else if (specialSort === 'episode_count') {
+      sorted.sort((a, b) => {
+        if (b.episode_count !== a.episode_count) return b.episode_count - a.episode_count;
+        if (a.start_date !== b.start_date) return a.start_date.localeCompare(b.start_date);
+        return a.special_id.localeCompare(b.special_id);
+      });
+    } else {
+      sorted.sort((a, b) => {
+        if (a.start_date !== b.start_date) return a.start_date.localeCompare(b.start_date);
+        return a.special_id.localeCompare(b.special_id);
+      });
+    }
+
+    return sorted;
+  }, [dataset, filters, normalizedQuery, specialScope, specialSort, watchState]);
+
+  // Precompute tag counts across all episodes for Ontology Explorer view
+  const tagCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const ep of dataset.episodes) {
+      const seen = new Set<string>([
+        ...ep.ontology.format,
+        ...ep.ontology.themes,
+        ...ep.ontology.members_focus,
+        ...ep.ontology.mood,
+        ...ep.ontology.viewing_context,
+        ep.ontology.intensity,
+      ]);
+      for (const tag of seen) {
+        if (!tag) continue;
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [dataset.episodes]);
+
+  const updateFilter = <K extends keyof ExploreFilterState>(
+    key: K,
+    value: ExploreFilterState[K]
+  ) => {
+    onFiltersChange({ ...filters, [key]: value });
+  };
+
+  const resetAllFilters = () => {
+    setSpecialScope('all');
+    setSpecialSort('chronological');
+    onFiltersChange({
+      ...DEFAULT_EXPLORE_FILTERS,
+      viewMode: filters.viewMode,
+    });
+  };
+
+  const handleSpecialScopeChange = (nextScope: SpecialScopeFilter) => {
+    setSpecialScope(nextScope);
+    updateFilter('specialScope', nextScope);
+  };
+
+  const handleSpecialSortChange = (nextSort: SpecialSortMode) => {
+    setSpecialSort(nextSort);
+    updateFilter('specialSort', nextSort);
+  };
+
+  const handleOntologyTagSelect = (axis: OntologyAxisKey, tagId: string) => {
+    onFiltersChange({
+      ...DEFAULT_EXPLORE_FILTERS,
+      viewMode: 'episodes',
+      [axis]: tagId,
+    });
+  };
+
+  const handleOpenFilteredQueue = () => {
+    const playable = filteredEpisodes.filter(
+      (ep) => ep.youtube.availability_status !== 'unavailable_on_youtube' && ep.youtube.parts.length > 0
+    );
+    const plan = buildEpisodeQueuePlan(playable, {
+      labelPrefix: '탐색 큐',
+      urlMode,
+    });
+    onOpenQueueSheet(plan, `탐색 결과 큐 (${playable.length}화)`);
+  };
+
+  const activeFilterChips: Array<{ label: string; onClear: () => void }> = [];
+  if (filters.eraId) {
+    activeFilterChips.push({
+      label: eraById.get(filters.eraId)?.short_label ?? filters.eraId,
+      onClear: () => updateFilter('eraId', ''),
+    });
+  }
+  const axisKeys: OntologyAxisKey[] = [
+    'format',
+    'themes',
+    'members_focus',
+    'mood',
+    'viewing_context',
+    'intensity',
+  ];
+  for (const key of axisKeys) {
+    const val = filters[key];
+    if (val) {
+      activeFilterChips.push({
+        label: `#${tagLabelMap.get(val) ?? val}`,
+        onClear: () => updateFilter(key, ''),
+      });
+    }
+  }
+
+  return (
+    <div className="space-y-3" data-testid="explore-tab-view">
+      {/* View Mode Switch */}
+      <div
+        role="tablist"
+        aria-label="탐색 보기 방식"
+        className="bg-white rounded-xl border border-[#E4E1D8] p-1 grid grid-cols-3 gap-1"
+      >
+        {(
+          [
+            { id: 'specials', label: '특집별 보기' },
+            { id: 'episodes', label: '전체 에피소드' },
+            { id: 'ontology', label: '온톨로지 탐색' },
+          ] as const
+        ).map((tab) => {
+          const active = filters.viewMode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              onClick={() => updateFilter('viewMode', tab.id)}
+              data-testid={`explore-mode-${tab.id}`}
+              aria-selected={active}
+              className={`min-h-[44px] px-2 rounded-lg text-[12px] font-bold transition-colors ${
+                active
+                  ? 'bg-[#1B2E59] text-white'
+                  : 'text-[#5A5D66] hover:text-[#141519]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search & Filter Bar (shown in specials & episodes views) */}
+      {filters.viewMode !== 'ontology' && (
+        <div className="bg-white rounded-xl border border-[#E4E1D8] p-3 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-[#5A5D66] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={filters.query}
+                onChange={(e) => updateFilter('query', e.target.value)}
+                placeholder="특집명, 회차, 게스트, 장소 검색..."
+                data-testid="explore-search-input"
+                aria-label="특집명, 회차, 게스트 검색"
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[13px] text-[#141519] placeholder:text-[#5A5D66]/80 focus:outline-none focus:border-[#1B2E59]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowFilters((prev) => !prev)}
+              data-testid="explore-filter-toggle-btn"
+              aria-expanded={showFilters}
+              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1 shrink-0 ${
+                showFilters || activeAxisFilterCount > 0
+                  ? 'bg-[#E9EEF7] border-[#1B2E59] text-[#1B2E59]'
+                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#141519]'
+              }`}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>필터{activeAxisFilterCount > 0 ? ` (${activeAxisFilterCount})` : ''}</span>
+            </button>
+          </div>
+
+          {/* Quick Boolean Toggles */}
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => updateFilter('onlyFullAvailable', !filters.onlyFullAvailable)}
+              data-testid="toggle-only-full"
+              aria-pressed={filters.onlyFullAvailable}
+              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
+                filters.onlyFullAvailable
+                  ? 'bg-[#ECFDF3] border-[#157347] text-[#157347]'
+                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
+              }`}
+            >
+              원본 완편만
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateFilter('onlyUnwatched', !filters.onlyUnwatched)}
+              data-testid="toggle-only-unwatched"
+              aria-pressed={filters.onlyUnwatched}
+              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
+                filters.onlyUnwatched
+                  ? 'bg-[#1B2E59] border-[#1B2E59] text-white'
+                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
+              }`}
+            >
+              안 본 화만
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateFilter('onlyBookmarked', !filters.onlyBookmarked)}
+              data-testid="toggle-only-bookmarked"
+              aria-pressed={filters.onlyBookmarked}
+              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
+                filters.onlyBookmarked
+                  ? 'bg-[#FEF6DC] border-[#F4B400] text-[#B45309]'
+                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
+              }`}
+            >
+              찜한 화만
+            </button>
+
+            {(activeAxisFilterCount > 0 ||
+              filters.onlyFullAvailable ||
+              filters.onlyUnwatched ||
+              filters.onlyBookmarked ||
+              specialScope !== 'all' ||
+              specialSort !== 'chronological' ||
+              filters.query) && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                data-testid="reset-filters-btn"
+                className="min-h-[44px] px-2.5 rounded-lg bg-white border border-[#E4E1D8] text-[12px] font-semibold text-[#5A5D66] flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>초기화</span>
+              </button>
+            )}
+          </div>
+
+          {/* Active Axis Filter Pills */}
+          {activeFilterChips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#E4E1D8]/70">
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={chip.onClear}
+                  className="min-h-[44px] px-3 py-1.5 rounded-full bg-[#E9EEF7] text-[#1B2E59] text-[12px] font-bold flex items-center gap-1"
+                >
+                  <span>{chip.label}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Multi-Axis Dropdown Panel */}
+          {showFilters && (
+            <div
+              data-testid="multi-axis-filter-panel"
+              className="pt-2.5 border-t border-[#E4E1D8] grid grid-cols-2 gap-2"
+            >
+              <label className="col-span-2 block">
+                <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
+                  시대 (Era)
+                </span>
+                <select
+                  value={filters.eraId}
+                  onChange={(e) => updateFilter('eraId', e.target.value)}
+                  data-testid="filter-select-era"
+                  className="w-full min-h-[44px] px-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                >
+                  <option value="">전체 시대 (2005~2018)</option>
+                  {dataset.eras.map((era) => (
+                    <option key={era.era_id} value={era.era_id}>
+                      {era.name_ko} ({era.episode_count}화)
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {(
+                [
+                  { key: 'format', label: '장르·포맷' },
+                  { key: 'themes', label: '테마' },
+                  { key: 'members_focus', label: '핵심 멤버' },
+                  { key: 'mood', label: '분위기' },
+                  { key: 'viewing_context', label: '시청 상황' },
+                  { key: 'intensity', label: '몰입도' },
+                ] as const
+              ).map(({ key, label }) => (
+                <label key={key} className="block min-w-0">
+                  <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
+                    {label}
+                  </span>
+                  <select
+                    value={filters[key]}
+                    onChange={(e) => updateFilter(key, e.target.value)}
+                    data-testid={`filter-select-${key}`}
+                    className="w-full min-h-[44px] px-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                  >
+                    <option value="">전체</option>
+                    {dataset.ontology.axes[key].map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label_ko}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 1: Specials */}
+      {filters.viewMode === 'specials' && (
+        <section className="space-y-2.5" data-testid="explore-specials-list">
+          {/* Scope Chips & Sort Selector */}
+          <div className="bg-white rounded-xl border border-[#E4E1D8] p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="특집 규모 필터">
+              {(
+                [
+                  { id: 'all', label: '전체' },
+                  { id: 'multi', label: '연작 특집(2화+)' },
+                  { id: 'single', label: '단편' },
+                ] as const
+              ).map((chip) => {
+                const active = specialScope === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => handleSpecialScopeChange(chip.id)}
+                    data-testid={`special-scope-${chip.id}`}
+                    aria-pressed={active}
+                    className={`min-h-[44px] px-2.5 rounded-lg border text-[12px] font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#1B2E59] border-[#1B2E59] text-white'
+                        : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <select
+              value={specialSort}
+              onChange={(e) => handleSpecialSortChange(e.target.value as SpecialSortMode)}
+              data-testid="special-sort-select"
+              aria-label="특집 정렬 기준"
+              className="min-h-[44px] px-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519]"
+            >
+              <option value="chronological">방영순</option>
+              <option value="newest">최신순</option>
+              <option value="episode_count">화수순</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between px-0.5">
+            <p className="text-[12px] font-semibold text-[#5A5D66] tabular-nums">
+              특집 {filteredSpecials.length}건
+            </p>
+            <span className="text-[11px] text-[#5A5D66]">특집 전체 · 안 본 화 바로 재생</span>
+          </div>
+
+          {filteredSpecials.slice(0, visibleCount).map((special: Special) => {
+            const spEpisodes = getEpisodesForSpecial(special.special_id, dataset);
+            const era = eraById.get(special.era_id);
+            const fullPlan = buildSpecialLinkPlan(special, spEpisodes, { urlMode });
+            const unwatchedPlan = buildSpecialLinkPlan(special, spEpisodes, {
+              excludeWatchedIds: watchedSet,
+              skipPartKeys: watchedPartKeySet.size > 0 ? watchedPartKeySet : undefined,
+              urlMode,
+            });
+            const unwatchedCount = spEpisodes.filter(
+              (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
+            ).length;
+            const hasInProgress = spEpisodes.some(
+              (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) === 'in_progress'
+            );
+            const isExpanded = expandedSpecialId === special.special_id;
+            const durLabel = formatDurationKo(special.total_duration_sec);
+
+            return (
+              <article
+                key={special.special_id}
+                data-testid={`special-card-${special.special_id}`}
+                className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-2.5"
+              >
+                <SpecialThumbnailCollage
+                  special={special}
+                  episodes={spEpisodes}
+                  testId={`special-collage-${special.special_id}`}
+                />
+
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span className="text-[11px] font-bold text-[#1B2E59] tabular-nums">
+                        {special.start_date}
+                        {special.end_date !== special.start_date ? ` ~ ${special.end_date}` : ''}
+                      </span>
+                      {era && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F6F5F0] border border-[#E4E1D8] text-[#5A5D66]">
+                          {era.short_label}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-[15px] font-bold text-[#141519] leading-snug break-keep">
+                      {special.title_ko}
+                    </h3>
+                  </div>
+
+                  <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-[#E9EEF7] text-[#1B2E59] tabular-nums shrink-0">
+                    {special.episode_count}화
+                  </span>
+                </div>
+
+                <p className="text-[13px] text-[#5A5D66] leading-relaxed line-clamp-2">
+                  {special.summary_ko}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <AvailabilityBadge status={special.availability_status} />
+                  {special.total_original_parts > 0 && (
+                    <span className="text-[11px] text-[#5A5D66] bg-[#F6F5F0] px-2 py-0.5 rounded border border-[#E4E1D8] tabular-nums">
+                      원본 {special.total_original_parts}편{durLabel ? ` · ${durLabel}` : ''}
+                    </span>
+                  )}
+                  <span className="text-[11px] text-[#5A5D66] bg-[#F6F5F0] px-2 py-0.5 rounded tabular-nums">
+                    안 본 화 {unwatchedCount}/{special.episode_count}
+                  </span>
+                </div>
+
+                <div className="pt-2 border-t border-[#E4E1D8]/70 flex items-center gap-1.5">
+                  {fullPlan.isAvailable && fullPlan.primaryUrl ? (
+                    fullPlan.batches.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenQueueSheet(fullPlan, special.title_ko)}
+                        className="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <ListVideo className="w-4 h-4 shrink-0" />
+                        <span className="truncate">특집 배치 큐 열기</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={fullPlan.primaryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`special-launch-${special.special_id}`}
+                        className="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                        <span className="truncate">
+                          {fullPlan.level === 1 ? '특집 재생목록 열기' : '특집 연속 재생'}
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                      </a>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-lg bg-[#F3F4F6] text-[#6B7280] text-[12px] font-medium flex items-center justify-center gap-1.5"
+                    >
+                      <Tv className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">YouTube 원본 미등록</span>
+                    </button>
+                  )}
+
+                  {unwatchedPlan.isAvailable &&
+                    unwatchedCount > 0 &&
+                    (unwatchedCount < special.episode_count || hasInProgress) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenQueueSheet(unwatchedPlan, `${special.title_ko} · 안 본 화`)
+                      }
+                      className="min-h-[44px] px-2.5 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-semibold shrink-0"
+                    >
+                      안 본 화 큐
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedSpecialId(isExpanded ? null : special.special_id)
+                    }
+                    aria-expanded={isExpanded}
+                    className="min-h-[44px] px-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519] flex items-center gap-1 shrink-0"
+                  >
+                    <span>회차</span>
+                    {isExpanded ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Inline Episode List for Special */}
+                {isExpanded && (
+                  <div className="pt-2 border-t border-[#E4E1D8] space-y-1.5">
+                    {spEpisodes.map((ep) => {
+                      const st = getEpisodeWatchStatus(watchState, ep.episode_id);
+                      const epThumb = getEpisodeThumbnailUrls(ep);
+                      return (
+                        <button
+                          key={ep.episode_id}
+                          type="button"
+                          onClick={() => onOpenDetail(ep)}
+                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] flex items-center justify-between gap-2 text-left hover:border-[#1B2E59]"
+                        >
+                          <ThumbnailImage
+                            thumbnailUrl={epThumb.thumbnailUrl}
+                            hqThumbnailUrl={epThumb.hqThumbnailUrl}
+                            alt={`${ep.title_ko} 썸네일`}
+                            badge={`${ep.global_number}화`}
+                            placeholderTitle={ep.title_ko}
+                            compact
+                            className="w-16 shrink-0 rounded border border-[#E4E1D8]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="text-[11px] font-bold text-[#1B2E59] tabular-nums block truncate">
+                              통산 {ep.global_number}화 · {ep.air_date}
+                            </span>
+                            <p className="text-[12px] font-semibold text-[#141519] truncate">
+                              {ep.title_ko}
+                            </p>
+                          </div>
+                          <span
+                            className={`text-[11px] font-semibold shrink-0 ${
+                              st === 'watched'
+                                ? 'text-[#157347]'
+                                : st === 'in_progress'
+                                  ? 'text-[#1B2E59]'
+                                  : 'text-[#5A5D66]'
+                            }`}
+                          >
+                            {st === 'watched' ? '완료' : st === 'in_progress' ? '진행 중' : '상세'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+
+          {filteredSpecials.length === 0 && (
+            <div className="bg-white rounded-xl border border-[#E4E1D8] p-6 text-center space-y-2">
+              <p className="text-[13px] font-semibold text-[#141519]">
+                조건에 맞는 특집이 없습니다.
+              </p>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="min-h-[44px] px-4 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold"
+              >
+                필터 초기화
+              </button>
+            </div>
+          )}
+
+          {filteredSpecials.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              className="w-full min-h-[44px] rounded-xl bg-white border border-[#E4E1D8] text-[13px] font-bold text-[#1B2E59]"
+            >
+              특집 더 보기 (남은 {filteredSpecials.length - visibleCount}건)
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 2: All Episodes */}
+      {filters.viewMode === 'episodes' && (
+        <section className="space-y-2.5" data-testid="explore-episodes-list">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <p className="text-[12px] font-semibold text-[#5A5D66] tabular-nums">
+              에피소드 {filteredEpisodes.length}화
+            </p>
+            {filteredEpisodes.length > 0 && (
+              <button
+                type="button"
+                onClick={handleOpenFilteredQueue}
+                data-testid="explore-open-filtered-queue-btn"
+                className="min-h-[44px] px-3 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center gap-1"
+              >
+                <Play className="w-3.5 h-3.5 fill-[#B45309] text-[#B45309]" />
+                <span>결과 전체 큐로 열기</span>
+              </button>
+            )}
+          </div>
+
+          {filteredEpisodes.slice(0, visibleCount).map((ep) => (
+            <EpisodeCard
+              key={ep.episode_id}
+              episode={ep}
+              eraLabel={eraById.get(ep.era_id)?.short_label}
+              specialTitle={ep.special_id ? specialById.get(ep.special_id)?.title_ko : undefined}
+              watchStatus={getEpisodeWatchStatus(watchState, ep.episode_id)}
+              isBookmarked={isEpisodeBookmarked(watchState, ep.episode_id)}
+              urlMode={urlMode}
+              tagLabelMap={tagLabelMap}
+              onOpenDetail={onOpenDetail}
+              onToggleWatched={onToggleWatched}
+              onToggleBookmark={onToggleBookmark}
+              onOpenQueueSheet={onOpenQueueSheet}
+            />
+          ))}
+
+          {filteredEpisodes.length === 0 && (
+            <div className="bg-white rounded-xl border border-[#E4E1D8] p-6 text-center space-y-2">
+              <p className="text-[13px] font-semibold text-[#141519]">
+                조건에 맞는 에피소드가 없습니다.
+              </p>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="min-h-[44px] px-4 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold"
+              >
+                필터 초기화
+              </button>
+            </div>
+          )}
+
+          {filteredEpisodes.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              data-testid="explore-load-more-btn"
+              className="w-full min-h-[44px] rounded-xl bg-white border border-[#E4E1D8] text-[13px] font-bold text-[#1B2E59]"
+            >
+              에피소드 더 보기 (남은 {filteredEpisodes.length - visibleCount}화)
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 3: 6-Axis Ontology Directory */}
+      {filters.viewMode === 'ontology' && (
+        <section className="space-y-3" data-testid="explore-ontology-directory">
+          <div className="bg-white rounded-xl border border-[#E4E1D8] p-3.5">
+            <h2 className="text-[14px] font-bold text-[#141519]">6축 온톨로지 지도</h2>
+            <p className="text-[12px] text-[#5A5D66] mt-0.5 leading-relaxed">
+              무한도전 616화를 포맷·소재·멤버·분위기·시청상황·몰입도로 분류했습니다. 원하는 태그를 누르면 해당 회차 목록으로 바로 이동합니다.
+            </p>
+          </div>
+
+          {AXIS_SECTIONS.map((axisSec) => {
+            const items = dataset.ontology.axes[axisSec.key];
+            return (
+              <div
+                key={axisSec.key}
+                className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-2.5"
+              >
+                <div>
+                  <h3 className="text-[13px] font-bold text-[#1B2E59]">{axisSec.title}</h3>
+                  <p className="text-[11px] text-[#5A5D66]">{axisSec.subtitle}</p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-1.5">
+                  {items.map((item) => {
+                    const count = tagCounts.get(item.id) ?? 0;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleOntologyTagSelect(axisSec.key, item.id)}
+                        data-testid={`ontology-dir-tag-${axisSec.key}-${item.id}`}
+                        className="min-h-[48px] px-3 py-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] hover:border-[#1B2E59] flex items-center justify-between gap-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-[#141519]">{item.label_ko}</p>
+                          <p className="text-[11px] text-[#5A5D66] truncate">
+                            {item.description_ko}
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-[#E4E1D8] text-[#1B2E59] tabular-nums shrink-0">
+                          {count}화
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+}

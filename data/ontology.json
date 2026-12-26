@@ -1,0 +1,469 @@
+{
+  "axes": {
+    "format": [
+      {
+        "id": "chase",
+        "label_ko": "추격전·심리전",
+        "description_ko": "돈 가방을 갖고 튀어라, 꼬리잡기, 여드름 브레이크, 공개수배 등 긴장감 넘치는 추격·심리 레이스"
+      },
+      {
+        "id": "music_festival",
+        "label_ko": "가요제·음악·공연",
+        "description_ko": "정기 가요제, 토토가, 나름 가수다, 웨딩싱어즈 등 음악과 무대가 중심인 특집"
+      },
+      {
+        "id": "sitcom_skit",
+        "label_ko": "무한상사·상황극·콩트",
+        "description_ko": "무한상사, 명수는 12살, 정총무가 쏜다, 소문난 칠공주 등 캐릭터 콩트와 상황극"
+      },
+      {
+        "id": "talk_studio",
+        "label_ko": "무한뉴스·토론·스튜디오",
+        "description_ko": "무한뉴스, 100분 토론, 못친소, 퀴즈의 달인 등 입담과 토크 중심 포맷"
+      },
+      {
+        "id": "long_project",
+        "label_ko": "장기 프로젝트·스포츠",
+        "description_ko": "봅슬레이, 레슬링 WM7, 조정, F1, 에어로빅, 스피드 레이서 등 장기 도전기"
+      },
+      {
+        "id": "travel_variety",
+        "label_ko": "여행·해외·바캉스",
+        "description_ko": "뉴질랜드, 인도, 알래스카, 하와이, 오호츠크해, 방콕, LA, 자메이카 등 로드 버라이어티"
+      },
+      {
+        "id": "physical_challenge",
+        "label_ko": "초기 대결·극한 알바·몸개그",
+        "description_ko": "무모한 도전 대결, 무인도, 극한 알바, 혹한기 훈련 등 육체적 한계 도전"
+      },
+      {
+        "id": "calendar_annual",
+        "label_ko": "달력·연말정산·명절",
+        "description_ko": "매년 달력 제작, 연말정산 뒤끝공제, 설·추석 특집, 무한도전 어워즈"
+      },
+      {
+        "id": "documentary_empathy",
+        "label_ko": "배달·역사·공익·감동",
+        "description_ko": "배달의 무도, 위대한 유산, 태안 살리기, 한글 특집 등 여운과 메시지를 담은 기획"
+      }
+    ],
+    "themes": [
+      {
+        "id": "betrayal_mindgame",
+        "label_ko": "배신·두뇌싸움",
+        "description_ko": "서로 속고 속이는 수 싸움, 연합과 배신이 얽히는 전개"
+      },
+      {
+        "id": "teamwork_crisis",
+        "label_ko": "협동·위기탈출",
+        "description_ko": "한계를 함께 넘기 위해 멤버들이 힘을 모으는 서사"
+      },
+      {
+        "id": "nostalgia_retro",
+        "label_ko": "레트로·90년대·토토가",
+        "description_ko": "추억의 명곡과 시대 문화를 되살리는 복고 감성"
+      },
+      {
+        "id": "parody_movie",
+        "label_ko": "영화·드라마 패러디",
+        "description_ko": "프리즌 브레이크, 악마는 프라다를 입는다, 곡성 등 대중문화 패러디"
+      },
+      {
+        "id": "food_mukbang",
+        "label_ko": "먹방·요리",
+        "description_ko": "한식 요리 대결, 야식, 식도락 등 음식이 중심이 되는 재미"
+      },
+      {
+        "id": "audience_together",
+        "label_ko": "시청자·특집 참여",
+        "description_ko": "시청자 투표, 팬 캠핑, 게릴라 콘서트 등 대중과 함께 만드는 기획"
+      },
+      {
+        "id": "character_chemistry",
+        "label_ko": "관계성·케미",
+        "description_ko": "하와수, 형돈×GD, 덤앤더머 등 멤버·게스트 조합이 빛나는 회차"
+      },
+      {
+        "id": "history_culture",
+        "label_ko": "역사·한글·해외동포",
+        "description_ko": "한국사 특강, 위대한 유산, 하시마섬 등 역사·문화적 울림"
+      }
+    ],
+    "members_focus": [
+      {
+        "id": "yoo_jaeseok",
+        "label_ko": "유재석",
+        "description_ko": "1인자·유반장·유느님 중심 활약 회차"
+      },
+      {
+        "id": "park_myungsoo",
+        "label_ko": "박명수",
+        "description_ko": "거성·쭈구리·무한상사 박차장 활약 회차"
+      },
+      {
+        "id": "jeong_junha",
+        "label_ko": "정준하",
+        "description_ko": "정총무·식신·레슬링·MC민지 등 활약 회차"
+      },
+      {
+        "id": "jeong_hyungdon",
+        "label_ko": "정형돈",
+        "description_ko": "미존개오·가요제 치트키·도니 활약 회차"
+      },
+      {
+        "id": "no_hongchul",
+        "label_ko": "노홍철",
+        "description_ko": "돌아이·찌롱이·사기꾼 두뇌전 활약 회차"
+      },
+      {
+        "id": "haha",
+        "label_ko": "하하",
+        "description_ko": "꼬마·상꼬마·하이브리드 샘이솟아 리오레이비 활약 회차"
+      },
+      {
+        "id": "gil",
+        "label_ko": "길",
+        "description_ko": "길메오·무한도전 록·예능 성장기 활약 회차"
+      },
+      {
+        "id": "junjin",
+        "label_ko": "전진",
+        "description_ko": "잔진·백만돌이·08~09 추격전 활약 회차"
+      },
+      {
+        "id": "hwang_kwanghee",
+        "label_ko": "황광희",
+        "description_ko": "식스맨 합류 이후 종이인형·공개수배 활약 회차"
+      },
+      {
+        "id": "yang_sehyung",
+        "label_ko": "양세형",
+        "description_ko": "양세바리·후기 무도 에이스 활약 회차"
+      },
+      {
+        "id": "jo_seho",
+        "label_ko": "조세호",
+        "description_ko": "프로불참러·대답자판기 합류기 활약 회차"
+      },
+      {
+        "id": "hawasu",
+        "label_ko": "하와수 (박명수·정준하)",
+        "description_ko": "박명수와 정준하의 대환장 티키타카 콤비"
+      },
+      {
+        "id": "nomad_chul",
+        "label_ko": "사기꾼 라인 (노홍철·하하)",
+        "description_ko": "배신과 속임수가 난무하는 찌롱이·상꼬마 조합"
+      },
+      {
+        "id": "group_all",
+        "label_ko": "단체 케미",
+        "description_ko": "특정 1인이 아닌 멤버 전원의 합이 돋보이는 회차"
+      }
+    ],
+    "mood": [
+      {
+        "id": "high_tension",
+        "label_ko": "도파민·긴장감",
+        "description_ko": "손에 땀을 쥐게 하는 추격·반전·대결 템포"
+      },
+      {
+        "id": "comfort_laugh",
+        "label_ko": "편안한 웃음·밥친구",
+        "description_ko": "식사하면서 부담 없이 틀어두고 웃기 좋은 템포"
+      },
+      {
+        "id": "chaotic_absurd",
+        "label_ko": "병맛·대환장",
+        "description_ko": "예측 불가한 상황극, 억지 설정, 폭소가 터지는 B급 감성"
+      },
+      {
+        "id": "touching_warm",
+        "label_ko": "감동·울컥",
+        "description_ko": "도전의 땀방울과 따뜻한 인간미가 남는 여운"
+      },
+      {
+        "id": "nostalgic",
+        "label_ko": "추억·레트로",
+        "description_ko": "그 시절 감성과 음악이 살아나는 회고적 분위기"
+      }
+    ],
+    "viewing_context": [
+      {
+        "id": "meal_companion",
+        "label_ko": "밥친구 1편 단발",
+        "description_ko": "한 끼 식사 시간 동안 완결성 있게 보기 좋은 회차"
+      },
+      {
+        "id": "binge_arc",
+        "label_ko": "주말 몰아보기 2~6화 장편",
+        "description_ko": "여러 주에 걸쳐 서사가 이어지는 몰아보기 최적 특집"
+      },
+      {
+        "id": "late_night_chill",
+        "label_ko": "새벽·잔잔한 토크",
+        "description_ko": "밤늦게 틀어두기 좋은 토크·음악·다큐 결의 회차"
+      },
+      {
+        "id": "first_timer_pick",
+        "label_ko": "입문자 추천",
+        "description_ko": "무한도전의 매력을 처음 접하거나 다시 꺼내 보기 좋은 대표작"
+      },
+      {
+        "id": "deep_fan_cut",
+        "label_ko": "골수팬 숨은 명작",
+        "description_ko": "무도 팬들 사이에서 재평가받는 마니아 취향 회차"
+      }
+    ],
+    "intensity": [
+      {
+        "id": "background_easy",
+        "label_ko": "틀어두고 보기 좋음",
+        "description_ko": "화면을 계속 보지 않아도 소리와 입담만으로 재미있는 편"
+      },
+      {
+        "id": "medium_engage",
+        "label_ko": "가볍게 집중",
+        "description_ko": "적당한 전개와 웃음 포인트로 편하게 몰입하는 편"
+      },
+      {
+        "id": "high_focus",
+        "label_ko": "고몰입 추리·자막",
+        "description_ko": "룰, 동선, 자막, 심리전을 놓치지 않고 봐야 제맛인 편"
+      }
+    ]
+  },
+  "taste_questions": [
+    {
+      "question_id": "q1_mood",
+      "step_order": 1,
+      "prompt_ko": "오늘 끌리는 무한도전 분위기는?",
+      "multi_select": false,
+      "options": [
+        {
+          "option_id": "dopamine_chase",
+          "label_ko": "도파민 터지는 추격전·심리전",
+          "hint_ko": "배신, 반전, 손에 땀을 쥐는 레이스",
+          "tag_weights": {
+            "chase": 3.0,
+            "high_tension": 2.5,
+            "betrayal_mindgame": 2.0,
+            "high_focus": 1.2
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "comfort_meal",
+          "label_ko": "밥친구로 편하게 웃는 토크·일상",
+          "hint_ko": "무한뉴스, 식도락, 부담 없는 티키타카",
+          "tag_weights": {
+            "comfort_laugh": 3.0,
+            "meal_companion": 2.5,
+            "talk_studio": 1.8,
+            "background_easy": 1.2
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "chaotic_skit",
+          "label_ko": "대환장 콩트·병맛 상황극",
+          "hint_ko": "무한상사, 패러디, 몸개그와 억지 대결",
+          "tag_weights": {
+            "chaotic_absurd": 3.0,
+            "sitcom_skit": 2.5,
+            "character_chemistry": 1.8,
+            "physical_challenge": 1.2
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "music_nostalgia",
+          "label_ko": "음악·추억·울컥하는 감동",
+          "hint_ko": "가요제, 토토가, 장기 프로젝트, 배달의 무도",
+          "tag_weights": {
+            "music_festival": 2.8,
+            "nostalgic": 2.4,
+            "touching_warm": 2.2,
+            "documentary_empathy": 1.8
+          },
+          "era_ids": null
+        }
+      ]
+    },
+    {
+      "question_id": "q2_pace",
+      "step_order": 2,
+      "prompt_ko": "지금 시청 호흡과 분량은 어느 쪽인가요?",
+      "multi_select": false,
+      "options": [
+        {
+          "option_id": "short_one_shot",
+          "label_ko": "짧고 굵게 1화 완결",
+          "hint_ko": "식사 시간이나 이동 중 가볍게 한 편",
+          "tag_weights": {
+            "meal_companion": 2.8,
+            "medium_engage": 1.2,
+            "first_timer_pick": 0.8
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "weekend_binge",
+          "label_ko": "서사 있는 2~6화 몰아보기",
+          "hint_ko": "주말 정주행용 장편 특집·가요제·프로젝트",
+          "tag_weights": {
+            "binge_arc": 3.0,
+            "high_focus": 1.4,
+            "long_project": 1.5
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "easy_background",
+          "label_ko": "틀어두고 설렁설렁 보기",
+          "hint_ko": "새벽이나 작업 중 라디오처럼 듣기 좋은 편",
+          "tag_weights": {
+            "background_easy": 3.0,
+            "late_night_chill": 2.2,
+            "comfort_laugh": 1.5
+          },
+          "era_ids": null
+        }
+      ]
+    },
+    {
+      "question_id": "q3_members",
+      "step_order": 3,
+      "prompt_ko": "오늘 유독 보고 싶은 멤버·조합이 있나요?",
+      "multi_select": false,
+      "options": [
+        {
+          "option_id": "yoo_hawasu",
+          "label_ko": "유재석·하와수 티키타카",
+          "hint_ko": "유반장과 박명수·정준하의 끝없는 아웅다웅",
+          "tag_weights": {
+            "hawasu": 3.0,
+            "yoo_jaeseok": 2.0,
+            "park_myungsoo": 1.5,
+            "jeong_junha": 1.5
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "scammer_line",
+          "label_ko": "노홍철·하하 사기꾼 라인",
+          "hint_ko": "돌아이와 상꼬마의 배신·두뇌전",
+          "tag_weights": {
+            "nomad_chul": 3.0,
+            "no_hongchul": 2.5,
+            "haha": 2.0,
+            "betrayal_mindgame": 1.5
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "guest_chemistry",
+          "label_ko": "정형돈·게스트 꿀케미",
+          "hint_ko": "미존개오와 GD·소지섭·가요제 뮤지션 합작",
+          "tag_weights": {
+            "jeong_hyungdon": 2.5,
+            "character_chemistry": 2.5,
+            "music_festival": 1.2
+          },
+          "era_ids": null
+        },
+        {
+          "option_id": "all_members",
+          "label_ko": "멤버 전원 단체 총출동",
+          "hint_ko": "누구 하나 빠짐없이 뭉치는 팀워크와 난장판",
+          "tag_weights": {
+            "group_all": 3.0,
+            "teamwork_crisis": 2.0
+          },
+          "era_ids": null
+        }
+      ]
+    },
+    {
+      "question_id": "q4_era",
+      "step_order": 4,
+      "prompt_ko": "어느 시절 무한도전 감성이 당기나요?",
+      "multi_select": false,
+      "options": [
+        {
+          "option_id": "early_raw",
+          "label_ko": "날것의 초기 (2005~2008)",
+          "hint_ko": "무모한·무리한 도전부터 초기 전성기 107회까지",
+          "tag_weights": {
+            "physical_challenge": 1.0,
+            "deep_fan_cut": 0.8
+          },
+          "era_ids": [
+            "era-1-reckless",
+            "era-2-unreasonable",
+            "era-3-early-classic"
+          ]
+        },
+        {
+          "option_id": "golden_peak",
+          "label_ko": "레전드 황금기 (2008~2012)",
+          "hint_ko": "추격전·무한상사·장기 프로젝트가 폭발하던 시절",
+          "tag_weights": {
+            "first_timer_pick": 1.0
+          },
+          "era_ids": [
+            "era-4-golden-6"
+          ]
+        },
+        {
+          "option_id": "mega_project",
+          "label_ko": "완성형 대형기획 (2012~2018)",
+          "hint_ko": "토토가·선택2014·공개수배·릴레이툰과 종영기",
+          "tag_weights": {
+            "audience_together": 0.8
+          },
+          "era_ids": [
+            "era-5-10th-anniv",
+            "era-6-late-finale"
+          ]
+        },
+        {
+          "option_id": "any_era",
+          "label_ko": "시대 상관없이 취향 우선",
+          "hint_ko": "전 616화 전체에서 가장 잘 맞는 회차 추천",
+          "tag_weights": {},
+          "era_ids": [
+            "era-1-reckless",
+            "era-2-unreasonable",
+            "era-3-early-classic",
+            "era-4-golden-6",
+            "era-5-10th-anniv",
+            "era-6-late-finale"
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": "q5_filters",
+      "step_order": 5,
+      "prompt_ko": "시청 필터 조건을 골라주세요",
+      "multi_select": true,
+      "options": [
+        {
+          "option_id": "exclude_watched",
+          "label_ko": "이미 본 화 제외하기",
+          "hint_ko": "내 시청 기록에서 완료 표시한 에피소드를 건너뜁니다",
+          "tag_weights": {},
+          "era_ids": null
+        },
+        {
+          "option_id": "original_full_only",
+          "label_ko": "YouTube 원본 완편만 추천",
+          "hint_ko": "올끌 완편 또는 MBCentertainment 전체 분할 재생목록만 포함",
+          "tag_weights": {},
+          "era_ids": null
+        }
+      ]
+    }
+  ]
+}

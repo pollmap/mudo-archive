@@ -1,0 +1,2221 @@
+from __future__ import annotations
+
+import re
+from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
+from typing import Any
+
+from pipeline.crawl_youtube import (
+    MBC_ENT_CHANNEL_ID,
+    OBUNSUNSAK_CHANNEL_ID,
+    OFFICIAL_CHANNEL_IDS,
+    OLLKEUL_CHANNEL_ID,
+    YETDEU_CHANNEL_ID,
+)
+from pipeline.models import (
+    ORIGINAL_TIERS,
+    AvailabilityStatus,
+    CanonicalTier,
+    CoverageReport,
+    Episode,
+    EpisodeYouTubeInfo,
+    KoSource,
+    PlaylistEntry,
+    PlaylistKind,
+    RawEpisode,
+    Special,
+    YouTubeCatalogItem,
+    YouTubePart,
+)
+
+MIN_AIR_DATE = date(2005, 4, 23)
+MAX_AIR_DATE = date(2018, 4, 30)
+
+INVALID_TITLE_RE = re.compile(
+    r"^\[(?:Private|Deleted|Unavailable)\s+video\]$",
+    re.IGNORECASE,
+)
+LIVE_TITLE_RE = re.compile(
+    r"🔴|라이브\s*스트리밍|스트리밍|\[LIVE\]|\bLIVE\b",
+)
+LIVE_LOWER_RE = re.compile(r"live\s*stream|streaming\s*live", re.IGNORECASE)
+
+STRICT_EDITED_ALWAYS_RE = re.compile(
+    r"오분순삭|5분순삭|존버당|asmr|무도학개론|\[레전드\s*SONG\]|\[Special\s*PL\]|\[HOT\]|#레빼미|레빼미|#핫끌|옛능밥상|\[무도\s*special\]",
+    re.IGNORECASE,
+)
+STRICT_COMPILATION_ALWAYS_RE = re.compile(
+    r"몰아보기|모음(?:\s*\d+)?\.zip|요약본|모아모아",
+    re.IGNORECASE,
+)
+EDITED_HIGHLIGHT_RE = re.compile(
+    r"오분순삭|5분순삭|존버당|asmr|무도학개론|\[레전드\s*SONG\]|\[Special\s*PL\]|\[HOT\]|하이라이트|#레빼미|레빼미|#핫끌|옛능밥상|\[무도\s*special\]",
+    re.IGNORECASE,
+)
+EDITED_COMPILATION_RE = re.compile(
+    r"몰아보기|모음(?:\s*\d+)?\.zip|모음집|모음(?:\s*$|\s*\||\s*\])|요약본|모아모아",
+    re.IGNORECASE,
+)
+ORIGINAL_SPLIT_WITH_DATE_RE = re.compile(
+    r"(?:\d+\s*편[^\n]*?(?:MBC\s*\d{6,7}\s*등?\s*방송|\(\s*MBC\s*20\d{6}\s*방송\s*\)))"
+    r"|(?:(?:MBC\s*\d{6,7}\s*등?\s*방송|\(\s*MBC\s*20\d{6}\s*방송\s*\))[^\n]*?\d+\s*편)",
+    re.IGNORECASE,
+)
+OTHER_TV_SHOW_RE = re.compile(
+    r"^\[(?:#?라디오스타|#?라스\+?|\s*거침킥|아빠어디가\d*|마이리틀텔레비전\d*|놀면\s*뭐하니\??|뜨형|#?YouQuizOnTheBlock|TASTY)\]"
+    r"|#라디오스타|#라스\+|#놀러와|거침없이하이킥|생방송\s*오늘\s*저녁",
+    re.IGNORECASE,
+)
+
+DATE_MBC_FULL_RE = re.compile(r"\(\s*MBC\s*(20\d{2})\s*(\d{2})\s*(\d{2})\s*방송\s*\)", re.IGNORECASE)
+DATE_MBC_SHORT_RE = re.compile(
+    r"(?:MBC)?\s*(0[5-9]|1[0-8])(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)\s*등?\s*방송",
+    re.IGNORECASE,
+)
+DATE_MBC_TYPO7_RE = re.compile(
+    r"MBC\s*(\d{7})\s*방송",
+    re.IGNORECASE,
+)
+DATE_COMPACT_8_RE = re.compile(r"(?<!\d)(20\d{2})[-.]?(0[1-9]|1[0-2])[-.]?(0[1-9]|[12]\d|3[01])(?!\d)")
+MONTHLY_MUDO_RE = re.compile(r"\[(\d{1,2})月의\s*무도\]")
+
+PART_PYEON_RE = re.compile(r"(\d+)\s*편")
+PART_BU_RE = re.compile(r"(\d+)\s*부")
+PART_HASH_RE = re.compile(r"#\s*(\d+)(?![0-9년월일회])")
+PART_SANG_RE = re.compile(r"\(상\)|\[상\]")
+PART_HA_RE = re.compile(r"\(하\)|\[하\]")
+PART_JEON_RE = re.compile(r"\(전편\)|전편")
+PART_HU_RE = re.compile(r"\(후편\)|후편")
+
+QUOTED_SEGMENT_RE = re.compile(r"['\"“‘”’＂＇]([^'\"“‘”’＂＇]{2,60})['\"“‘”’＂＇]")
+_PAIRED_QUOTES_RE = re.compile(
+    r"“([^”\n]{2,60})”"
+    r"|”([^\"\n]{2,60})\""
+    r"|‘([^’\n]{2,60})’"
+    r"|＂([^＂\n]{2,60})＂"
+    r"|＇([^＇\n]{2,60})＇"
+    r"|\"([^\"\n]{2,60})\""
+    r"|(?<![●○•◡])'([^'\n]{2,60})'"
+)
+
+
+def _extract_quoted_segments(title: str) -> list[tuple[str, int, int]]:
+    """Extract (quoted_text, start, end) pairs without cross-pairing ASCII apostrophes with curly quotes."""
+    out: list[tuple[str, int, int]] = []
+    for m in _PAIRED_QUOTES_RE.finditer(title):
+        for g in m.groups():
+            if g is not None:
+                out.append((g, m.start(), m.end()))
+                break
+    return out
+HANGUL_TOKEN_RE = re.compile(r"[가-힣A-Za-z0-9]{2,}")
+
+# Verified legitimate co-aired corners on specific episodes (must not be blocked by title mismatch)
+CO_BROADCAST_CORNERS_BY_EP: dict[str, tuple[str, ...]] = {
+    "ic-s03-e002": ("캔디",),
+    "ic-s03-e020": ("초등학교에 가다",),
+    "ic-s03-e021": ("초등학교에 가다",),
+    "ic-s03-e027": ("수능",),
+    "ic-s03-e078": ("지구특공대", "지구 특공대"),
+    "ic-s03-e083": ("댄스 스포츠", "댄스스포츠"),
+    "ic-s03-e298": ("행쇼",),
+    "ic-s03-e301": ("해님달님", "해님 달님"),
+    "ic-s03-e397": ("라디오스타",),
+    "ic-s03-e398": ("라디오스타",),
+    "ic-s03-e491": ("분쟁조정위원회",),
+}
+
+FUZZY_STOPWORDS = {
+    "무도",
+    "무한도전",
+    "무모한도전",
+    "무리한도전",
+    "특집",
+    "옛능",
+    "방송",
+    "레전드",
+    "다시보기",
+    "mbc",
+    "1편",
+    "2편",
+    "3편",
+    "4편",
+    "유재석",
+    "박명수",
+    "정준하",
+    "정형돈",
+    "노홍철",
+    "하하",
+}
+
+
+def _to_valid_air_date(year: int, month: int, day: int) -> str | None:
+    try:
+        d = date(year, month, day)
+    except ValueError:
+        return None
+    if d < MIN_AIR_DATE or d > MAX_AIR_DATE:
+        return None
+    return d.isoformat()
+
+
+def parse_air_date_from_title(title: str) -> str | None:
+    """Extract broadcast air date strictly bounded to [2005-04-23 .. 2018-04-30]."""
+    if not title:
+        return None
+
+    for m in DATE_MBC_FULL_RE.finditer(title):
+        iso = _to_valid_air_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if iso:
+            return iso
+
+    for m in DATE_MBC_SHORT_RE.finditer(title):
+        yy, mm, dd = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if 5 <= yy <= 18:
+            iso = _to_valid_air_date(2000 + yy, mm, dd)
+            if iso:
+                return iso
+
+    for m in DATE_COMPACT_8_RE.finditer(title):
+        iso = _to_valid_air_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if iso:
+            return iso
+
+    return None
+
+
+def _parse_typo7_date_candidates(title: str) -> list[str]:
+    """Generate candidate 20YY-MM-DD air dates from 7-digit MBC typos (e.g. 1607303 -> 160730, 1504011 -> 150411)."""
+    out: list[str] = []
+    for m in DATE_MBC_TYPO7_RE.finditer(title):
+        raw7 = m.group(1)
+        # Prefer dropping trailing extra digit first, then inner extra digit (like 0 in 1504011)
+        for drop_idx in (6, 4, 5, 3, 2, 1, 0):
+            s6 = raw7[:drop_idx] + raw7[drop_idx + 1 :]
+            yy, mm, dd = int(s6[:2]), int(s6[2:4]), int(s6[4:6])
+            if 5 <= yy <= 18:
+                iso = _to_valid_air_date(2000 + yy, mm, dd)
+                if iso and iso not in out:
+                    out.append(iso)
+    return out
+
+
+def _parse_typo7_date_candidate(title: str) -> str | None:
+    cands = _parse_typo7_date_candidates(title)
+    return cands[0] if cands else None
+
+
+def parse_part_index(title: str) -> int | None:
+    """
+    Extract part number (1편, 2부, #03, (상)/(하), (전편)/(후편)).
+    Prioritize markers OUTSIDE paired quotes (e.g. '무한도전 1회 #2 "미셸위 특집 1편"' -> 2)
+    before falling back to text inside quotes.
+    """
+    if not title:
+        return None
+    outside_quotes = _PAIRED_QUOTES_RE.sub(" ", title)
+    for text_view in (outside_quotes, title):
+        for regex in (PART_HASH_RE, PART_PYEON_RE, PART_BU_RE):
+            m = regex.search(text_view)
+            if m:
+                val = int(m.group(1))
+                if 1 <= val <= 50:
+                    return val
+        if PART_SANG_RE.search(text_view) or PART_JEON_RE.search(text_view):
+            return 1
+        if PART_HA_RE.search(text_view) or PART_HU_RE.search(text_view):
+            return 2
+    return None
+
+
+def _normalize_match_text(text: str) -> str:
+    cleaned = re.sub(
+        r"무한도전|무모한\s*도전|무리한\s*도전|특집|편(?:\s|$)|infinite\s*challenge",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"시즌\s*(\d+)", r"\1", cleaned)
+    cleaned = re.sub(r"qna", "qa", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"[^가-힣a-z0-9]", "", cleaned.lower())
+
+
+def _split_monthly_quote_and_ep_hint(
+    raw_quote: str,
+    trailing_text: str = "",
+) -> tuple[str, int | None]:
+    """
+    Extract normalized base special/episode title and optional episode index hint
+    from a monthly quote like '산타 아카데미 2', '불만제로 특집1', '스피드레이서:결전의 서막' + ' 3편',
+    or '식스맨' + ' 4편'.
+    """
+    q = raw_quote.strip()
+    # Strip subtitle after ':' or ' - ' if it carries a clear main arc prefix
+    if ":" in q:
+        head = q.split(":", 1)[0].strip()
+        if len(_normalize_match_text(head)) >= 3 and not re.fullmatch(r"20\d{2}|무한도전", head):
+            q = head
+
+    ep_hint: int | None = None
+    m_trail = re.search(r"(?<!\d)([1-9]|1[0-2])\s*$", q)
+    if m_trail and not re.search(r"(?:20\d{2}|7080|12살|\d+회|\d+분|7공주)\s*$", q):
+        ep_hint = int(m_trail.group(1))
+        q = q[: m_trail.start()].strip()
+
+    if ep_hint is None and trailing_text:
+        m_ext = re.match(r"^\s*(?:편|특집)?\s*([1-9]|1[0-2])\s*(?:편|부)?\b", trailing_text)
+        if m_ext and not re.match(r"^\s*\d+\s*편", trailing_text):
+            ep_hint = int(m_ext.group(1))
+
+    base_norm = _normalize_match_text(q)
+    # Canonicalize common MBC YouTube naming variants
+    alias_map = {
+        "무한도전환영식": "광희신고식",
+        "환영식": "광희신고식",
+        "2015가요제": "영동고속도로가요제",
+        "2015무한도전가요제": "영동고속도로가요제",
+        "바보전쟁순수의시대": "바보전쟁",
+        "자유로가요제": "자유로가요제",
+        "자유로가요제파이널": "자유로가요제",
+        "도전달력모델": "2011달력모델",
+        "매니저돼봐라": "하루매니저",
+        "토토가공연당일": "토요일토요일은가수다",
+        "토토가비하인드": "토요일토요일은가수다",
+        "인도": "헬로인디아",
+        "2008달력": "2008달력만들기",
+        "2009달력": "2009달력만들기",
+        "2010달력": "2010달력만들기",
+        "2010년달력": "2010달력만들기",
+        "2012달력": "2012달력만들기",
+        "2013달력배송to뉴욕": "무한택배",
+        "달력배송to부산": "무한택배",
+        "무한익스프레스": "무한택배",
+        "해외극한알바": "극한알바해외편",
+        "no스트레th": "노스트레스",
+        "nostressth": "노스트레스",
+        "춘향뎐": "춘향전",
+        "소문난7공주": "소문난칠공주",
+        "개그동아리mt": "개그학개론",
+        "7세븐": "세븐7",
+        "오마이텐트": "오마이텐트",
+        "최코디를찾아서": "매니저집으로",
+        "하찮은형의결혼식": "하찮은형의결혼식",
+        "신년계획다이어트": "새해다이어트선언",
+        "무한미스코리아선발대회": "미스코리아",
+        "그들만의리그": "2011동계올림픽",
+        "눈꽃축제": "2011동계올림픽",
+        "다같이빨래해윷": "다같이던자윷놀이",
+        "맞짱1": "공동경비구역",
+        "맞짱2": "공동경비구역",
+        "스키점프대등반": "2012무한상사",
+        "일자리미래다명수재석": "새로운직업",
+        "일자리가미래다명수재석": "새직업을찾아서",
+        "무도드림경매현장": "무도드림",
+        "무도드림경매2": "무도드림",
+        "무도드림현장": "무도드림",
+        "무도드림번외": "무도드림",
+        "무도특별기획전": "특별기획전",
+        "미드나잇서바이벌": "서울한밤의생존기",
+        "생방송시청률대결": "시청률특공대",
+        "봄날은온다시청률특공대": "시청률특공대",
+        "시청률특공대": "시청률특공대",
+        "무한홈쇼핑": "품절남홈쇼핑",
+        "무한도전tv": "하루종일tv",
+        "나는자연인이다": "자연인",
+        "한글날": "한글",
+        "레게오디션": "자메이카",
+        "밀라노진출yesorno": "밀라노패션위크",
+        "밀라노": "밀라노패션위크",
+        "쉘위댄스": "댄스스포츠",
+        "tv": "한국사tv특강",
+        "tv특강": "한국사tv특강",
+        "50회": "1주년",
+        "50회진심게임": "1주년",
+        "yesorno인생극장": "인생극장yesorno",
+        "하하vs홍철": "하하vs홍철",
+        "나vs나": "나2012vs나2013",
+        "한시간전": "1시간전",
+        "볼링치자수현아": "수현아볼링치자",
+        "해양구조대도전": "수상인명구조원",
+        "제1회이색올림픽": "여름방학",
+        "두근두근다방구": "명수는12살",
+        "배달의무도장학퀴즈": "배달의무도세계장학퀴즈",
+        "예능학교스쿨오브락": "예능학교스쿨오브락",
+        "기분나쁜날": "나쁜기억지우개",
+        "무도공개수배": "무도공개수배",
+        "공개수배": "무도공개수배",
+        "무한뉴스잠깐만": "2017무한뉴스",
+        "무한도전qna": "qa",
+        "그래우리함께": "무한상사8주년뮤지컬",
+        "뉴욕상륙작전": "굿바이뉴욕",
+        "제1회무한동계올림픽": "2011동계올림픽",
+        "미남이시네요": "미남이시네요",
+        "美男이시네요": "미남이시네요",
+        "쩌바타": "나비효과",
+        "용궁": "토끼와거북이",
+        "서해안고속도로가요제곡작업": "서해안고속도로가요제작업실",
+        "서해안고속도로가요제음악mt": "서해안고속도로가요제중간점검",
+        "우리어디가여섯이네고향": "우리어디가",
+        "우리어디가": "우리어디가",
+        "한의원": "무한닥터스",
+        "자리분양": "자리재배치",
+        "유재석vs박명수": "유재석으로살기vs박명수로살기",
+        "마포구보안관": "무한뉴스",
+        "행쇼2": "행쇼",
+        "방콕": "방콕투어",
+        "real방콕": "진짜방콕투어",
+        "머드": "코미디실미도",
+        "무도어린이집재석반": "무도어린이집",
+        "tv전쟁mbc대첩": "tv전쟁",
+        "tv전쟁가로수길대첩": "tv전쟁",
+        "공동경비구역jsa": "공동경비구역",
+        "관상추격전": "관상",
+        "위대한유산오프닝": "역사힙합위대한유산",
+        "정준하대상만들기프로젝트": "정준하대상프로젝트",
+        "쩐의전쟁돈을벌어라": "쩐의전쟁1",
+        "쩐의전쟁2장사시작": "쩐의전쟁2",
+        "악마는구리다를입는다": "악마는구리다를입는다",
+        "파퀴아오주먹이온다": "파퀴아오주먹이온다",
+        "신들의전쟁": "신들의전쟁",
+        "그래비티": "그래비티",
+    }
+    base_norm = alias_map.get(base_norm, base_norm)
+    return base_norm, ep_hint
+
+
+def _title_similarity(title_a: str, title_b: str) -> float:
+    norm_a = _normalize_match_text(title_a)
+    norm_b = _normalize_match_text(title_b)
+    if not norm_a or not norm_b:
+        return 0.0
+    if norm_a == norm_b:
+        return 1.0
+    if norm_a in norm_b or norm_b in norm_a:
+        return min(len(norm_a), len(norm_b)) / max(len(norm_a), len(norm_b))
+    toks_a = {t for t in HANGUL_TOKEN_RE.findall(title_a.lower()) if t not in FUZZY_STOPWORDS}
+    toks_b = {t for t in HANGUL_TOKEN_RE.findall(title_b.lower()) if t not in FUZZY_STOPWORDS}
+    if not toks_a or not toks_b:
+        return 0.0
+    inter = len(toks_a & toks_b)
+    return inter / max(len(toks_a), len(toks_b))
+
+
+def is_invalid_or_live_video(title: str | None, duration: Any) -> str | None:
+    """Return exclusion reason if video is invalid, private/deleted, live stream, or <90s short."""
+    if not title or not str(title).strip():
+        return "missing_title"
+    t = str(title).strip()
+    if INVALID_TITLE_RE.match(t) or "[unavailable video]" in t.lower():
+        return "private_or_deleted"
+    if LIVE_TITLE_RE.search(t) or LIVE_LOWER_RE.search(t):
+        return "live_stream"
+    if duration is None:
+        return "missing_duration"
+    try:
+        dur_sec = int(round(float(duration)))
+    except (TypeError, ValueError):
+        return "invalid_duration"
+    if dur_sec < 90:
+        return "short_under_90s"
+    return None
+
+
+def classify_edited_tier(channel_id: str, title: str) -> tuple[CanonicalTier, str] | None:
+    """Strictly classify edited highlights or compilations so they never enter original slots."""
+    if channel_id == OBUNSUNSAK_CHANNEL_ID:
+        return CanonicalTier.EDITED_HIGHLIGHT, "obunsunsak_channel"
+    if STRICT_EDITED_ALWAYS_RE.search(title):
+        if "[무도 special]" in title.lower() or "모음" in title:
+            return CanonicalTier.EDITED_COMPILATION, "edited_compilation_keyword"
+        return CanonicalTier.EDITED_HIGHLIGHT, "edited_highlight_keyword"
+    if STRICT_COMPILATION_ALWAYS_RE.search(title):
+        return CanonicalTier.EDITED_COMPILATION, "edited_compilation_keyword"
+    # Genuine original split parts ('N편' + 'MBCYYMMDD방송' / '(MBC YYYYMMDD 방송)') may use clickbait copy
+    if ORIGINAL_SPLIT_WITH_DATE_RE.search(title):
+        return None
+    if EDITED_HIGHLIGHT_RE.search(title):
+        return CanonicalTier.EDITED_HIGHLIGHT, "edited_highlight_keyword"
+    if EDITED_COMPILATION_RE.search(title):
+        return CanonicalTier.EDITED_COMPILATION, "edited_compilation_keyword"
+    return None
+
+
+def _extract_title_keywords(title: str) -> list[str]:
+    keywords: list[str] = []
+    for q, _, _ in _extract_quoted_segments(title):
+        for tok in HANGUL_TOKEN_RE.findall(q):
+            low = tok.lower()
+            if low not in FUZZY_STOPWORDS and tok not in keywords:
+                keywords.append(tok)
+    for tok in HANGUL_TOKEN_RE.findall(title):
+        low = tok.lower()
+        if low in FUZZY_STOPWORDS:
+            continue
+        if re.fullmatch(r"(?:mbc)?\d{6,8}(?:방송)?", low):
+            continue
+        if re.fullmatch(r"\d+(?:편|부)", low):
+            continue
+        if tok not in keywords:
+            keywords.append(tok)
+    return keywords
+
+
+def _corner_aware_similarity(
+    quoted_title: str,
+    ep: Episode | RawEpisode,
+    special_title: str = "",
+) -> float:
+    """Compute max title similarity between a quoted video segment and an episode's title/corners/special."""
+    q_alias, _ = _split_monthly_quote_and_ep_hint(quoted_title)
+    candidates: list[str] = []
+    for raw_t in (
+        getattr(ep, "title_ko", "") or "",
+        getattr(ep, "title_ko_wiki", "") or "",
+        special_title or "",
+    ):
+        if not raw_t:
+            continue
+        candidates.append(raw_t)
+        for seg in re.split(r"[/\-·,&]", raw_t):
+            s = seg.strip()
+            if len(s) >= 2:
+                candidates.append(s)
+
+    best = 0.0
+    for cand in candidates:
+        best = max(best, _title_similarity(quoted_title, cand))
+        c_norm = _normalize_match_text(cand)
+        if q_alias and c_norm:
+            if q_alias == c_norm:
+                best = max(best, 1.0)
+            elif len(q_alias) >= 3 and (q_alias in c_norm or c_norm in q_alias):
+                # e.g. '어떤가요' inside '박명수의어떤가요' -> strong corner match
+                ratio = min(len(q_alias), len(c_norm)) / max(len(q_alias), len(c_norm))
+                if ratio >= 0.45:
+                    best = max(best, 0.72)
+    return best
+
+
+def _matches_co_broadcast_corner(
+    quoted_title: str,
+    ep_id: str,
+) -> bool:
+    corners = CO_BROADCAST_CORNERS_BY_EP.get(ep_id)
+    if not corners:
+        return False
+    q_norm = _normalize_match_text(quoted_title)
+    for c in corners:
+        c_norm = _normalize_match_text(c)
+        if c_norm and (c_norm in q_norm or q_norm in c_norm):
+            return True
+    return False
+
+
+def match_episode_by_date_or_fuzzy(
+    parsed_air_date: str | None,
+    yt_title: str,
+    episodes_by_date: dict[str, Episode | RawEpisode],
+    all_episodes: list[Episode | RawEpisode],
+    special_titles_by_id: dict[str, str] | None = None,
+) -> tuple[str | None, float, str]:
+    """Match a video to a canonical episode via title-verified air_date or ±3/±7 day fuzzy date + title keywords."""
+    if not parsed_air_date:
+        return None, 0.0, "no_valid_air_date"
+
+    if parsed_air_date in episodes_by_date:
+        ep = episodes_by_date[parsed_air_date]
+        quotes = [q for q, _, _ in _extract_quoted_segments(yt_title)]
+        # Also extract an unclosed trailing quote (e.g. "‘타인의 삶 : 정준하 2편 MBC110402방송")
+        m_unclosed = re.search(
+            r"[‘“\"']([^’”\"'\n]{2,50}?)(?=\s+(?:\d+\s*편\s+)?(?:MBC\s*\d{6,7}|infinite\s*challenge)|$)",
+            yt_title,
+            re.IGNORECASE,
+        )
+        if m_unclosed:
+            uq = m_unclosed.group(1).strip()
+            if uq and uq not in quotes:
+                quotes.append(uq)
+        if quotes:
+            sp_t = (special_titles_by_id or {}).get(getattr(ep, "special_id", "") or "", "")
+            sim_cur = max(_corner_aware_similarity(q_item, ep, sp_t) for q_item in quotes)
+            co_match = any(_matches_co_broadcast_corner(q_item, ep.episode_id) for q_item in quotes)
+            if sim_cur < 0.2 and not co_match:
+                q = quotes[-1]
+                # Check if the quoted title strongly belongs to a DIFFERENT date's episode
+                strong_others: list[tuple[float, Episode | RawEpisode]] = []
+                for oe in all_episodes:
+                    if oe.episode_id == ep.episode_id:
+                        continue
+                    osp_t = (special_titles_by_id or {}).get(getattr(oe, "special_id", "") or "", "")
+                    osim = _corner_aware_similarity(q, oe, osp_t)
+                    if osim >= 0.65:
+                        strong_others.append((osim, oe))
+                if strong_others:
+                    # Re-route ONLY if unambiguous single episode AND matches [N月의 무도] month
+                    m_mo = MONTHLY_MUDO_RE.search(yt_title)
+                    if len(strong_others) == 1 and m_mo:
+                        tgt_ep = strong_others[0][1]
+                        if int(tgt_ep.air_date.split("-")[1]) == int(m_mo.group(1)):
+                            return (
+                                tgt_ep.episode_id,
+                                0.85,
+                                "rerouted_date_typo_by_title_month",
+                            )
+                    return None, 0.0, "date_title_mismatch"
+
+        has_part = parse_part_index(yt_title) is not None
+        return (
+            ep.episode_id,
+            0.99 if has_part else 0.96,
+            "exact_air_date_and_part_index" if has_part else "exact_air_date",
+        )
+
+    # Fuzzy ±3 day window first, then ±7 day fallback (e.g., MBC140927방송 -> 라디오 데이)
+    target_d = date.fromisoformat(parsed_air_date)
+    yt_keywords = _extract_title_keywords(yt_title)
+    if not yt_keywords:
+        return None, 0.0, "date_not_in_schedule"
+
+    part_num = parse_part_index(yt_title)
+
+    def _search_window(min_d: int, max_d: int) -> list[tuple[int, int, int, str]]:
+        cands: list[tuple[int, int, int, str]] = []
+        for ep in all_episodes:
+            ep_d = date.fromisoformat(ep.air_date)
+            diff = abs((ep_d - target_d).days)
+            if min_d <= diff <= max_d:
+                haystack_parts = []
+                if hasattr(ep, "title_ko"):
+                    haystack_parts.append(str(getattr(ep, "title_ko", "")))
+                if hasattr(ep, "synopsis_ko"):
+                    haystack_parts.append(str(getattr(ep, "synopsis_ko", "")))
+                if hasattr(ep, "title_ko_wiki") and getattr(ep, "title_ko_wiki"):
+                    haystack_parts.append(str(getattr(ep, "title_ko_wiki")))
+                sp_id = getattr(ep, "special_id", None)
+                if sp_id and special_titles_by_id and sp_id in special_titles_by_id:
+                    haystack_parts.append(special_titles_by_id[sp_id])
+                haystack = " ".join(haystack_parts).lower()
+                compact_haystack = re.sub(r"\s+", "", haystack)
+
+                hits = 0
+                for kw in yt_keywords:
+                    kw_low = kw.lower()
+                    if kw_low in haystack or kw_low in compact_haystack:
+                        hits += 1
+                if hits > 0:
+                    # Slight tie-break nudge for late part_index (>=7) toward later episode in same arc
+                    part_bias = ep.global_number if (part_num is not None and part_num >= 7) else 0
+                    cands.append((hits, -diff, part_bias, ep.episode_id))
+        return cands
+
+    for min_d, max_d, base_conf in ((1, 3, 0.85), (4, 7, 0.82)):
+        scored_candidates = _search_window(min_d, max_d)
+        if not scored_candidates:
+            continue
+        scored_candidates.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        top_hits, top_neg_diff, top_bias, top_ep_id = scored_candidates[0]
+        if len(scored_candidates) == 1 or (top_hits, top_neg_diff, top_bias) > (
+            scored_candidates[1][0],
+            scored_candidates[1][1],
+            scored_candidates[1][2],
+        ):
+            return top_ep_id, base_conf, "fuzzy_date_plus_title"
+        return None, 0.0, "ambiguous_fuzzy_date"
+
+    return None, 0.0, "date_not_in_schedule"
+
+
+YETDEU_EP_RE = re.compile(
+    r"(무모한\s*도전|무리한\s*도전|퀴즈의\s*달인|무한도전)\s*(\d+)\s*회",
+    re.IGNORECASE,
+)
+YETDEU_EP_EN_RE = re.compile(r"ep\.?\s*(\d+)", re.IGNORECASE)
+
+
+def match_yetdeu_episode(
+    title: str,
+    episodes_by_season_ep: dict[tuple[int, int], Episode],
+    special_titles_by_id: dict[str, str] | None = None,
+) -> tuple[str | None, float, str]:
+    """Match official 옛드 (UCG5bAssl2H0wjLG4BEv5ScQ) `N회` video title to canonical Episode."""
+    m = YETDEU_EP_RE.search(title)
+    ep_num: int | None = None
+    label = ""
+    if m:
+        label = re.sub(r"\s+", "", m.group(1))
+        ep_num = int(m.group(2))
+    else:
+        m_en = YETDEU_EP_EN_RE.search(title)
+        if m_en:
+            ep_num = int(m_en.group(1))
+    if ep_num is None:
+        return None, 0.0, "no_valid_air_date"
+
+    if label == "무모한도전" or "무한도전 1기" in title:
+        season_num = 1
+    elif label in ("무리한도전", "퀴즈의달인") or "무한도전 2기" in title:
+        season_num = 2
+    else:
+        season_num = 3
+
+    ep = episodes_by_season_ep.get((season_num, ep_num))
+    if ep is None and season_num == 2 and label == "퀴즈의달인" and 1 <= ep_num <= 20:
+        ep = episodes_by_season_ep.get((2, ep_num + 6))
+    if ep is None:
+        return None, 0.0, "yetdeu_ep_not_found"
+
+    # Cross-check quoted title if present (guard against season numbering drift)
+    quotes = [q for q, _, _ in _extract_quoted_segments(title)]
+    if quotes:
+        sp_t = (special_titles_by_id or {}).get(ep.special_id or "", "")
+        sim = _corner_aware_similarity(quotes[-1], ep, sp_t)
+        # Allow sub-corner or episode title matches; reject only if 0 overlap with S3 and matches S1/S2 cleanly
+        if season_num == 3 and sim == 0.0 and ep_num <= 27:
+            alt_s1 = episodes_by_season_ep.get((1, ep_num))
+            alt_s2 = episodes_by_season_ep.get((2, ep_num))
+            if alt_s1 and _corner_aware_similarity(quotes[-1], alt_s1, "") >= 0.4:
+                ep = alt_s1
+            elif alt_s2 and _corner_aware_similarity(quotes[-1], alt_s2, "") >= 0.4:
+                ep = alt_s2
+
+    return ep.episode_id, 0.94, "yetdeu_canonical_episode_number"
+
+
+def get_ollkeul_full_dates(
+    ollkeul_videos: list[dict[str, Any]],
+    raw_episodes: list[RawEpisode],
+) -> set[str]:
+    """Quick pre-pass to determine which broadcast dates are already `full_available` in 올끌."""
+    by_date = {ep.air_date: ep for ep in raw_episodes}
+    by_ep_id = {ep.episode_id: ep for ep in raw_episodes}
+
+    # ep_id -> part_index -> best duration
+    ep_parts: dict[str, dict[int, tuple[float, int, str]]] = defaultdict(dict)
+    seen_ids: set[str] = set()
+
+    for v in ollkeul_videos:
+        vid = str(v.get("id") or "").strip()
+        if not vid or vid in seen_ids:
+            continue
+        seen_ids.add(vid)
+        title = str(v.get("title") or "")
+        ch_id = str(v.get("channel_id") or OLLKEUL_CHANNEL_ID)
+        if ch_id != OLLKEUL_CHANNEL_ID:
+            continue
+        if is_invalid_or_live_video(title, v.get("duration")) is not None:
+            continue
+        if OTHER_TV_SHOW_RE.search(title):
+            continue
+        if classify_edited_tier(ch_id, title) is not None:
+            continue
+        air_date = parse_air_date_from_title(title)
+        ep_id, conf, _ = match_episode_by_date_or_fuzzy(
+            air_date, title, by_date, raw_episodes
+        )
+        if not ep_id:
+            continue
+        dur = int(round(float(v["duration"])))
+        p_idx = parse_part_index(title) or 1
+        cand = (conf, dur, vid)
+        prev = ep_parts[ep_id].get(p_idx)
+        if prev is None or (cand[0], cand[1], "") > (prev[0], prev[1], ""):
+            ep_parts[ep_id][p_idx] = cand
+
+    full_dates: set[str] = set()
+    for ep_id, parts_map in ep_parts.items():
+        durs = [item[1] for item in parts_map.values()]
+        total_dur = sum(durs)
+        if total_dur >= 1800 or (len(durs) >= 2 and total_dur >= 1500):
+            full_dates.add(by_ep_id[ep_id].air_date)
+    return full_dates
+
+
+def collect_youtube_titles_by_date(
+    crawl_data: dict[str, Any],
+    raw_episodes: list[RawEpisode],
+) -> dict[str, list[str]]:
+    """Collect verified non-edited official YouTube titles indexed by canonical air_date."""
+    by_date = {ep.air_date: ep for ep in raw_episodes}
+    by_id = {ep.episode_id: ep for ep in raw_episodes}
+    titles_by_date: dict[str, list[str]] = defaultdict(list)
+
+    ollkeul_entries: list[dict[str, Any]] = list(crawl_data.get("ollkeul_upload_entries") or [])
+    for pl in crawl_data.get("ollkeul_playlists") or []:
+        for entry in pl.get("entries") or []:
+            ollkeul_entries.append(entry)
+
+    seen_ids: set[str] = set()
+    for entry in ollkeul_entries:
+        vid = str(entry.get("id") or "").strip()
+        if not vid or vid in seen_ids:
+            continue
+        seen_ids.add(vid)
+        title = str(entry.get("title") or "")
+        ch_id = str(entry.get("channel_id") or OLLKEUL_CHANNEL_ID)
+        if ch_id != OLLKEUL_CHANNEL_ID:
+            continue
+        if is_invalid_or_live_video(title, entry.get("duration")) is not None:
+            continue
+        if OTHER_TV_SHOW_RE.search(title):
+            continue
+        if classify_edited_tier(ch_id, title) is not None:
+            continue
+        air_date = parse_air_date_from_title(title)
+        ep_id, _, _ = match_episode_by_date_or_fuzzy(
+            air_date, title, by_date, raw_episodes
+        )
+        if ep_id:
+            canonical_date = by_id[ep_id].air_date
+            if title not in titles_by_date[canonical_date]:
+                titles_by_date[canonical_date].append(title)
+
+    # Also add MBCentertainment segmented playlist video titles (bilingual EN/KO)
+    for pl in crawl_data.get("mbc_episode_playlists") or []:
+        pl_date = pl.get("parsed_air_date") or parse_air_date_from_title(str(pl.get("title") or ""))
+        if not pl_date or pl_date not in by_date:
+            continue
+        for entry in pl.get("entries") or []:
+            title = str(entry.get("title") or "")
+            if is_invalid_or_live_video(title, entry.get("duration")) is not None:
+                continue
+            if classify_edited_tier(str(entry.get("channel_id") or MBC_ENT_CHANNEL_ID), title) is not None:
+                continue
+            if title not in titles_by_date[pl_date]:
+                titles_by_date[pl_date].append(title)
+
+    return dict(titles_by_date)
+
+
+def _merge_video_records(crawl_data: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], int]:
+    """
+    Deduplicate raw YouTube video dicts across all crawled playlists & uploads by video_id,
+    merging playlist_ids[] and counting total scanned items.
+    """
+    records: dict[str, dict[str, Any]] = {}
+    total_scanned = 0
+
+    def _ingest(entry: dict[str, Any], default_channel_id: str, default_channel_name: str, playlist_id: str | None = None) -> None:
+        nonlocal total_scanned
+        total_scanned += 1
+        vid = str(entry.get("id") or "").strip()
+        if not vid or len(vid) < 5:
+            return
+        ch_id = str(entry.get("channel_id") or default_channel_id or "").strip()
+        ch_name = str(entry.get("channel") or entry.get("uploader") or default_channel_name or "").strip()
+        title = entry.get("title")
+        duration = entry.get("duration")
+
+        rec = records.get(vid)
+        if rec is None:
+            rec = {
+                "video_id": vid,
+                "title": title,
+                "channel_id": ch_id,
+                "channel_name": ch_name,
+                "duration": duration,
+                "playlist_ids": [],
+            }
+            records[vid] = rec
+        else:
+            # Prefer populated fields
+            if (not rec["title"] or INVALID_TITLE_RE.match(str(rec["title"]))) and title:
+                rec["title"] = title
+            if rec["duration"] is None and duration is not None:
+                rec["duration"] = duration
+            if not rec["channel_id"] and ch_id:
+                rec["channel_id"] = ch_id
+            if not rec["channel_name"] and ch_name:
+                rec["channel_name"] = ch_name
+
+        if playlist_id and playlist_id not in rec["playlist_ids"]:
+            rec["playlist_ids"].append(playlist_id)
+
+    for entry in crawl_data.get("ollkeul_upload_entries") or []:
+        _ingest(entry, OLLKEUL_CHANNEL_ID, "올끌 (All of MBClassic)")
+
+    for pl in crawl_data.get("ollkeul_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip() or None
+        for entry in pl.get("entries") or []:
+            _ingest(entry, OLLKEUL_CHANNEL_ID, "올끌 (All of MBClassic)", playlist_id=pl_id)
+
+    for pl in crawl_data.get("mbc_episode_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip() or None
+        for entry in pl.get("entries") or []:
+            _ingest(entry, MBC_ENT_CHANNEL_ID, "MBCentertainment", playlist_id=pl_id)
+
+    for entry in crawl_data.get("obunsunsak_videos") or []:
+        _ingest(entry, OBUNSUNSAK_CHANNEL_ID, "오분순삭")
+
+    for pl in crawl_data.get("curated_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip() or None
+        for entry in pl.get("entries") or []:
+            _ingest(
+                entry,
+                str(entry.get("channel_id") or ""),
+                str(entry.get("channel") or ""),
+                playlist_id=pl_id,
+            )
+
+    for entry in crawl_data.get("yetdeu_upload_entries") or []:
+        _ingest(entry, YETDEU_CHANNEL_ID, "옛드")
+
+    for pl in crawl_data.get("yetdeu_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip() or None
+        for entry in pl.get("entries") or []:
+            _ingest(entry, YETDEU_CHANNEL_ID, "옛드", playlist_id=pl_id)
+
+    return records, total_scanned
+
+
+def _is_official_non_edited_playlist(entries: list[dict[str, Any]], video_records: dict[str, dict[str, Any]]) -> tuple[bool, list[str], int]:
+    """
+    Sanitize a playlist per-item: retain verified official non-edited items (>=90s, non-LIVE)
+    and return True if >=2 valid official items remain.
+    """
+    if not entries:
+        return False, [], 0
+    valid_vids: list[str] = []
+    total_dur = 0
+    for entry in entries:
+        vid = str(entry.get("id") or "").strip()
+        if not vid:
+            continue
+        rec = video_records.get(vid)
+        title = str((rec["title"] if rec else entry.get("title")) or "")
+        dur = rec["duration"] if rec else entry.get("duration")
+        ch_id = str((rec["channel_id"] if rec else entry.get("channel_id")) or "")
+
+        if is_invalid_or_live_video(title, dur) is not None:
+            continue
+        if ch_id not in OFFICIAL_CHANNEL_IDS:
+            continue
+        if OTHER_TV_SHOW_RE.search(title):
+            continue
+        if classify_edited_tier(ch_id, title) is not None:
+            continue
+
+        dur_sec = int(round(float(dur)))
+        if vid not in valid_vids:
+            valid_vids.append(vid)
+            total_dur += dur_sec
+
+    return len(valid_vids) >= 2, valid_vids, total_dur
+
+
+def match_and_dedup(
+    episodes: list[Episode],
+    specials: list[Special],
+    crawl_data: dict[str, Any],
+) -> tuple[
+    list[Episode],
+    list[Special],
+    list[YouTubeCatalogItem],
+    list[PlaylistEntry],
+    CoverageReport,
+]:
+    """
+    Match crawled YouTube videos & playlists against 616 canonical episodes and specials,
+    filter LIVE/shorts/edited/compilations, deduplicate deterministically, and compute coverage.
+    """
+    episodes_by_date: dict[str, Episode] = {ep.air_date: ep for ep in episodes}
+    episodes_by_id: dict[str, Episode] = {ep.episode_id: ep for ep in episodes}
+    episodes_by_season_ep: dict[tuple[int, int], Episode] = {
+        (ep.season_number, ep.episode_number): ep for ep in episodes
+    }
+    specials_by_id: dict[str, Special] = {sp.special_id: sp for sp in specials}
+    special_titles_by_id: dict[str, str] = {sp.special_id: sp.title_ko for sp in specials}
+
+    video_records, total_scanned_items = _merge_video_records(crawl_data)
+
+    # Track classification per unique video_id
+    excluded_live_or_invalid_count = 0
+    excluded_edited_count = 0
+
+    # Store matched candidate info per video_id
+    video_meta: dict[str, dict[str, Any]] = {}
+    ollkeul_candidates_by_ep: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    yetdeu_candidates_by_ep: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    mbc_individual_candidates_by_ep: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
+    for vid, rec in video_records.items():
+        title = rec["title"]
+        ch_id = rec["channel_id"] or "unknown"
+        ch_name = rec["channel_name"] or "Unknown"
+        dur_raw = rec["duration"]
+
+        invalid_reason = is_invalid_or_live_video(title, dur_raw)
+        parsed_date = parse_air_date_from_title(str(title or ""))
+        part_idx = parse_part_index(str(title or ""))
+
+        if invalid_reason is not None:
+            excluded_live_or_invalid_count += 1
+            video_meta[vid] = {
+                "video_id": vid,
+                "title": str(title or "[Unavailable video]"),
+                "channel_id": ch_id,
+                "channel_name": ch_name,
+                "duration_sec": 0,
+                "tier": CanonicalTier.UNAVAILABLE,
+                "parsed_air_date": parsed_date,
+                "part_index": part_idx,
+                "matched_episode_id": None,
+                "playlist_ids": list(rec["playlist_ids"]),
+                "match_confidence": 0.0,
+                "excluded_reason": invalid_reason,
+                "match_reason": invalid_reason,
+            }
+            continue
+
+        dur_sec = int(round(float(dur_raw)))
+        title_str = str(title).strip()
+
+        if OTHER_TV_SHOW_RE.search(title_str):
+            excluded_live_or_invalid_count += 1
+            video_meta[vid] = {
+                "video_id": vid,
+                "title": title_str,
+                "channel_id": ch_id,
+                "channel_name": ch_name,
+                "duration_sec": dur_sec,
+                "tier": CanonicalTier.UNAVAILABLE,
+                "parsed_air_date": parsed_date,
+                "part_index": part_idx,
+                "matched_episode_id": None,
+                "playlist_ids": list(rec["playlist_ids"]),
+                "match_confidence": 0.0,
+                "excluded_reason": "other_tv_show",
+                "match_reason": "other_tv_show",
+            }
+            continue
+
+        edited = classify_edited_tier(ch_id, title_str)
+        if edited is not None:
+            ed_tier, ed_reason = edited
+            excluded_edited_count += 1
+            video_meta[vid] = {
+                "video_id": vid,
+                "title": title_str,
+                "channel_id": ch_id,
+                "channel_name": ch_name,
+                "duration_sec": dur_sec,
+                "tier": ed_tier,
+                "parsed_air_date": parsed_date,
+                "part_index": part_idx,
+                "matched_episode_id": None,
+                "playlist_ids": list(rec["playlist_ids"]),
+                "match_confidence": 0.0,
+                "excluded_reason": ed_reason,
+                "match_reason": ed_reason,
+            }
+            continue
+
+        # Valid, non-edited video: attempt episode match
+        ep_id, conf, match_reason = match_episode_by_date_or_fuzzy(
+            parsed_date,
+            title_str,
+            episodes_by_date,
+            episodes,
+            special_titles_by_id=special_titles_by_id,
+        )
+        if ep_id is None and parsed_date is None:
+            typo7_cands = _parse_typo7_date_candidates(title_str)
+            if typo7_cands:
+                # Prefer a candidate date that exists in canonical episodes_by_date
+                chosen_t7 = next((d for d in typo7_cands if d in episodes_by_date), typo7_cands[0])
+                ep_id, conf, match_reason = match_episode_by_date_or_fuzzy(
+                    chosen_t7,
+                    title_str,
+                    episodes_by_date,
+                    episodes,
+                    special_titles_by_id=special_titles_by_id,
+                )
+                if ep_id:
+                    parsed_date = chosen_t7
+                    conf = min(conf, 0.85)
+                    match_reason = "fuzzy_date_plus_title"
+
+        if ep_id is None and ch_id == YETDEU_CHANNEL_ID:
+            ep_id, conf, match_reason = match_yetdeu_episode(
+                title_str,
+                episodes_by_season_ep,
+                special_titles_by_id=special_titles_by_id,
+            )
+
+        # Default initial tier (refined once assigned to episode slots)
+        init_tier = (
+            CanonicalTier.ORIGINAL_FULL_PART
+            if ch_id in (OLLKEUL_CHANNEL_ID, YETDEU_CHANNEL_ID)
+            else (
+                CanonicalTier.ORIGINAL_SEGMENTED_PLAYLIST
+                if ch_id == MBC_ENT_CHANNEL_ID
+                else CanonicalTier.UNAVAILABLE
+            )
+        )
+
+        meta = {
+            "video_id": vid,
+            "title": title_str,
+            "channel_id": ch_id,
+            "channel_name": ch_name,
+            "duration_sec": dur_sec,
+            "tier": init_tier,
+            "parsed_air_date": parsed_date,
+            "part_index": part_idx,
+            "matched_episode_id": ep_id,
+            "playlist_ids": list(rec["playlist_ids"]),
+            "match_confidence": conf,
+            "excluded_reason": None if ep_id else match_reason,
+            "match_reason": match_reason,
+        }
+        video_meta[vid] = meta
+
+        if ep_id:
+            if ch_id == OLLKEUL_CHANNEL_ID:
+                ollkeul_candidates_by_ep[ep_id].append(meta)
+            elif ch_id == YETDEU_CHANNEL_ID:
+                yetdeu_candidates_by_ep[ep_id].append(meta)
+            elif ch_id == MBC_ENT_CHANNEL_ID:
+                mbc_individual_candidates_by_ep[ep_id].append(meta)
+
+    # Index valid MBCentertainment `Infinite Challenge YYYYMMDD` & `Season N` segmented playlists by air_date
+    mbc_playlists_by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for pl in crawl_data.get("mbc_episode_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip()
+        pl_title = str(pl.get("title") or "")
+        pl_dates: list[str] = []
+        if pl.get("parsed_air_dates"):
+            pl_dates.extend(str(d) for d in pl["parsed_air_dates"] if str(d) in episodes_by_date)
+        elif pl.get("parsed_air_date") and str(pl["parsed_air_date"]) in episodes_by_date:
+            pl_dates.append(str(pl["parsed_air_date"]))
+        elif pl.get("season_ep_number") is not None:
+            sep = episodes_by_season_ep.get((3, int(pl["season_ep_number"])))
+            if sep:
+                pl_dates.append(sep.air_date)
+        else:
+            d_fallback = parse_air_date_from_title(pl_title)
+            if d_fallback and d_fallback in episodes_by_date:
+                pl_dates.append(d_fallback)
+
+        if not pl_id or not pl_dates:
+            continue
+
+        valid_segs: list[dict[str, Any]] = []
+        seen_seg_vids: set[str] = set()
+        for idx, entry in enumerate(pl.get("entries") or [], start=1):
+            vid = str(entry.get("id") or "").strip()
+            if not vid or vid in seen_seg_vids or vid not in video_meta:
+                continue
+            vm = video_meta[vid]
+            if vm["tier"] in (CanonicalTier.EDITED_HIGHLIGHT, CanonicalTier.EDITED_COMPILATION, CanonicalTier.UNAVAILABLE):
+                continue
+            if vm["channel_id"] != MBC_ENT_CHANNEL_ID:
+                continue
+            seen_seg_vids.add(vid)
+            seg_copy = dict(vm)
+            seg_copy["_fallback_idx"] = idx
+            valid_segs.append(seg_copy)
+
+        total_seg_dur = sum(s["duration_sec"] for s in valid_segs)
+        if len(valid_segs) >= 3 and total_seg_dur >= 1800:
+            for pl_date in pl_dates:
+                # If multi-date playlist (e.g. 20170624&0701), filter segments matching that date when dated
+                if len(pl_dates) > 1:
+                    dated_sub = [s for s in valid_segs if s["parsed_air_date"] == pl_date]
+                    segs_for_date = dated_sub if len(dated_sub) >= 3 and sum(s["duration_sec"] for s in dated_sub) >= 1500 else valid_segs
+                else:
+                    segs_for_date = valid_segs
+                mbc_playlists_by_date[pl_date].append(
+                    {
+                        "playlist_id": pl_id,
+                        "title": pl_title,
+                        "channel_id": MBC_ENT_CHANNEL_ID,
+                        "channel_name": "MBCentertainment",
+                        "segments": segs_for_date,
+                        "total_duration_sec": sum(s["duration_sec"] for s in segs_for_date),
+                    }
+                )
+
+    # Sort MBC playlists per date deterministically (most duration, most segments, playlist_id)
+    for d_key in mbc_playlists_by_date:
+        mbc_playlists_by_date[d_key].sort(
+            key=lambda p: (-p["total_duration_sec"], -len(p["segments"]), p["playlist_id"])
+        )
+
+    # Monthly [N月의 무도] fallback for episodes without dated 올끌 full coverage
+    all_eps_by_month: dict[int, list[Episode]] = defaultdict(list)
+    dated_oll_full_ep_ids: set[str] = set()
+    for ep in episodes:
+        m_num = int(ep.air_date.split("-")[1])
+        all_eps_by_month[m_num].append(ep)
+        cands = ollkeul_candidates_by_ep.get(ep.episode_id, [])
+        if cands:
+            by_s: dict[int, int] = {}
+            for c in cands:
+                s_idx = c["part_index"] or 1
+                by_s[s_idx] = max(by_s.get(s_idx, 0), c["duration_sec"])
+            tdur = sum(by_s.values())
+            if tdur >= 1800 or (len(by_s) >= 2 and tdur >= 1500):
+                dated_oll_full_ep_ids.add(ep.episode_id)
+
+    uncovered_ep_ids: set[str] = {
+        ep.episode_id for ep in episodes if ep.episode_id not in dated_oll_full_ep_ids
+    }
+
+    monthly_groups: dict[tuple[int, str], list[tuple[dict[str, Any], int | None]]] = defaultdict(list)
+    for vid, vm in video_meta.items():
+        if vm["channel_id"] != OLLKEUL_CHANNEL_ID or vm["matched_episode_id"] is not None:
+            continue
+        if vm["excluded_reason"] != "no_valid_air_date":
+            continue
+        m_mo = MONTHLY_MUDO_RE.search(vm["title"])
+        if not m_mo:
+            continue
+        q_matches = _extract_quoted_segments(vm["title"])
+        if not q_matches:
+            continue
+        last_q_text, _, last_q_end = q_matches[-1]
+        trailing_text = vm["title"][last_q_end : last_q_end + 18]
+        base_norm, ep_hint = _split_monthly_quote_and_ep_hint(last_q_text, trailing_text)
+        if len(base_norm) < 2:
+            continue
+        monthly_groups[(int(m_mo.group(1)), base_norm)].append((vm, ep_hint))
+
+    def _assign_monthly_part(vm: dict[str, Any], ep: Episode, part_idx: int, conf: float, reason: str) -> None:
+        used_slots = {c["part_index"] or 1 for c in ollkeul_candidates_by_ep.get(ep.episode_id, [])}
+        final_idx = part_idx
+        while final_idx in used_slots:
+            final_idx += 1
+        vm["matched_episode_id"] = ep.episode_id
+        vm["part_index"] = final_idx
+        vm["match_confidence"] = conf
+        vm["match_reason"] = reason
+        vm["excluded_reason"] = None
+        ollkeul_candidates_by_ep[ep.episode_id].append(vm)
+
+    def _commit_or_supersede_monthly(
+        vm: dict[str, Any],
+        ep: Episode,
+        part_idx: int,
+        conf: float,
+        reason: str,
+    ) -> None:
+        if ep.episode_id in uncovered_ep_ids:
+            _assign_monthly_part(vm, ep, part_idx, conf, reason)
+        else:
+            vm["matched_episode_id"] = None
+            vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
+
+    def _is_monthly_final_part(item: dict[str, Any]) -> bool:
+        if item["part_index"] is not None:
+            return False
+        return bool(re.search(r"최종\s*(?:편|회)", item["title"]))
+
+    def _monthly_vm_order_key(pair: tuple[dict[str, Any], int | None]) -> tuple[int, int, int, str]:
+        item, hint = pair
+        if _is_monthly_final_part(item):
+            return (99, 99, -item["duration_sec"], item["video_id"])
+        p_idx = item["part_index"] if item["part_index"] is not None else 50
+        return (hint if hint is not None else 50, p_idx, -item["duration_sec"], item["video_id"])
+
+    def _find_matching_eps(ep_pool: list[Episode], base_norm: str) -> list[Episode]:
+        # Pass 1: Direct episode title match (prevents sub-arc bleeding across same special)
+        ep_title_matches: list[Episode] = []
+        for ep in ep_pool:
+            ep_norm = _normalize_match_text(ep.title_ko)
+            if base_norm in ep_norm or (len(ep_norm) >= 3 and ep_norm in base_norm):
+                ep_title_matches.append(ep)
+        if ep_title_matches:
+            return ep_title_matches
+        # Pass 2: Special title fallback
+        sp_matches: list[Episode] = []
+        for ep in ep_pool:
+            sp_norm = _normalize_match_text(special_titles_by_id.get(ep.special_id or "", ""))
+            if sp_norm and (base_norm in sp_norm or (len(sp_norm) >= 3 and sp_norm in base_norm)):
+                sp_matches.append(ep)
+        return sp_matches
+
+    for (m_num, base_norm), vm_pairs in monthly_groups.items():
+        month_eps = all_eps_by_month.get(m_num, [])
+        all_matching_eps = _find_matching_eps(month_eps, base_norm)
+
+        # Cross-month special expansion ONLY when month M has zero direct matches
+        if not all_matching_eps:
+            prev_m = 12 if m_num == 1 else m_num - 1
+            next_m = 1 if m_num == 12 else m_num + 1
+            adj_pool = all_eps_by_month.get(prev_m, []) + all_eps_by_month.get(next_m, [])
+            adj_matches = _find_matching_eps(adj_pool, base_norm)
+            adj_sp_ids = {ep.special_id for ep in adj_matches if ep.special_id}
+            if len(adj_sp_ids) == 1 or len({ep.air_date[:4] for ep in adj_matches}) == 1:
+                all_matching_eps = adj_matches
+
+        if not all_matching_eps:
+            continue
+
+        all_matching_eps.sort(key=lambda e: e.global_number)
+        # Disambiguate if multiple different years matched in same month (e.g. 수능특집 2006 vs 2011)
+        if len({ep.air_date[:4] for ep in all_matching_eps}) > 1:
+            by_yr: dict[str, list[Episode]] = defaultdict(list)
+            for ep in all_matching_eps:
+                by_yr[ep.air_date[:4]].append(ep)
+            sample_title = vm_pairs[0][0]["title"]
+            yr_scores = []
+            for yr, yr_eps in by_yr.items():
+                unc_cnt = sum(1 for e in yr_eps if e.episode_id in uncovered_ep_ids)
+                sim_best = max(_corner_aware_similarity(base_norm, e, special_titles_by_id.get(e.special_id or "", "")) for e in yr_eps)
+                kw_hits = sum(1 for g in yr_eps[0].guests if g in sample_title)
+                yr_scores.append((kw_hits, round(sim_best, 3), unc_cnt, -int(yr), yr_eps))
+            yr_scores.sort(reverse=True)
+            all_matching_eps = yr_scores[0][4]
+
+        if not any(ep.episode_id in uncovered_ep_ids for ep in all_matching_eps):
+            for vm, _ in vm_pairs:
+                vm["matched_episode_id"] = None
+                vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
+            continue
+
+        if len(all_matching_eps) == 1:
+            ep = all_matching_eps[0]
+            sorted_pairs = sorted(vm_pairs, key=_monthly_vm_order_key)
+            used_p: set[int] = set()
+            next_p = 1
+            for vm, _ in sorted_pairs:
+                p_idx = vm["part_index"] if vm["part_index"] is not None else next_p
+                while p_idx in used_p or p_idx < next_p:
+                    p_idx = next_p
+                used_p.add(p_idx)
+                next_p = p_idx + 1
+                _commit_or_supersede_monthly(vm, ep, p_idx, 0.88, "monthly_prefix_plus_title")
+            continue
+
+        # Multi-episode special: match against ALL episodes in all_matching_eps first (never spill covered-episode cuts!)
+        distinct_hints = {h for _, h in vm_pairs if h is not None}
+        if len(distinct_hints) == 1 and len(vm_pairs) >= 2 and all(h is not None for _, h in vm_pairs):
+            vm_pairs = [(vm, None) for vm, _ in vm_pairs]
+
+        # Snapshot existing non-monthly dated 올끌 candidates for part/corner anchoring
+        dated_cands_by_ep: dict[str, list[dict[str, Any]]] = {}
+        for ep in all_matching_eps:
+            dated_cands_by_ep[ep.episode_id] = [
+                c
+                for c in ollkeul_candidates_by_ep.get(ep.episode_id, [])
+                if not str(c.get("match_reason") or "").startswith("monthly_")
+            ]
+
+        remaining_pairs: list[tuple[dict[str, Any], int | None]] = []
+        anchored_ep_ids: set[str] = set()
+        per_ep_part_counter: dict[str, int] = defaultdict(int)
+        has_any_hint = any(h is not None for _, h in vm_pairs)
+
+        # 1) Explicit episode-index hints (e.g. '산타 아카데미 2')
+        if has_any_hint:
+            valid_hints = [h for _, h in vm_pairs if h is not None and 1 <= h <= len(all_matching_eps)]
+            if len(valid_hints) == sum(1 for _, h in vm_pairs if h is not None):
+                for vm, hint in sorted(vm_pairs, key=_monthly_vm_order_key):
+                    if hint is None:
+                        if 1 not in valid_hints and any(h == 2 for h in valid_hints):
+                            hint = 1
+                        else:
+                            remaining_pairs.append((vm, hint))
+                            continue
+                    target_ep = all_matching_eps[hint - 1]
+                    per_ep_part_counter[target_ep.episode_id] += 1
+                    p_idx = vm["part_index"] if vm["part_index"] is not None else per_ep_part_counter[target_ep.episode_id]
+                    _commit_or_supersede_monthly(vm, target_ep, p_idx, 0.85, "monthly_prefix_plus_title")
+                    anchored_ep_ids.add(target_ep.episode_id)
+            else:
+                remaining_pairs = list(vm_pairs)
+        else:
+            remaining_pairs = list(vm_pairs)
+
+        # 2) Anchor monthly cuts to matching dated 올끌 episodes (same quote + same/contiguous part_index)
+        #    and anchor covered '(N)' episodes by part_index (e.g. 퍼펙트센스 1·2편, 식스맨 4편, 곡 작업 2편, 100회 1편)
+        still_remaining: list[tuple[dict[str, Any], int | None]] = []
+        for vm, hint in sorted(remaining_pairs, key=_monthly_vm_order_key):
+            vm_qs = [q for q, _, _ in _extract_quoted_segments(vm["title"])]
+            vm_q = vm_qs[-1] if vm_qs else vm["title"]
+            p_idx = vm["part_index"]
+            matched_dated_ep: Episode | None = None
+
+            if p_idx is not None:
+                exact_dated_eps: list[Episode] = []
+                adj_dated_eps: list[Episode] = []
+                for ep in all_matching_eps:
+                    dcands = dated_cands_by_ep[ep.episode_id]
+                    if not dcands:
+                        continue
+                    same_corner_parts: list[int] = []
+                    for dc in dcands:
+                        d_qs = [q for q, _, _ in _extract_quoted_segments(dc["title"])]
+                        d_q = d_qs[-1] if d_qs else dc["title"]
+                        if _title_similarity(vm_q, d_q) >= 0.70 or _normalize_match_text(vm_q) == _normalize_match_text(d_q):
+                            if dc["part_index"] is not None:
+                                same_corner_parts.append(dc["part_index"])
+                    if p_idx in same_corner_parts:
+                        exact_dated_eps.append(ep)
+                    elif same_corner_parts and (min(same_corner_parts) - 1 <= p_idx <= max(same_corner_parts) + 1):
+                        adj_dated_eps.append(ep)
+
+                if len(exact_dated_eps) == 1:
+                    matched_dated_ep = exact_dated_eps[0]
+                elif len(adj_dated_eps) == 1:
+                    matched_dated_ep = adj_dated_eps[0]
+                elif not exact_dated_eps and not adj_dated_eps:
+                    num_eps = [ep for ep in all_matching_eps if f"({p_idx})" in ep.title_ko]
+                    if len(num_eps) == 1 and num_eps[0].episode_id not in uncovered_ep_ids:
+                        matched_dated_ep = num_eps[0]
+
+            if matched_dated_ep is not None:
+                per_ep_part_counter[matched_dated_ep.episode_id] += 1
+                _commit_or_supersede_monthly(
+                    vm,
+                    matched_dated_ep,
+                    p_idx if p_idx is not None else per_ep_part_counter[matched_dated_ep.episode_id],
+                    0.84,
+                    "monthly_dated_part_anchor",
+                )
+                anchored_ep_ids.add(matched_dated_ep.episode_id)
+            else:
+                still_remaining.append((vm, hint))
+
+        # Target episodes that remain open (not covered by dated 올끌 and not just anchored with a duplicate)
+        rem_open_eps = [
+            ep for ep in all_matching_eps
+            if ep.episode_id in uncovered_ep_ids and ep.episode_id not in anchored_ep_ids
+        ]
+        # Allow adding parts onto an uncovered episode that has dated partial coverage (e.g. e423, e101, e255)
+        if not rem_open_eps:
+            rem_open_eps = [ep for ep in all_matching_eps if ep.episode_id in uncovered_ep_ids]
+        if not still_remaining or not rem_open_eps:
+            for vm, _ in still_remaining:
+                vm["matched_episode_id"] = None
+                vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
+            continue
+
+        sorted_rem = sorted(still_remaining, key=_monthly_vm_order_key)
+
+        # 3) Handle trailing '최종편' + monotonic split when n_vids > k_eps (e.g. 스피드 레이서 4·5·6·최종편 -> e386, e387, e388)
+        if len(sorted_rem) > len(rem_open_eps) and len(rem_open_eps) >= 2 and _is_monthly_final_part(sorted_rem[-1][0]):
+            final_vm, _ = sorted_rem.pop()
+            final_ep = rem_open_eps.pop()
+            _commit_or_supersede_monthly(final_vm, final_ep, 1, 0.84, "monthly_special_sequential_part")
+            anchored_ep_ids.add(final_ep.episode_id)
+
+        n_vids = len(sorted_rem)
+        k_eps = len(rem_open_eps)
+        if n_vids == k_eps:
+            for (vm, _), ep in zip(sorted_rem, rem_open_eps):
+                p_idx = vm["part_index"] if vm["part_index"] is not None else 1
+                _commit_or_supersede_monthly(vm, ep, p_idx, 0.82, "monthly_special_sequential_part")
+        elif n_vids > k_eps:
+            best_assignment: list[tuple[dict[str, Any], Episode]] | None = None
+            if k_eps == 2:
+                best_score = (-1.0, -1)
+                for split_i in range(1, n_vids):
+                    grp0 = sorted_rem[:split_i]
+                    grp1 = sorted_rem[split_i:]
+                    s0 = sum(
+                        _title_similarity(vm["title"], rem_open_eps[0].title_ko)
+                        + (0.5 if vm["part_index"] is not None and f"({vm['part_index']})" in rem_open_eps[0].title_ko else 0.0)
+                        for vm, _ in grp0
+                    )
+                    s1 = sum(
+                        _title_similarity(vm["title"], rem_open_eps[1].title_ko)
+                        + (0.5 if vm["part_index"] is not None and f"({vm['part_index']})" in rem_open_eps[1].title_ko else 0.0)
+                        for vm, _ in grp1
+                    )
+                    for kw_tok in HANGUL_TOKEN_RE.findall(rem_open_eps[0].title_ko):
+                        if kw_tok not in FUZZY_STOPWORDS and any(kw_tok in vm["title"] for vm, _ in grp0):
+                            s0 += 0.35
+                    for kw_tok in HANGUL_TOKEN_RE.findall(rem_open_eps[1].title_ko):
+                        if kw_tok not in FUZZY_STOPWORDS and any(kw_tok in vm["title"] for vm, _ in grp1):
+                            s1 += 0.35
+                    cand_score = (round(s0 + s1, 4), -abs(len(grp0) - len(grp1)))
+                    if cand_score > best_score:
+                        best_score = cand_score
+                        best_assignment = [(vm, rem_open_eps[0]) for vm, _ in grp0] + [(vm, rem_open_eps[1]) for vm, _ in grp1]
+            if best_assignment is not None:
+                ep_offsets: dict[str, int] = defaultdict(int)
+                for vm, ep in best_assignment:
+                    ep_offsets[ep.episode_id] += 1
+                    _commit_or_supersede_monthly(vm, ep, ep_offsets[ep.episode_id], 0.82, "monthly_special_sequential_part")
+            else:
+                q_cnt, r_cnt = divmod(n_vids, k_eps)
+                cursor = 0
+                for ep_i, ep in enumerate(rem_open_eps):
+                    take = q_cnt + (1 if ep_i < r_cnt else 0)
+                    chunk = sorted_rem[cursor : cursor + take]
+                    cursor += take
+                    for part_offset, (vm, _) in enumerate(chunk, start=1):
+                        _commit_or_supersede_monthly(vm, ep, part_offset, 0.80, "monthly_special_sequential_part")
+        elif k_eps == 1:
+            ep = rem_open_eps[0]
+            for part_offset, (vm, _) in enumerate(sorted_rem, start=1):
+                p_idx = vm["part_index"] if vm["part_index"] is not None else part_offset
+                _commit_or_supersede_monthly(vm, ep, p_idx, 0.82, "monthly_special_sequential_part")
+        elif n_vids < k_eps:
+            for vm, _ in sorted_rem:
+                p_idx = vm["part_index"]
+                if p_idx is not None:
+                    matched_ep_by_num = [ep for ep in rem_open_eps if f"({p_idx})" in ep.title_ko]
+                    if len(matched_ep_by_num) == 1:
+                        _commit_or_supersede_monthly(vm, matched_ep_by_num[0], 1, 0.80, "monthly_special_sequential_part")
+
+    # Rescue undated MBCentertainment videos inside verified curated playlists (e.g., 정총무가 쏜다, 오호츠크 해, 손연재, 못친소)
+    curated_pl_titles = {
+        str(pl.get("id") or ""): str(pl.get("title") or "")
+        for pl in (crawl_data.get("curated_playlists") or [])
+        if pl.get("id")
+    }
+    for vid, vm in video_meta.items():
+        if vm["channel_id"] != MBC_ENT_CHANNEL_ID or vm["matched_episode_id"] is not None:
+            continue
+        if vm["excluded_reason"] != "no_valid_air_date" or not vm["playlist_ids"]:
+            continue
+        # Try matching via curated playlist title or video title
+        best_ep: Episode | None = None
+        best_sim = 0.0
+        search_texts = [vm["title"]] + [curated_pl_titles.get(pid, "") for pid in vm["playlist_ids"]]
+        for ep in episodes:
+            sp_t = special_titles_by_id.get(ep.special_id or "", "")
+            for st in search_texts:
+                if not st:
+                    continue
+                sim = _corner_aware_similarity(st, ep, sp_t)
+                if sim > best_sim:
+                    best_sim = sim
+                    best_ep = ep
+        if best_ep is not None and best_sim >= 0.55:
+            vm["matched_episode_id"] = best_ep.episode_id
+            vm["match_confidence"] = 0.82
+            vm["match_reason"] = "curated_playlist_title_fallback"
+            vm["excluded_reason"] = None
+            mbc_individual_candidates_by_ep[best_ep.episode_id].append(vm)
+
+    def _select_channel_parts(
+        raw_cands: list[dict[str, Any]],
+        ep: Episode,
+        sp_title: str,
+    ) -> tuple[list[tuple[int, dict[str, Any]]], int]:
+        """
+        Deduplicate candidates per part_index slot prioritizing episode/special title similarity FIRST
+        (above duration_sec), while preserving legitimate distinct-corner co-broadcast segments
+        in auxiliary non-colliding part slots.
+        """
+        if not raw_cands:
+            return [], 0
+
+        by_part_slot: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for cand in raw_cands:
+            slot = cand["part_index"] if cand["part_index"] is not None else 1
+            by_part_slot[slot].append(cand)
+
+        def _cand_sort_key(c: dict[str, Any]) -> tuple[float, float, int, str]:
+            quotes = [q for q, _, _ in _extract_quoted_segments(c["title"])]
+            q_str = quotes[-1] if quotes else c["title"]
+            sim = _corner_aware_similarity(q_str, ep, sp_title)
+            return (-round(sim, 3), -c["match_confidence"], -c["duration_sec"], c["video_id"])
+
+        chosen_parts: list[tuple[int, dict[str, Any]]] = []
+        used_slots: set[int] = set()
+        deferred_corners: list[dict[str, Any]] = []
+        removed = 0
+
+        for slot in sorted(by_part_slot.keys()):
+            bucket = by_part_slot[slot]
+            bucket.sort(key=_cand_sort_key)
+            winner = bucket[0]
+            chosen_parts.append((slot, winner))
+            used_slots.add(slot)
+
+            if len(bucket) > 1:
+                w_quotes = [q for q, _, _ in _extract_quoted_segments(winner["title"])]
+                w_q = w_quotes[-1] if w_quotes else ""
+                seen_loser_corners: set[str] = set()
+                for loser in bucket[1:]:
+                    l_quotes = [q for q, _, _ in _extract_quoted_segments(loser["title"])]
+                    l_q = l_quotes[-1] if l_quotes else ""
+                    l_norm = _normalize_match_text(l_q) if l_q else ""
+                    # Preserve legitimate distinct co-broadcast corner in auxiliary slot (e.g. 해님달님 4편 alongside 쉼표 4편)
+                    if (
+                        w_q
+                        and l_q
+                        and _title_similarity(w_q, l_q) < 0.3
+                        and l_norm
+                        and l_norm not in seen_loser_corners
+                    ):
+                        seen_loser_corners.add(l_norm)
+                        deferred_corners.append(loser)
+                    else:
+                        removed += 1
+                        loser["excluded_reason"] = "dedup_superseded_in_part_slot"
+
+        # Place distinct co-broadcast corners in auxiliary non-colliding slots
+        next_aux = (max(used_slots) + 1) if used_slots else 1
+        for aux_cand in deferred_corners:
+            while next_aux in used_slots:
+                next_aux += 1
+            used_slots.add(next_aux)
+            chosen_parts.append((next_aux, aux_cand))
+            next_aux += 1
+
+        chosen_parts.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
+        return chosen_parts, removed
+
+    # Match each canonical episode deterministically
+    dedup_removed_total = 0
+    adopted_mbc_playlists: list[PlaylistEntry] = []
+
+    for ep in episodes:
+        sp_title = special_titles_by_id.get(ep.special_id or "", "")
+        mbc_pl_cands = mbc_playlists_by_date.get(ep.air_date, [])
+        best_mbc_pl = mbc_pl_cands[0] if mbc_pl_cands else None
+        mbc_pl_seg_vids = {seg["video_id"] for pl in mbc_pl_cands for seg in pl["segments"]}
+
+        raw_mbc_ind_cands = [
+            c
+            for c in mbc_individual_candidates_by_ep.get(ep.episode_id, [])
+            if c["video_id"] not in mbc_pl_seg_vids
+        ]
+
+        chosen_oll_parts, oll_dup_removed = _select_channel_parts(
+            ollkeul_candidates_by_ep.get(ep.episode_id, []), ep, sp_title
+        )
+        chosen_yet_parts, yet_dup_removed = _select_channel_parts(
+            yetdeu_candidates_by_ep.get(ep.episode_id, []), ep, sp_title
+        )
+        chosen_mbc_ind_parts, mbc_ind_dup_removed = _select_channel_parts(
+            raw_mbc_ind_cands, ep, sp_title
+        )
+        ep_dedup_removed = oll_dup_removed + yet_dup_removed + mbc_ind_dup_removed
+
+        oll_total_dur = sum(c["duration_sec"] for _, c in chosen_oll_parts)
+        yet_total_dur = sum(c["duration_sec"] for _, c in chosen_yet_parts)
+        mbc_ind_total_dur = sum(c["duration_sec"] for _, c in chosen_mbc_ind_parts)
+
+        # Availability ranking (SPEC §3.2.3):
+        # 1. 올끌 full -> 2. MBCentertainment segmented -> 3. 옛드 full -> 4. 올끌 partial -> 5. 옛드 partial -> 6. MBC curated partial/full
+        is_oll_full = bool(
+            chosen_oll_parts
+            and (oll_total_dur >= 1800 or (len(chosen_oll_parts) >= 2 and oll_total_dur >= 1500))
+        )
+        is_yet_full = bool(
+            chosen_yet_parts
+            and (yet_total_dur >= 1800 or (len(chosen_yet_parts) >= 2 and yet_total_dur >= 1500))
+        )
+        is_oll_partial = bool(
+            chosen_oll_parts
+            and not is_oll_full
+            and (oll_total_dur >= 300 or len(chosen_oll_parts) >= 2)
+        )
+        is_yet_partial = bool(
+            chosen_yet_parts
+            and not is_yet_full
+            and (yet_total_dur >= 300 or len(chosen_yet_parts) >= 2)
+        )
+        is_mbc_ind_valid = bool(
+            chosen_mbc_ind_parts
+            and (mbc_ind_total_dur >= 300 or len(chosen_mbc_ind_parts) >= 2)
+        )
+
+        def _supersede_unused(chosen: list[tuple[int, dict[str, Any]]], reason: str) -> None:
+            nonlocal ep_dedup_removed
+            if chosen:
+                ep_dedup_removed += len(chosen)
+                for _, c in chosen:
+                    video_meta[c["video_id"]]["excluded_reason"] = reason
+
+        def _build_parts_and_assign(
+            chosen: list[tuple[int, dict[str, Any]]],
+            ep_tier: CanonicalTier,
+        ) -> list[YouTubePart]:
+            parts_out: list[YouTubePart] = []
+            for slot, c in chosen:
+                vid = c["video_id"]
+                video_meta[vid]["tier"] = ep_tier
+                video_meta[vid]["matched_episode_id"] = ep.episode_id
+                video_meta[vid]["excluded_reason"] = None
+                parts_out.append(
+                    YouTubePart(
+                        video_id=vid,
+                        part_index=slot,
+                        title=c["title"],
+                        channel_id=c["channel_id"],
+                        channel_name=c["channel_name"],
+                        duration_sec=c["duration_sec"],
+                        tier=ep_tier,
+                        match_confidence=c["match_confidence"],
+                        match_reason=c["match_reason"],
+                    )
+                )
+            return parts_out
+
+        if is_oll_full:
+            is_single_full = len(chosen_oll_parts) == 1 and chosen_oll_parts[0][1]["part_index"] is None
+            ep_tier = (
+                CanonicalTier.ORIGINAL_SINGLE_FULL
+                if is_single_full
+                else CanonicalTier.ORIGINAL_FULL_PART
+            )
+            yt_parts = _build_parts_and_assign(chosen_oll_parts, ep_tier)
+            if best_mbc_pl is not None:
+                ep_dedup_removed += len(best_mbc_pl["segments"])
+                for seg in best_mbc_pl["segments"]:
+                    video_meta[seg["video_id"]]["excluded_reason"] = "dedup_superseded_by_ollkeul"
+            _supersede_unused(chosen_yet_parts, "dedup_superseded_by_ollkeul")
+            _supersede_unused(chosen_mbc_ind_parts, "dedup_superseded_by_ollkeul")
+
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.FULL_AVAILABLE,
+                canonical_tier=ep_tier,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=yt_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        elif best_mbc_pl is not None:
+            _supersede_unused(chosen_oll_parts, "dedup_superseded_by_segmented_playlist")
+            _supersede_unused(chosen_yet_parts, "dedup_superseded_by_segmented_playlist")
+            if len(mbc_pl_cands) > 1:
+                ep_dedup_removed += sum(len(p["segments"]) for p in mbc_pl_cands[1:])
+
+            segs = list(best_mbc_pl["segments"])
+            segs.sort(
+                key=lambda s: (
+                    s["part_index"] if s["part_index"] is not None else s["_fallback_idx"],
+                    -s["duration_sec"],
+                    s["video_id"],
+                )
+            )
+            seg_parts: list[YouTubePart] = []
+            used_indices: set[int] = set()
+            next_seq = 1
+            seg_vids_set: set[str] = set()
+            for s in segs:
+                cand_idx = s["part_index"] if s["part_index"] is not None else s["_fallback_idx"]
+                while cand_idx in used_indices or cand_idx < next_seq:
+                    cand_idx = next_seq
+                used_indices.add(cand_idx)
+                next_seq = cand_idx + 1
+                seg_vids_set.add(s["video_id"])
+
+                vm = video_meta[s["video_id"]]
+                vm["tier"] = CanonicalTier.ORIGINAL_SEGMENTED_PLAYLIST
+                vm["matched_episode_id"] = ep.episode_id
+                vm["part_index"] = cand_idx
+                vm["match_confidence"] = 0.95
+                vm["excluded_reason"] = None
+
+                seg_parts.append(
+                    YouTubePart(
+                        video_id=s["video_id"],
+                        part_index=cand_idx,
+                        title=s["title"],
+                        channel_id=s["channel_id"],
+                        channel_name=s["channel_name"],
+                        duration_sec=s["duration_sec"],
+                        tier=CanonicalTier.ORIGINAL_SEGMENTED_PLAYLIST,
+                        match_confidence=0.95,
+                        match_reason="mbc_segmented_episode_playlist",
+                    )
+                )
+
+            for _, c in chosen_mbc_ind_parts:
+                if c["video_id"] not in seg_vids_set:
+                    ep_dedup_removed += 1
+                    video_meta[c["video_id"]]["excluded_reason"] = "dedup_superseded_by_segmented_playlist"
+
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.SEGMENTED_ONLY,
+                canonical_tier=CanonicalTier.ORIGINAL_SEGMENTED_PLAYLIST,
+                episode_playlist_id=best_mbc_pl["playlist_id"],
+                special_playlist_id=None,
+                parts=seg_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+            adopted_mbc_playlists.append(
+                PlaylistEntry(
+                    playlist_id=best_mbc_pl["playlist_id"],
+                    title=best_mbc_pl["title"],
+                    channel_id=MBC_ENT_CHANNEL_ID,
+                    channel_name="MBCentertainment",
+                    kind=PlaylistKind.OFFICIAL_EPISODE_SEGMENTED,
+                    verified_official_only=True,
+                    special_id=None,
+                    episode_id=ep.episode_id,
+                    video_ids=[p.video_id for p in seg_parts],
+                    item_count=len(seg_parts),
+                    total_duration_sec=sum(p.duration_sec for p in seg_parts),
+                )
+            )
+
+        elif is_yet_full:
+            is_single_full = len(chosen_yet_parts) == 1 and chosen_yet_parts[0][1]["part_index"] is None
+            ep_tier = (
+                CanonicalTier.ORIGINAL_SINGLE_FULL
+                if is_single_full
+                else CanonicalTier.ORIGINAL_FULL_PART
+            )
+            yt_parts = _build_parts_and_assign(chosen_yet_parts, ep_tier)
+            _supersede_unused(chosen_oll_parts, "dedup_superseded_by_yetdeu")
+            _supersede_unused(chosen_mbc_ind_parts, "dedup_superseded_by_yetdeu")
+
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.FULL_AVAILABLE,
+                canonical_tier=ep_tier,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=yt_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        elif is_oll_partial:
+            yt_parts = _build_parts_and_assign(chosen_oll_parts, CanonicalTier.ORIGINAL_FULL_PART)
+            _supersede_unused(chosen_yet_parts, "dedup_superseded_by_ollkeul")
+            _supersede_unused(chosen_mbc_ind_parts, "dedup_superseded_by_ollkeul")
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.PARTIAL_AVAILABLE,
+                canonical_tier=CanonicalTier.ORIGINAL_FULL_PART,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=yt_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        elif is_yet_partial:
+            yt_parts = _build_parts_and_assign(chosen_yet_parts, CanonicalTier.ORIGINAL_FULL_PART)
+            _supersede_unused(chosen_oll_parts, "dedup_superseded_by_yetdeu")
+            _supersede_unused(chosen_mbc_ind_parts, "dedup_superseded_by_yetdeu")
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.PARTIAL_AVAILABLE,
+                canonical_tier=CanonicalTier.ORIGINAL_FULL_PART,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=yt_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        elif is_mbc_ind_valid:
+            is_mbc_short_clips = all(c["duration_sec"] < 300 for _, c in chosen_mbc_ind_parts)
+            is_mbc_full = (
+                not is_mbc_short_clips
+                and (mbc_ind_total_dur >= 1800 or (len(chosen_mbc_ind_parts) >= 2 and mbc_ind_total_dur >= 1500))
+            )
+            mbc_ind_tier = (
+                CanonicalTier.ORIGINAL_SEGMENTED_PLAYLIST
+                if is_mbc_short_clips
+                else CanonicalTier.ORIGINAL_FULL_PART
+            )
+            ep_status = (
+                AvailabilityStatus.SEGMENTED_ONLY
+                if (is_mbc_short_clips and mbc_ind_total_dur >= 1500)
+                else (AvailabilityStatus.FULL_AVAILABLE if is_mbc_full else AvailabilityStatus.PARTIAL_AVAILABLE)
+            )
+            yt_parts = _build_parts_and_assign(chosen_mbc_ind_parts, mbc_ind_tier)
+            _supersede_unused(chosen_oll_parts, "dedup_superseded_cross_source")
+            _supersede_unused(chosen_yet_parts, "dedup_superseded_cross_source")
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=ep_status,
+                canonical_tier=mbc_ind_tier,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=yt_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        else:
+            # Any single <300s clip is downgraded to unavailable (excluded_reason set)
+            for chosen_grp in (chosen_oll_parts, chosen_yet_parts, chosen_mbc_ind_parts):
+                for _, c in chosen_grp:
+                    video_meta[c["video_id"]]["excluded_reason"] = "short_clip_under_300s"
+                    video_meta[c["video_id"]]["matched_episode_id"] = None
+                    video_meta[c["video_id"]]["tier"] = CanonicalTier.UNAVAILABLE
+
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.UNAVAILABLE_ON_YOUTUBE,
+                canonical_tier=CanonicalTier.UNAVAILABLE,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=[],
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        dedup_removed_total += ep_dedup_removed
+
+    # HARD 1:1 CONSISTENCY INVARIANT:
+    # youtube_catalog.json matched_episode_id != None IFF video_id is in episodes[matched_episode_id].youtube.parts
+    canonical_ep_by_vid: dict[str, str] = {}
+    canonical_part_idx_by_vid: dict[str, int] = {}
+    for ep in episodes:
+        if ep.youtube.parts:
+            ep.thumbnail_url = ep.youtube.parts[0].thumbnail_url
+            ep.hq_thumbnail_url = ep.youtube.parts[0].hq_thumbnail_url
+        else:
+            ep.thumbnail_url = None
+            ep.hq_thumbnail_url = None
+        for p in ep.youtube.parts:
+            canonical_ep_by_vid[p.video_id] = ep.episode_id
+            canonical_part_idx_by_vid[p.video_id] = p.part_index
+
+    for vid, vm in video_meta.items():
+        if vid in canonical_ep_by_vid:
+            vm["matched_episode_id"] = canonical_ep_by_vid[vid]
+            vm["excluded_reason"] = None
+        else:
+            if vm["matched_episode_id"] is not None:
+                vm["matched_episode_id"] = None
+                if vm["excluded_reason"] is None:
+                    vm["excluded_reason"] = "dedup_superseded_cross_source"
+
+    # Verify and index curated & official special playlists -> link to Special.playlist_id
+    all_playlists: list[PlaylistEntry] = list(adopted_mbc_playlists)
+    seen_pl_ids: set[str] = {pl.playlist_id for pl in all_playlists}
+
+    # Helper to match a verified playlist to a multi-episode Special
+    multi_specials = [sp for sp in specials if sp.episode_count >= 2]
+    sp_ep_id_sets = {sp.special_id: set(sp.episode_ids) for sp in multi_specials}
+    sp_months = {
+        sp.special_id: {
+            int(episodes_by_id[eid].air_date.split("-")[1])
+            for eid in sp.episode_ids
+            if eid in episodes_by_id
+        }
+        for sp in multi_specials
+    }
+
+    def _evaluate_playlist_for_specials(
+        pl_id: str,
+        pl_title: str,
+        video_ids: list[str],
+    ) -> tuple[str | None, float]:
+        if pl_id == "PLmoHGB_WydFE2lzdXaJnflrxODXeF6KYX" and "sp-pd-special-force" in specials_by_id:
+            return "sp-pd-special-force", 1000.0
+
+        pl_ep_ids: list[str] = []
+        pl_video_months: set[int] = set()
+        for vid in video_ids:
+            ep_id = canonical_ep_by_vid.get(vid)
+            vm = video_meta.get(vid)
+            if not ep_id and vm:
+                ep_id = vm["matched_episode_id"]
+            if not ep_id and vm and vm["parsed_air_date"] and vm["parsed_air_date"] in episodes_by_date:
+                ep_id = episodes_by_date[vm["parsed_air_date"]].episode_id
+            if ep_id:
+                pl_ep_ids.append(ep_id)
+            elif vm:
+                m_mo = MONTHLY_MUDO_RE.search(vm["title"])
+                if m_mo:
+                    pl_video_months.add(int(m_mo.group(1)))
+
+        pl_ep_set = set(pl_ep_ids)
+        total_matched_vids = len(pl_ep_ids)
+
+        best_sp_id: str | None = None
+        best_score = -1.0
+
+        for sp in multi_specials:
+            sp_eps = sp_ep_id_sets[sp.special_id]
+            overlap_eps = pl_ep_set & sp_eps
+            overlap_vid_count = sum(1 for eid in pl_ep_ids if eid in sp_eps)
+            title_sim = _title_similarity(pl_title, sp.title_ko)
+
+            # HARD INVARIANT: If any video in the playlist has a matched episode,
+            # the playlist MUST overlap at least 1 episode of the Special (blocks cross-year mismatches).
+            if pl_ep_set:
+                if not overlap_eps:
+                    continue
+                overlap_ratio = overlap_vid_count / max(1, total_matched_vids)
+                if overlap_ratio < 0.5:
+                    continue
+                if overlap_vid_count < 2 and title_sim < 0.4:
+                    continue
+                score = (
+                    len(overlap_eps) * 12.0
+                    + overlap_ratio * 10.0
+                    + title_sim * 18.0
+                    + min(len(video_ids), 20) * 0.1
+                )
+            else:
+                # Only when zero videos matched an episode date (e.g., pure [N月의 무도] recut playlist):
+                # require strong title similarity AND month compatibility.
+                norm_pl = _normalize_match_text(pl_title)
+                norm_sp = _normalize_match_text(sp.title_ko)
+                if len(norm_pl) < 3 or not (norm_pl in norm_sp or norm_sp in norm_pl) or title_sim < 0.45:
+                    continue
+                if pl_video_months and not (pl_video_months & sp_months[sp.special_id]):
+                    continue
+                score = title_sim * 15.0 + min(len(video_ids), 20) * 0.1
+
+            if score > best_score:
+                best_score = score
+                best_sp_id = sp.special_id
+
+        return best_sp_id, best_score
+
+    def _compute_is_reverse_order(
+        video_ids: list[str],
+        kind: PlaylistKind | None = None,
+    ) -> bool:
+        if kind == PlaylistKind.OFFICIAL_MONTHLY:
+            # [이달의무도] playlists are multi-year curated monthly compilations, not reverse-ordered
+            return False
+        ep_globals: list[int] = []
+        part_keys: list[tuple[int, int]] = []
+        for vid in video_ids:
+            ep_id = canonical_ep_by_vid.get(vid)
+            vm = video_meta.get(vid)
+            if not ep_id and vm:
+                ep_id = vm["matched_episode_id"]
+            if not ep_id or ep_id not in episodes_by_id:
+                continue
+            ep_obj = episodes_by_id[ep_id]
+            if not ep_globals or ep_globals[-1] != ep_obj.global_number:
+                ep_globals.append(ep_obj.global_number)
+            raw_p_idx = parse_part_index(vm["title"]) if vm else None
+            p_idx = raw_p_idx if raw_p_idx is not None else canonical_part_idx_by_vid.get(vid)
+            part_keys.append((ep_obj.global_number, p_idx if p_idx is not None else 1))
+
+        # For multi-episode playlists, evaluate episode-level chronology (collapse consecutive parts of same ep)
+        if len(ep_globals) >= 2:
+            ep_desc = sum(1 for a, b in zip(ep_globals, ep_globals[1:]) if b < a)
+            ep_asc = sum(1 for a, b in zip(ep_globals, ep_globals[1:]) if b > a)
+            total = ep_desc + ep_asc
+            if total == 0:
+                return False
+            return ep_desc > ep_asc and (ep_desc / total) >= 0.65
+
+        # Single-episode playlist: evaluate part-level order
+        if len(part_keys) < 2:
+            return False
+        desc = sum(1 for a, b in zip(part_keys, part_keys[1:]) if b < a)
+        asc = sum(1 for a, b in zip(part_keys, part_keys[1:]) if b > a)
+        total = desc + asc
+        if total == 0:
+            return False
+        return desc > asc and (desc / total) >= 0.65
+
+    # 1) Curated playlists (@moohandojyun_luv), 2) 올끌 playlists, 3) 옛드 playlists
+    special_pl_candidates: dict[str, list[tuple[float, PlaylistEntry]]] = defaultdict(list)
+
+    for pl in crawl_data.get("curated_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip()
+        if not pl_id or pl_id in seen_pl_ids:
+            continue
+        entries = pl.get("entries") or []
+        is_valid, valid_vids, total_dur = _is_official_non_edited_playlist(entries, video_records)
+        if not is_valid:
+            continue
+        seen_pl_ids.add(pl_id)
+        pl_title = str(pl.get("title") or pl_id)
+        matched_sp_id, sp_score = _evaluate_playlist_for_specials(pl_id, pl_title, valid_vids)
+        entry = PlaylistEntry(
+            playlist_id=pl_id,
+            title=pl_title,
+            channel_id=str(pl.get("channel_id") or ""),
+            channel_name=str(pl.get("channel") or pl.get("uploader") or "moohandojyun_luv"),
+            kind=PlaylistKind.CURATED_OFFICIAL_SPECIAL,
+            verified_official_only=True,
+            special_id=matched_sp_id,
+            episode_id=None,
+            video_ids=valid_vids,
+            item_count=len(valid_vids),
+            total_duration_sec=total_dur,
+            is_reverse_order=_compute_is_reverse_order(valid_vids, PlaylistKind.CURATED_OFFICIAL_SPECIAL),
+        )
+        all_playlists.append(entry)
+        if matched_sp_id:
+            special_pl_candidates[matched_sp_id].append((sp_score, entry))
+
+    for pl in crawl_data.get("ollkeul_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip()
+        pl_title = str(pl.get("title") or "")
+        if not pl_id or pl_id in seen_pl_ids:
+            continue
+        entries = pl.get("entries") or []
+        is_valid, valid_vids, total_dur = _is_official_non_edited_playlist(entries, video_records)
+        if not is_valid:
+            continue
+        seen_pl_ids.add(pl_id)
+        is_monthly = "이달의무도" in pl_title or "月" in pl_title
+        kind = PlaylistKind.OFFICIAL_MONTHLY if is_monthly else PlaylistKind.OFFICIAL_SPECIAL
+        if is_monthly:
+            matched_sp_id, sp_score = None, -1.0
+        else:
+            matched_sp_id, sp_score = _evaluate_playlist_for_specials(pl_id, pl_title, valid_vids)
+        entry = PlaylistEntry(
+            playlist_id=pl_id,
+            title=pl_title,
+            channel_id=OLLKEUL_CHANNEL_ID,
+            channel_name="올끌 (All of MBClassic)",
+            kind=kind,
+            verified_official_only=True,
+            special_id=matched_sp_id,
+            episode_id=None,
+            video_ids=valid_vids,
+            item_count=len(valid_vids),
+            total_duration_sec=total_dur,
+            is_reverse_order=_compute_is_reverse_order(valid_vids, kind),
+        )
+        all_playlists.append(entry)
+        if matched_sp_id:
+            special_pl_candidates[matched_sp_id].append((sp_score, entry))
+
+    for pl in crawl_data.get("yetdeu_playlists") or []:
+        pl_id = str(pl.get("id") or "").strip()
+        pl_title = str(pl.get("title") or "")
+        if not pl_id or pl_id in seen_pl_ids:
+            continue
+        entries = pl.get("entries") or []
+        is_valid, valid_vids, total_dur = _is_official_non_edited_playlist(entries, video_records)
+        if not is_valid:
+            continue
+        seen_pl_ids.add(pl_id)
+        matched_sp_id, sp_score = _evaluate_playlist_for_specials(pl_id, pl_title, valid_vids)
+        entry = PlaylistEntry(
+            playlist_id=pl_id,
+            title=pl_title,
+            channel_id=YETDEU_CHANNEL_ID,
+            channel_name="옛드",
+            kind=PlaylistKind.OFFICIAL_SPECIAL,
+            verified_official_only=True,
+            special_id=matched_sp_id,
+            episode_id=None,
+            video_ids=valid_vids,
+            item_count=len(valid_vids),
+            total_duration_sec=total_dur,
+            is_reverse_order=_compute_is_reverse_order(valid_vids, PlaylistKind.OFFICIAL_SPECIAL),
+        )
+        all_playlists.append(entry)
+        if matched_sp_id:
+            special_pl_candidates[matched_sp_id].append((sp_score, entry))
+
+    # Pick the single highest-scoring playlist per Special (deterministic tie-break: score DESC, playlist_id ASC)
+    curated_special_pl_map: dict[str, PlaylistEntry] = {}
+    for sp_id, cand_list in special_pl_candidates.items():
+        cand_list.sort(key=lambda item: (-item[0], item[1].playlist_id))
+        curated_special_pl_map[sp_id] = cand_list[0][1]
+
+    # Assign special_playlist_id, special_playlist_index, & thumbnails onto Special / episodes / parts
+    for sp in specials:
+        sp_eps = [episodes_by_id[eid] for eid in sp.episode_ids if eid in episodes_by_id]
+        sp_pl = curated_special_pl_map.get(sp.special_id)
+        if sp_pl is not None and sp.episode_count >= 2:
+            sp.playlist_id = sp_pl.playlist_id
+            pl_index_map = {vid: idx for idx, vid in enumerate(sp_pl.video_ids, start=1)}
+            for ep in sp_eps:
+                if ep.youtube.episode_playlist_id != sp_pl.playlist_id:
+                    ep.youtube.special_playlist_id = sp_pl.playlist_id
+                for part in ep.youtube.parts:
+                    if part.video_id in pl_index_map:
+                        part.special_playlist_index = pl_index_map[part.video_id]
+        else:
+            sp.playlist_id = None
+
+        # Populate representative thumbnail & up to 4 preview collage thumbnails
+        preview_mq: list[str] = []
+        preview_hq: list[str] = []
+        seen_thumb_vids: set[str] = set()
+        for ep in sp_eps:
+            if ep.youtube.parts:
+                p0 = ep.youtube.parts[0]
+                if p0.video_id not in seen_thumb_vids:
+                    seen_thumb_vids.add(p0.video_id)
+                    preview_mq.append(p0.thumbnail_url)
+                    preview_hq.append(p0.hq_thumbnail_url)
+                    if len(preview_mq) >= 4:
+                        break
+        if len(preview_mq) < 4:
+            for ep in sp_eps:
+                for p in ep.youtube.parts:
+                    if p.video_id not in seen_thumb_vids:
+                        seen_thumb_vids.add(p.video_id)
+                        preview_mq.append(p.thumbnail_url)
+                        preview_hq.append(p.hq_thumbnail_url)
+                        if len(preview_mq) >= 4:
+                            break
+                if len(preview_mq) >= 4:
+                    break
+
+        sp.thumbnail_url = preview_mq[0] if preview_mq else None
+        sp.preview_thumbnails = preview_mq
+        sp.preview_hq_thumbnails = preview_hq
+
+        # Aggregate Special availability & part/duration totals
+        statuses = {ep.youtube.availability_status for ep in sp_eps}
+        if statuses == {AvailabilityStatus.FULL_AVAILABLE}:
+            sp.availability_status = AvailabilityStatus.FULL_AVAILABLE
+        elif statuses.issubset({AvailabilityStatus.FULL_AVAILABLE, AvailabilityStatus.SEGMENTED_ONLY}):
+            sp.availability_status = AvailabilityStatus.SEGMENTED_ONLY
+        elif statuses & {
+            AvailabilityStatus.FULL_AVAILABLE,
+            AvailabilityStatus.SEGMENTED_ONLY,
+            AvailabilityStatus.PARTIAL_AVAILABLE,
+        }:
+            sp.availability_status = AvailabilityStatus.PARTIAL_AVAILABLE
+        else:
+            sp.availability_status = AvailabilityStatus.UNAVAILABLE_ON_YOUTUBE
+
+        sp.total_original_parts = sum(
+            len(ep.youtube.parts)
+            for ep in sp_eps
+            if ep.youtube.canonical_tier.value in ORIGINAL_TIERS
+        )
+        sp.total_duration_sec = sum(
+            part.duration_sec
+            for ep in sp_eps
+            if ep.youtube.canonical_tier.value in ORIGINAL_TIERS
+            for part in ep.youtube.parts
+        )
+
+    # Build deduplicated YouTubeCatalogItem[] sorted deterministically
+    catalog_items: list[YouTubeCatalogItem] = []
+    for vid in sorted(video_meta.keys()):
+        m = video_meta[vid]
+        catalog_items.append(
+            YouTubeCatalogItem(
+                video_id=m["video_id"],
+                title=m["title"],
+                channel_id=m["channel_id"],
+                channel_name=m["channel_name"],
+                duration_sec=m["duration_sec"],
+                tier=m["tier"],
+                parsed_air_date=m["parsed_air_date"],
+                part_index=m["part_index"],
+                matched_episode_id=m["matched_episode_id"],
+                playlist_ids=m["playlist_ids"],
+                match_confidence=m["match_confidence"],
+                excluded_reason=m["excluded_reason"],
+            )
+        )
+
+    all_playlists.sort(key=lambda p: (p.kind.value, p.playlist_id))
+
+    # Build CoverageReport
+    status_counts = {s: 0 for s in AvailabilityStatus}
+    tier_counts = {t: 0 for t in CanonicalTier}
+    ko_source_counts = {k: 0 for k in KoSource}
+    unmatched_ids: list[str] = []
+
+    for ep in episodes:
+        status_counts[ep.youtube.availability_status] += 1
+        tier_counts[ep.youtube.canonical_tier] += 1
+        ko_source_counts[ep.ko_source] += 1
+        if ep.youtube.availability_status == AvailabilityStatus.UNAVAILABLE_ON_YOUTUBE:
+            unmatched_ids.append(ep.episode_id)
+
+    coverage_report = CoverageReport(
+        generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        total_episodes=len(episodes),
+        status_counts=status_counts,
+        tier_counts=tier_counts,
+        total_youtube_videos_scanned=total_scanned_items,
+        unique_catalog_videos=len(catalog_items),
+        dedup_removed_total=dedup_removed_total,
+        excluded_edited_count=excluded_edited_count,
+        excluded_live_or_invalid_count=excluded_live_or_invalid_count,
+        unmatched_episode_ids=unmatched_ids,
+        ko_source_counts=ko_source_counts,
+    )
+
+    return episodes, specials, catalog_items, all_playlists, coverage_report

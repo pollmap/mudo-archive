@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+:root {
+  --bg-paper: #F6F5F0;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #EDEAE1;
+  --ink-charcoal: #141519;
+  --ink-muted: #5A5D66;
+  --mudo-gold: #F4B400;
+  --mudo-gold-soft: #FEF6DC;
+  --mudo-navy: #1B2E59;
+  --mudo-navy-soft: #E9EEF7;
+  --border-hairline: #E4E1D8;
+  --status-full: #157347;
+  --status-segmented: #1D4ED8;
+  --status-partial: #B45309;
+  --status-unavailable: #6B7280;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-paper);
+    color: var(--ink-charcoal);
+    font-family:
+      "Pretendard Variable",
+      "Pretendard",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Apple SD Gothic Neo",
+      "Noto Sans KR",
+      "Malgun Gothic",
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    max-width: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars inside horizontally scrollable chip rails without overflowing page width */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-bottom-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.safe-bottom-sheet {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
