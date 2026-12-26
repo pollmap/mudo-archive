@@ -179,7 +179,7 @@ export default function YouTubeGuideModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#141519]/60 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#231F20]/60 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-label="YouTube 연결 설정 및 배치 큐"
@@ -190,14 +190,14 @@ export default function YouTubeGuideModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-[430px] max-h-[88vh] bg-[#F6F5F0] rounded-t-2xl sm:rounded-2xl border border-[#E4E1D8] flex flex-col overflow-hidden">
+      <div className="relative z-10 w-full max-w-[680px] max-h-[88vh] bg-[#FAF8F2] rounded-t-2xl sm:rounded-2xl border border-[#E4DFD3] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-white border-b border-[#E4E1D8] px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+        <div className="bg-white border-b border-[#E4DFD3] px-4 py-3 flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-bold text-[#141519] truncate">
+            <h2 className="text-[15px] font-bold text-[#231F20] truncate">
               {section === 'queue' && activePlan ? activePlanTitle : '모바일 YouTube 연결 설정'}
             </h2>
-            <p className="text-[11px] text-[#5A5D66] truncate">
+            <p className="text-[11px] text-[#665E60] truncate">
               {section === 'queue' && activePlan
                 ? `${activePlan.strategyLabel} · 총 ${activePlan.totalVideos}편`
                 : '3단계 딥링크 · iOS/Android URL 모드 · 50편 배치 큐'}
@@ -208,7 +208,7 @@ export default function YouTubeGuideModal({
             onClick={onClose}
             aria-label="창 닫기"
             data-testid="close-youtube-guide-btn"
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] flex items-center justify-center text-[#141519] shrink-0"
+            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] flex items-center justify-center text-[#231F20] shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -216,15 +216,15 @@ export default function YouTubeGuideModal({
 
         {/* Section Switcher when activePlan exists */}
         {activePlan && (
-          <div className="bg-white border-b border-[#E4E1D8] px-4 py-2 grid grid-cols-2 gap-2 shrink-0">
+          <div className="bg-white border-b border-[#E4DFD3] px-4 py-2 grid grid-cols-2 gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSection('queue')}
               data-testid="modal-tab-queue"
               className={`min-h-[44px] rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
                 section === 'queue'
-                  ? 'bg-[#1B2E59] text-white border-[#1B2E59]'
-                  : 'bg-[#F6F5F0] text-[#5A5D66] border-[#E4E1D8]'
+                  ? 'bg-[#231F20] text-white border-[#231F20]'
+                  : 'bg-[#FAF8F2] text-[#665E60] border-[#E4DFD3]'
               }`}
             >
               <ListVideo className="w-4 h-4" />
@@ -236,8 +236,8 @@ export default function YouTubeGuideModal({
               data-testid="modal-tab-guide"
               className={`min-h-[44px] rounded-lg text-[13px] font-semibold flex items-center justify-center gap-1.5 border transition-colors ${
                 section === 'guide'
-                  ? 'bg-[#1B2E59] text-white border-[#1B2E59]'
-                  : 'bg-[#F6F5F0] text-[#5A5D66] border-[#E4E1D8]'
+                  ? 'bg-[#231F20] text-white border-[#231F20]'
+                  : 'bg-[#FAF8F2] text-[#665E60] border-[#E4DFD3]'
               }`}
             >
               <Smartphone className="w-4 h-4" />
@@ -251,16 +251,16 @@ export default function YouTubeGuideModal({
           {section === 'queue' && activePlan ? (
             <>
               {/* Strategy Note */}
-              <div className="bg-white rounded-xl border border-[#E4E1D8] p-3.5">
+              <div className="bg-white rounded-xl border border-[#E4DFD3] p-3.5">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="text-[12px] font-bold text-[#1B2E59]">
+                  <span className="text-[12px] font-bold text-[#231F20]">
                     Level {activePlan.level ?? '-'} · {activePlan.strategyLabel}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#E9EEF7] text-[#1B2E59] tabular-nums">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#E8ECDA] text-[#231F20] tabular-nums">
                     {activePlan.totalVideos}편
                   </span>
                 </div>
-                <p className="text-[12px] text-[#5A5D66] leading-relaxed">{activePlan.noteKo}</p>
+                <p className="text-[12px] text-[#665E60] leading-relaxed">{activePlan.noteKo}</p>
 
                 {/* Primary PL link when Level 1 */}
                 {activePlan.level === 1 && activePlan.primaryUrl && (
@@ -269,7 +269,7 @@ export default function YouTubeGuideModal({
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="modal-primary-pl-link"
-                    className="mt-3 w-full min-h-[44px] px-4 rounded-lg bg-[#1B2E59] text-white text-[13px] font-semibold flex items-center justify-center gap-2"
+                    className="mt-3 w-full min-h-[44px] px-4 rounded-lg bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-2"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>공식 재생목록 바로 열기</span>
@@ -282,10 +282,10 @@ export default function YouTubeGuideModal({
               {activePlan.batches.length > 0 && (
                 <section aria-label="배치 큐 목록" className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-[13px] font-bold text-[#141519]">
+                    <h3 className="text-[13px] font-bold text-[#231F20]">
                       배치 재생 큐 ({activePlan.batches.length}개 묶음)
                     </h3>
-                    <span className="text-[11px] text-[#5A5D66]">50편 단위 자동 분할</span>
+                    <span className="text-[11px] text-[#665E60]">50편 단위 자동 분할</span>
                   </div>
 
                   {activePlan.batches.map((batch) => {
@@ -297,15 +297,15 @@ export default function YouTubeGuideModal({
                         className={`rounded-xl border p-3 transition-colors ${
                           isChecked
                             ? 'bg-[#ECFDF3] border-[#ABEFC6]'
-                            : 'bg-white border-[#E4E1D8]'
+                            : 'bg-white border-[#E4DFD3]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-2">
                           <div className="min-w-0">
-                            <p className="text-[13px] font-bold text-[#141519] truncate tabular-nums">
+                            <p className="text-[13px] font-bold text-[#231F20] truncate tabular-nums">
                               {batch.label}
                             </p>
-                            <p className="text-[11px] text-[#5A5D66] tabular-nums">
+                            <p className="text-[11px] text-[#665E60] tabular-nums">
                               포함 회차 {batch.episodeIds.length}개 · 영상 {batch.videoIds.length}편
                             </p>
                           </div>
@@ -316,12 +316,12 @@ export default function YouTubeGuideModal({
                             aria-pressed={isChecked}
                             className={`min-h-[44px] px-2.5 rounded-lg border text-[12px] font-semibold flex items-center gap-1 shrink-0 ${
                               isChecked
-                                ? 'bg-white border-[#157347] text-[#157347]'
-                                : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
+                                ? 'bg-white border-[#147A4B] text-[#147A4B]'
+                                : 'bg-[#FAF8F2] border-[#E4DFD3] text-[#665E60]'
                             }`}
                           >
                             {isChecked ? (
-                              <CheckCircle2 className="w-4 h-4 text-[#157347]" />
+                              <CheckCircle2 className="w-4 h-4 text-[#147A4B]" />
                             ) : (
                               <Circle className="w-4 h-4" />
                             )}
@@ -334,7 +334,7 @@ export default function YouTubeGuideModal({
                           target="_blank"
                           rel="noopener noreferrer"
                           data-testid={`batch-launch-link-${batch.batchIndex}`}
-                          className="w-full min-h-[44px] px-3 rounded-lg bg-[#1B2E59] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                          className="w-full min-h-[44px] px-3 rounded-lg bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>이 배치 YouTube로 열기</span>
@@ -348,12 +348,12 @@ export default function YouTubeGuideModal({
 
               {/* Export Bundle */}
               {activePlan.exportBundle.videoIds.length > 0 && (
-                <section className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-2.5">
+                <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-2.5">
                   <div>
-                    <h3 className="text-[13px] font-bold text-[#141519]">
+                    <h3 className="text-[13px] font-bold text-[#231F20]">
                       원클릭 ID · URL 목록 내보내기
                     </h3>
-                    <p className="text-[11px] text-[#5A5D66] mt-0.5">
+                    <p className="text-[11px] text-[#665E60] mt-0.5">
                       개인 YouTube 재생목록에 붙여넣거나 iOS에서 개별 확인용으로 복사할 수 있습니다.
                     </p>
                   </div>
@@ -363,12 +363,12 @@ export default function YouTubeGuideModal({
                       type="button"
                       onClick={() => handleCopy('ids_nl', activePlan.exportBundle.idsNewline)}
                       data-testid="copy-video-ids-btn"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519] flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center justify-center gap-1.5"
                     >
                       {copiedKey === 'ids_nl' ? (
-                        <Check className="w-4 h-4 text-[#157347]" />
+                        <Check className="w-4 h-4 text-[#147A4B]" />
                       ) : (
-                        <Copy className="w-4 h-4 text-[#1B2E59]" />
+                        <Copy className="w-4 h-4 text-[#231F20]" />
                       )}
                       <span>{copiedKey === 'ids_nl' ? '복사 완료' : 'Video ID 복사'}</span>
                     </button>
@@ -377,12 +377,12 @@ export default function YouTubeGuideModal({
                       type="button"
                       onClick={() => handleCopy('urls_nl', activePlan.exportBundle.urlsNewline)}
                       data-testid="copy-urls-btn"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519] flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center justify-center gap-1.5"
                     >
                       {copiedKey === 'urls_nl' ? (
-                        <Check className="w-4 h-4 text-[#157347]" />
+                        <Check className="w-4 h-4 text-[#147A4B]" />
                       ) : (
-                        <Copy className="w-4 h-4 text-[#1B2E59]" />
+                        <Copy className="w-4 h-4 text-[#231F20]" />
                       )}
                       <span>{copiedKey === 'urls_nl' ? '복사 완료' : 'URL 목록 복사'}</span>
                     </button>
@@ -398,10 +398,10 @@ export default function YouTubeGuideModal({
                         )
                       }
                       data-testid="copy-watch-videos-urls-btn"
-                      className="w-full min-h-[44px] px-3 rounded-lg bg-white border border-[#E4E1D8] text-[12px] font-semibold text-[#1B2E59] flex items-center justify-center gap-1.5"
+                      className="w-full min-h-[44px] px-3 rounded-lg bg-white border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center justify-center gap-1.5"
                     >
                       {copiedKey === 'watch_urls' ? (
-                        <Check className="w-4 h-4 text-[#157347]" />
+                        <Check className="w-4 h-4 text-[#147A4B]" />
                       ) : (
                         <Copy className="w-4 h-4" />
                       )}
@@ -418,16 +418,16 @@ export default function YouTubeGuideModal({
           ) : (
             <>
               {/* OS URL Mode Switcher */}
-              <section className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-2.5">
+              <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[13px] font-bold text-[#141519]">
+                  <h3 className="text-[13px] font-bold text-[#231F20]">
                     모바일 YouTube 실행 방식 (URL 모드)
                   </h3>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FEF6DC] text-[#B45309] border border-[#F4B400]/50">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FFF7D6] text-[#B45309] border border-[#FFCB05]/50">
                     {urlMode === 'android_intent' ? 'Android Intent' : '표준 HTTPS'}
                   </span>
                 </div>
-                <p className="text-[12px] text-[#5A5D66] leading-relaxed">
+                <p className="text-[12px] text-[#665E60] leading-relaxed">
                   iPhone(Safari)과 일반 환경에서는 <strong>표준 HTTPS</strong>가 안전합니다. Android Chrome에서 개별 영상(<code>watch?v=...</code>)과 재생목록(<code>playlist?list=...</code>)을 앱으로 직접 띄울 때 <strong>Android Intent</strong>로 전환하세요. <code>/watch_videos</code> 연속 큐는 HTTP 303 리다이렉트(<code>TLGG...</code>)가 필요해 Android Intent 모드에서도 표준 HTTPS로 안전하게 유지됩니다.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -438,8 +438,8 @@ export default function YouTubeGuideModal({
                     aria-pressed={urlMode === 'https'}
                     className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
                       urlMode === 'https'
-                        ? 'bg-[#1B2E59] text-white border-[#1B2E59]'
-                        : 'bg-[#F6F5F0] text-[#141519] border-[#E4E1D8]'
+                        ? 'bg-[#231F20] text-white border-[#231F20]'
+                        : 'bg-[#FAF8F2] text-[#231F20] border-[#E4DFD3]'
                     }`}
                   >
                     표준 HTTPS (iOS·기본)
@@ -451,8 +451,8 @@ export default function YouTubeGuideModal({
                     aria-pressed={urlMode === 'android_intent'}
                     className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
                       urlMode === 'android_intent'
-                        ? 'bg-[#1B2E59] text-white border-[#1B2E59]'
-                        : 'bg-[#F6F5F0] text-[#141519] border-[#E4E1D8]'
+                        ? 'bg-[#231F20] text-white border-[#231F20]'
+                        : 'bg-[#FAF8F2] text-[#231F20] border-[#E4DFD3]'
                     }`}
                   >
                     Android Intent 강제
@@ -461,10 +461,10 @@ export default function YouTubeGuideModal({
               </section>
 
               {/* 3-Level Strategy Explanation */}
-              <section className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-3">
+              <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-3">
                 <div className="flex items-center gap-1.5">
-                  <Info className="w-4 h-4 text-[#1B2E59]" />
-                  <h3 className="text-[13px] font-bold text-[#141519]">
+                  <Info className="w-4 h-4 text-[#231F20]" />
+                  <h3 className="text-[13px] font-bold text-[#231F20]">
                     3단계 모바일 YouTube 연결 구조
                   </h3>
                 </div>
@@ -474,16 +474,16 @@ export default function YouTubeGuideModal({
                     <p className="font-bold text-[#1D4ED8]">
                       Level 1 · 공식 재생목록 (PL...) 우선 연결
                     </p>
-                    <p className="text-[#141519] mt-0.5">
+                    <p className="text-[#231F20] mt-0.5">
                       단일 회차 세그먼트 목록(<code>episode_playlist_id</code>)이나 특집 전용 목록(<code>special_playlist_id</code>)이 있으면 iOS·Android YouTube 앱 네이티브 큐로 100% 이어집니다. 단일 화를 누를 때는 특집 전체 목록과 섞이지 않도록 분리해 둡니다.
                     </p>
                   </div>
 
-                  <div className="p-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8]">
-                    <p className="font-bold text-[#1B2E59]">
+                  <div className="p-2.5 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3]">
+                    <p className="font-bold text-[#231F20]">
                       Level 2 · watch_videos 동적 큐 &amp; 50편 분할
                     </p>
-                    <p className="text-[#5A5D66] mt-0.5">
+                    <p className="text-[#665E60] mt-0.5">
                       찜한 화, 안 본 화, 취향 추천은 로그인 없이 <code>watch_videos</code>(HTTP 303 → 임시 큐 <code>TLGG...</code>)로 최대 50편씩 묶어 엽니다. 50편이 넘으면 배치 큐 시트로 자동 분할됩니다.
                     </p>
                   </div>
@@ -492,7 +492,7 @@ export default function YouTubeGuideModal({
                     <p className="font-bold text-[#B45309]">
                       Level 3 · iOS Safari 안전망 (개별 파트 런처)
                     </p>
-                    <p className="text-[#5A5D66] mt-0.5">
+                    <p className="text-[#665E60] mt-0.5">
                       iOS Universal Links가 <code>watch_videos</code> 리다이렉트를 가로채면 첫 편만 열릴 수 있습니다. 이 경우 에피소드 상세 시트의 <strong>1편·2편 개별 재생 버튼</strong>과 <strong>시청 완료 체크</strong>를 순서대로 사용하세요.
                     </p>
                   </div>

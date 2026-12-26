@@ -214,17 +214,18 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F6F5F0] flex items-center justify-center p-6">
-        <div className="w-full max-w-[360px] bg-white rounded-2xl border border-[#E4E1D8] p-6 text-center space-y-3">
-          <div className="w-10 h-10 mx-auto rounded-xl bg-[#1B2E59] flex flex-col items-center justify-center">
-            <span className="text-[11px] font-extrabold text-white leading-none">무도</span>
-            <span className="mt-1 w-4 h-1 rounded-full bg-[#F4B400]" />
-          </div>
-          <p className="text-[14px] font-bold text-[#141519]">
+      <div className="min-h-screen bg-[#FAF8F2] flex items-center justify-center p-6">
+        <div className="w-full max-w-[360px] text-center space-y-4">
+          <img
+            src="./brand/mudo-logo.png"
+            alt="무한도전 공식 로고"
+            className="h-20 w-auto mx-auto object-contain"
+          />
+          <p className="text-[15px] font-extrabold text-[#231F20]">
             무한도전 616화 아카이브를 불러오는 중입니다
           </p>
-          <p className="text-[12px] text-[#5A5D66]">
-            온톨로지 태그와 공식 YouTube 원본 인덱스를 준비하고 있습니다.
+          <p className="text-[12px] text-[#665E60]">
+            2005–2018 시간축 온톨로지와 공식 YouTube 원본 인덱스를 준비하고 있습니다.
           </p>
         </div>
       </div>
@@ -233,18 +234,18 @@ export default function App() {
 
   if (loadError || !dataset) {
     return (
-      <div className="min-h-screen bg-[#F6F5F0] flex items-center justify-center p-6">
-        <div className="w-full max-w-[360px] bg-white rounded-2xl border border-[#E4E1D8] p-6 text-center space-y-3">
-          <h1 className="text-[16px] font-extrabold text-[#141519]">
+      <div className="min-h-screen bg-[#FAF8F2] flex items-center justify-center p-6">
+        <div className="w-full max-w-[360px] text-center space-y-3">
+          <h1 className="text-[16px] font-extrabold text-[#231F20]">
             데이터를 불러오지 못했습니다
           </h1>
-          <p className="text-[12px] text-[#5A5D66] leading-relaxed">
+          <p className="text-[12px] text-[#665E60] leading-relaxed">
             {loadError ?? 'data/*.json 파일을 확인해 주세요.'}
           </p>
           <button
             type="button"
             onClick={() => void fetchDataset(true)}
-            className="w-full min-h-[44px] rounded-xl bg-[#1B2E59] text-white text-[13px] font-bold"
+            className="w-full min-h-[44px] rounded-xl bg-[#231F20] text-[#FFCB05] text-[13px] font-extrabold"
           >
             다시 불러오기
           </button>
@@ -277,6 +278,10 @@ export default function App() {
             onOpenYouTubeGuide={handleOpenYouTubeGuide}
             onGoExploreSpecials={() => {
               setExploreFilters({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials' });
+              setActiveTab('explore');
+            }}
+            onGoExploreOntology={() => {
+              setExploreFilters({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'ontology' });
               setActiveTab('explore');
             }}
             onGoExploreBeginner={() => {

@@ -395,6 +395,7 @@ describe('seriesEntry & high-res ThumbnailImage engine', () => {
         }
       )
     );
-    expect(shell.container.querySelector('svg[role="img"]')).not.toBeNull();
+    const logoImg = shell.container.querySelector('img[src*="mudo-logo.png"]');
+    expect(logoImg).not.toBeNull();
   });
 });

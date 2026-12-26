@@ -417,12 +417,12 @@ export default function OntologyExplorer({
   }
 
   return (
-    <div className="space-y-3" data-testid="explore-tab-view">
-      {/* View Mode Switch: compact 4-tab bar safe at 320px */}
+    <div className="space-y-5" data-testid="explore-tab-view">
+      {/* Editorial Underline Sub-Tab Switch */}
       <div
         role="tablist"
         aria-label="탐색 보기 방식"
-        className="bg-white rounded-xl border border-[#E4E1D8] p-1 grid grid-cols-4 gap-1"
+        className="border-b border-[#E4DFD3] grid grid-cols-4 md:flex md:items-center md:gap-2"
       >
         {(
           [
@@ -441,123 +441,128 @@ export default function OntologyExplorer({
               onClick={() => updateFilter('viewMode', tab.id)}
               data-testid={`explore-mode-${tab.id}`}
               aria-selected={active}
-              className={`min-h-[44px] px-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+              className={`relative min-h-[44px] px-2 md:px-5 text-[12px] md:text-[14px] whitespace-nowrap transition-colors ${
                 active
-                  ? 'bg-[#1B2E59] text-white'
-                  : 'text-[#5A5D66] hover:text-[#141519]'
+                  ? 'text-[#231F20] font-black'
+                  : 'text-[#665E60] font-semibold hover:text-[#231F20]'
               }`}
             >
               {tab.label}
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-2 right-2 h-[3px] rounded-t-full bg-[#231F20]"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Search & Filter Bar (shown in specials & episodes views) */}
+      {/* Clean Search & Filter Bar (no nested box-in-box!) */}
       {(filters.viewMode === 'specials' || filters.viewMode === 'episodes') && (
-        <div className="bg-white rounded-xl border border-[#E4E1D8] p-3 space-y-2.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-2.5 pb-3 border-b border-[#E4DFD3]">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[#5A5D66] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#665E60] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={filters.query}
                 onChange={(e) => updateFilter('query', e.target.value)}
-                placeholder="특집명, 회차, 게스트, 장소 검색..."
+                placeholder="특집명, 회차, 멤버, 게스트, 장소 검색..."
                 data-testid="explore-search-input"
                 aria-label="특집명, 회차, 게스트 검색"
-                className="w-full min-h-[44px] pl-9 pr-3 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[13px] text-[#141519] placeholder:text-[#5A5D66]/80 focus:outline-none focus:border-[#1B2E59]"
+                className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-white border border-[#DED8CA] text-[13px] text-[#231F20] placeholder:text-[#665E60]/75 focus:outline-none focus:border-[#231F20]"
               />
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowFilters((prev) => !prev)}
-              data-testid="explore-filter-toggle-btn"
-              aria-expanded={showFilters}
-              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1 shrink-0 ${
-                showFilters || activeAxisFilterCount > 0
-                  ? 'bg-[#E9EEF7] border-[#1B2E59] text-[#1B2E59]'
-                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#141519]'
-              }`}
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>필터{activeAxisFilterCount > 0 ? ` (${activeAxisFilterCount})` : ''}</span>
-            </button>
-          </div>
-
-          {/* Quick Boolean Toggles */}
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => updateFilter('onlyFullAvailable', !filters.onlyFullAvailable)}
-              data-testid="toggle-only-full"
-              aria-pressed={filters.onlyFullAvailable}
-              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
-                filters.onlyFullAvailable
-                  ? 'bg-[#ECFDF3] border-[#157347] text-[#157347]'
-                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
-              }`}
-            >
-              원본 완편만
-            </button>
-
-            <button
-              type="button"
-              onClick={() => updateFilter('onlyUnwatched', !filters.onlyUnwatched)}
-              data-testid="toggle-only-unwatched"
-              aria-pressed={filters.onlyUnwatched}
-              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
-                filters.onlyUnwatched
-                  ? 'bg-[#1B2E59] border-[#1B2E59] text-white'
-                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
-              }`}
-            >
-              안 본 화만
-            </button>
-
-            <button
-              type="button"
-              onClick={() => updateFilter('onlyBookmarked', !filters.onlyBookmarked)}
-              data-testid="toggle-only-bookmarked"
-              aria-pressed={filters.onlyBookmarked}
-              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold transition-colors ${
-                filters.onlyBookmarked
-                  ? 'bg-[#FEF6DC] border-[#F4B400] text-[#B45309]'
-                  : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
-              }`}
-            >
-              찜한 화만
-            </button>
-
-            {(activeAxisFilterCount > 0 ||
-              filters.onlyFullAvailable ||
-              filters.onlyUnwatched ||
-              filters.onlyBookmarked ||
-              specialScope !== 'all' ||
-              specialSort !== 'chronological' ||
-              filters.query) && (
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
-                onClick={resetAllFilters}
-                data-testid="reset-filters-btn"
-                className="min-h-[44px] px-2.5 rounded-lg bg-white border border-[#E4E1D8] text-[12px] font-semibold text-[#5A5D66] flex items-center gap-1"
+                onClick={() => updateFilter('onlyFullAvailable', !filters.onlyFullAvailable)}
+                data-testid="toggle-only-full"
+                aria-pressed={filters.onlyFullAvailable}
+                className={`min-h-[42px] px-3 rounded-full border text-[12px] font-bold transition-colors ${
+                  filters.onlyFullAvailable
+                    ? 'bg-[#147A4B] border-[#147A4B] text-white'
+                    : 'bg-white border-[#DED8CA] text-[#4A3F42] hover:border-[#231F20]'
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>초기화</span>
+                원본 완편만
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={() => updateFilter('onlyUnwatched', !filters.onlyUnwatched)}
+                data-testid="toggle-only-unwatched"
+                aria-pressed={filters.onlyUnwatched}
+                className={`min-h-[42px] px-3 rounded-full border text-[12px] font-bold transition-colors ${
+                  filters.onlyUnwatched
+                    ? 'bg-[#231F20] border-[#231F20] text-[#FFCB05]'
+                    : 'bg-white border-[#DED8CA] text-[#4A3F42] hover:border-[#231F20]'
+                }`}
+              >
+                안 본 화만
+              </button>
+
+              <button
+                type="button"
+                onClick={() => updateFilter('onlyBookmarked', !filters.onlyBookmarked)}
+                data-testid="toggle-only-bookmarked"
+                aria-pressed={filters.onlyBookmarked}
+                className={`min-h-[42px] px-3 rounded-full border text-[12px] font-bold transition-colors ${
+                  filters.onlyBookmarked
+                    ? 'bg-[#FFCB05] border-[#231F20] text-[#231F20]'
+                    : 'bg-white border-[#DED8CA] text-[#4A3F42] hover:border-[#231F20]'
+                }`}
+              >
+                찜한 화만
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowFilters((prev) => !prev)}
+                data-testid="explore-filter-toggle-btn"
+                aria-expanded={showFilters}
+                className={`min-h-[42px] px-3 rounded-full border text-[12px] font-bold flex items-center gap-1 shrink-0 transition-colors ${
+                  showFilters || activeAxisFilterCount > 0
+                    ? 'bg-[#231F20] border-[#231F20] text-[#FFCB05]'
+                    : 'bg-white border-[#DED8CA] text-[#231F20] hover:border-[#231F20]'
+                }`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>세부 필터{activeAxisFilterCount > 0 ? ` (${activeAxisFilterCount})` : ''}</span>
+              </button>
+
+              {(activeAxisFilterCount > 0 ||
+                filters.onlyFullAvailable ||
+                filters.onlyUnwatched ||
+                filters.onlyBookmarked ||
+                specialScope !== 'all' ||
+                specialSort !== 'chronological' ||
+                filters.query) && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  data-testid="reset-filters-btn"
+                  className="min-h-[42px] px-3 rounded-full bg-[#EFECE3] text-[12px] font-bold text-[#231F20] flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>초기화</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Active Axis Filter Pills */}
           {activeFilterChips.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#E4E1D8]/70">
+            <div className="flex flex-wrap gap-1.5 pt-1">
               {activeFilterChips.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
                   onClick={chip.onClear}
-                  className="min-h-[44px] px-3 py-1.5 rounded-full bg-[#E9EEF7] text-[#1B2E59] text-[12px] font-bold flex items-center gap-1"
+                  className="min-h-[34px] px-3 py-1 rounded-full bg-[#231F20] text-[#FFCB05] text-[12px] font-bold flex items-center gap-1.5"
                 >
                   <span>{chip.label}</span>
                   <span aria-hidden="true">×</span>
@@ -570,17 +575,17 @@ export default function OntologyExplorer({
           {showFilters && (
             <div
               data-testid="multi-axis-filter-panel"
-              className="pt-2.5 border-t border-[#E4E1D8] grid grid-cols-2 gap-2"
+              className="pt-3 grid grid-cols-2 md:grid-cols-4 gap-2.5 bg-white rounded-2xl border border-[#E4DFD3] p-3.5"
             >
               <label className="block min-w-0">
-                <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
+                <span className="text-[11px] font-bold text-[#665E60] block mb-1">
                   시대 (Era)
                 </span>
                 <select
                   value={filters.eraId}
                   onChange={(e) => updateFilter('eraId', e.target.value)}
                   data-testid="filter-select-era"
-                  className="w-full min-h-[44px] px-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                  className="w-full min-h-[42px] px-2.5 rounded-xl bg-[#FAF8F2] border border-[#DED8CA] text-[12px] font-medium text-[#231F20]"
                 >
                   <option value="">전체 시대</option>
                   {dataset.eras.map((era) => (
@@ -592,7 +597,7 @@ export default function OntologyExplorer({
               </label>
 
               <label className="block min-w-0">
-                <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
+                <span className="text-[11px] font-bold text-[#665E60] block mb-1">
                   방영 연도
                 </span>
                 <select
@@ -601,7 +606,7 @@ export default function OntologyExplorer({
                     updateFilter('year', e.target.value ? Number(e.target.value) : null)
                   }
                   data-testid="filter-select-year"
-                  className="w-full min-h-[44px] px-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                  className="w-full min-h-[42px] px-2.5 rounded-xl bg-[#FAF8F2] border border-[#DED8CA] text-[12px] font-medium text-[#231F20]"
                 >
                   <option value="">전체 연도 (2005~2018)</option>
                   {availableYears.map((y) => (
@@ -623,14 +628,14 @@ export default function OntologyExplorer({
                 ] as const
               ).map(({ key, label }) => (
                 <label key={key} className="block min-w-0">
-                  <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
+                  <span className="text-[11px] font-bold text-[#665E60] block mb-1">
                     {label}
                   </span>
                   <select
                     value={filters[key]}
                     onChange={(e) => updateFilter(key, e.target.value)}
                     data-testid={`filter-select-${key}`}
-                    className="w-full min-h-[44px] px-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                    className="w-full min-h-[42px] px-2.5 rounded-xl bg-[#FAF8F2] border border-[#DED8CA] text-[12px] font-medium text-[#231F20]"
                   >
                     <option value="">전체</option>
                     {dataset.ontology.axes[key].map((opt) => (
@@ -646,11 +651,11 @@ export default function OntologyExplorer({
         </div>
       )}
 
-      {/* VIEW 1: Specials */}
+      {/* VIEW 1: Specials (Responsive 1 / 2 / 3-Column Editorial Poster Grid) */}
       {filters.viewMode === 'specials' && (
-        <section className="space-y-2.5" data-testid="explore-specials-list">
+        <section className="space-y-4" data-testid="explore-specials-list">
           {/* Scope Chips & Sort Selector */}
-          <div className="bg-white rounded-xl border border-[#E4E1D8] p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="특집 규모 필터">
               {(
                 [
@@ -667,10 +672,10 @@ export default function OntologyExplorer({
                     onClick={() => handleSpecialScopeChange(chip.id)}
                     data-testid={`special-scope-${chip.id}`}
                     aria-pressed={active}
-                    className={`min-h-[44px] px-2.5 rounded-lg border text-[12px] font-semibold transition-colors ${
+                    className={`min-h-[40px] px-3 rounded-full text-[12px] font-bold transition-colors ${
                       active
-                        ? 'bg-[#1B2E59] border-[#1B2E59] text-white'
-                        : 'bg-[#F6F5F0] border-[#E4E1D8] text-[#5A5D66]'
+                        ? 'bg-[#231F20] text-[#FFCB05]'
+                        : 'bg-[#EFECE3] text-[#4A3F42] hover:bg-[#E4DFD3]'
                     }`}
                   >
                     {chip.label}
@@ -679,247 +684,254 @@ export default function OntologyExplorer({
               })}
             </div>
 
-            <select
-              value={specialSort}
-              onChange={(e) => handleSpecialSortChange(e.target.value as SpecialSortMode)}
-              data-testid="special-sort-select"
-              aria-label="특집 정렬 기준"
-              className="min-h-[44px] px-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519]"
-            >
-              <option value="chronological">방영순</option>
-              <option value="newest">최신순</option>
-              <option value="episode_count">화수순</option>
-              <option value="availability">시청 가능순</option>
-            </select>
-          </div>
-
-          <div className="flex items-center justify-between px-0.5">
-            <p className="text-[12px] font-semibold text-[#5A5D66] tabular-nums">
-              특집 {filteredSpecials.length}건
-            </p>
-            <span className="text-[11px] text-[#5A5D66]">특집 전체 · 안 본 화 바로 재생</span>
-          </div>
-
-          {filteredSpecials.slice(0, visibleCount).map((special: Special) => {
-            const spEpisodes = getEpisodesForSpecial(special.special_id, dataset);
-            const orderedArc = buildOrderedSpecialArc(special, spEpisodes, dataset);
-            const era = eraById.get(special.era_id);
-            const playlistMeta = special.playlist_id
-              ? getPlaylistById(special.playlist_id, dataset)
-              : undefined;
-            const isReverseOrder = Boolean(playlistMeta?.is_reverse_order);
-            const fullPlan = buildSpecialLinkPlan(special, orderedArc, {
-              urlMode,
-              isReverseOrder,
-            });
-            const unwatchedPlan = buildSpecialLinkPlan(special, orderedArc, {
-              excludeWatchedIds: watchedSet,
-              skipPartKeys: watchedPartKeySet.size > 0 ? watchedPartKeySet : undefined,
-              urlMode,
-              isReverseOrder,
-            });
-            const unwatchedCount = spEpisodes.filter(
-              (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
-            ).length;
-            const hasInProgress = spEpisodes.some(
-              (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) === 'in_progress'
-            );
-            const isExpanded = expandedSpecialId === special.special_id;
-            const durLabel = formatDurationKo(special.total_duration_sec);
-
-            return (
-              <article
-                key={special.special_id}
-                data-testid={`special-card-${special.special_id}`}
-                className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-2.5"
+            <div className="flex items-center gap-2.5">
+              <p className="text-[12px] font-extrabold text-[#4A3F42] tabular-nums">
+                특집 {filteredSpecials.length}건
+              </p>
+              <select
+                value={specialSort}
+                onChange={(e) => handleSpecialSortChange(e.target.value as SpecialSortMode)}
+                data-testid="special-sort-select"
+                aria-label="특집 정렬 기준"
+                className="min-h-[40px] px-3 rounded-full bg-white border border-[#DED8CA] text-[12px] font-bold text-[#231F20]"
               >
-                <SpecialThumbnailCollage
-                  special={special}
-                  episodes={spEpisodes}
-                  testId={`special-collage-${special.special_id}`}
-                />
+                <option value="chronological">방영순</option>
+                <option value="newest">최신순</option>
+                <option value="episode_count">화수순</option>
+                <option value="availability">시청 가능순</option>
+              </select>
+            </div>
+          </div>
 
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span className="text-[11px] font-bold text-[#1B2E59] tabular-nums">
-                        {special.start_date}
-                        {special.end_date !== special.start_date ? ` ~ ${special.end_date}` : ''}
-                      </span>
-                      {era && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F6F5F0] border border-[#E4E1D8] text-[#5A5D66]">
-                          {era.short_label}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
+            {filteredSpecials.slice(0, visibleCount).map((special: Special) => {
+              const spEpisodes = getEpisodesForSpecial(special.special_id, dataset);
+              const orderedArc = buildOrderedSpecialArc(special, spEpisodes, dataset);
+              const era = eraById.get(special.era_id);
+              const playlistMeta = special.playlist_id
+                ? getPlaylistById(special.playlist_id, dataset)
+                : undefined;
+              const isReverseOrder = Boolean(playlistMeta?.is_reverse_order);
+              const fullPlan = buildSpecialLinkPlan(special, orderedArc, {
+                urlMode,
+                isReverseOrder,
+              });
+              const unwatchedPlan = buildSpecialLinkPlan(special, orderedArc, {
+                excludeWatchedIds: watchedSet,
+                skipPartKeys: watchedPartKeySet.size > 0 ? watchedPartKeySet : undefined,
+                urlMode,
+                isReverseOrder,
+              });
+              const unwatchedCount = spEpisodes.filter(
+                (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
+              ).length;
+              const hasInProgress = spEpisodes.some(
+                (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) === 'in_progress'
+              );
+              const isExpanded = expandedSpecialId === special.special_id;
+              const durLabel = formatDurationKo(special.total_duration_sec);
+
+              return (
+                <article
+                  key={special.special_id}
+                  data-testid={`special-card-${special.special_id}`}
+                  className="bg-white rounded-2xl border border-[#E4DFD3] hover:border-[#231F20]/45 overflow-hidden flex flex-col justify-between transition-colors"
+                >
+                  <div>
+                    <div className="p-2.5 pb-0">
+                      <div className="relative rounded-xl overflow-hidden">
+                        <SpecialThumbnailCollage
+                          special={special}
+                          episodes={spEpisodes}
+                          className="rounded-xl"
+                          testId={`special-collage-${special.special_id}`}
+                        />
+                        <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#231F20]/88 text-[#FFCB05] text-[11px] font-black tabular-nums">
+                          {special.episode_count}화
                         </span>
-                      )}
+                      </div>
                     </div>
-                    <h3 className="text-[15px] font-bold text-[#141519] leading-snug break-keep">
-                      {special.title_ko}
-                    </h3>
+
+                    <div className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-extrabold text-[#4A3F42] tabular-nums">
+                          {special.start_date}
+                          {special.end_date !== special.start_date ? ` ~ ${special.end_date}` : ''}
+                        </span>
+                        {era && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#E8ECDA] text-[#3B4230]">
+                            {era.short_label}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-[16px] font-black text-[#231F20] leading-snug break-keep">
+                        {special.title_ko}
+                      </h3>
+
+                      <p className="text-[12.5px] text-[#665E60] leading-relaxed line-clamp-2">
+                        {special.summary_ko}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <AvailabilityBadge status={special.availability_status} />
+                        {special.total_original_parts > 0 && (
+                          <span className="text-[11px] text-[#4A3F42] bg-[#F4F1E8] px-2 py-0.5 rounded-md font-semibold tabular-nums">
+                            원본 {special.total_original_parts}편{durLabel ? ` · ${durLabel}` : ''}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-[#665E60] bg-[#FAF8F2] px-2 py-0.5 rounded-md tabular-nums">
+                          안 본 화 {unwatchedCount}/{special.episode_count}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <span className="text-[11px] font-bold px-2 py-1 rounded-lg bg-[#E9EEF7] text-[#1B2E59] tabular-nums shrink-0">
-                    {special.episode_count}화
-                  </span>
-                </div>
+                  <div className="px-4 py-3 border-t border-[#EFECE3] space-y-2.5">
+                    <div className="flex items-center gap-1.5">
+                      {fullPlan.isAvailable && fullPlan.primaryUrl ? (
+                        fullPlan.batches.length > 1 ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenQueueSheet(fullPlan, special.title_ko)}
+                            className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#231F20] text-[#FFCB05] text-[12px] font-extrabold flex items-center justify-center gap-1.5"
+                          >
+                            <ListVideo className="w-4 h-4 shrink-0" />
+                            <span className="truncate">특집 배치 큐 열기</span>
+                          </button>
+                        ) : (
+                          <a
+                            href={fullPlan.primaryUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid={`special-launch-${special.special_id}`}
+                            className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#231F20] hover:bg-[#3A3335] text-[#FFCB05] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                            <span className="truncate">
+                              {fullPlan.level === 1 ? '특집 재생목록 열기' : '특집 연속 재생'}
+                            </span>
+                            <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                          </a>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#F3F1EC] text-[#665E60] text-[12px] font-semibold flex items-center justify-center gap-1.5"
+                        >
+                          <Tv className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">YouTube 원본 미등록</span>
+                        </button>
+                      )}
 
-                <p className="text-[13px] text-[#5A5D66] leading-relaxed line-clamp-2">
-                  {special.summary_ko}
-                </p>
+                      {unwatchedPlan.isAvailable &&
+                        unwatchedCount > 0 &&
+                        (unwatchedCount < special.episode_count || hasInProgress) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenQueueSheet(unwatchedPlan, `${special.title_ko} · 안 본 화`)
+                          }
+                          className="min-h-[42px] px-2.5 rounded-xl bg-[#FFCB05] text-[#231F20] text-[12px] font-extrabold shrink-0"
+                        >
+                          안 본 화
+                        </button>
+                      )}
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <AvailabilityBadge status={special.availability_status} />
-                  {special.total_original_parts > 0 && (
-                    <span className="text-[11px] text-[#5A5D66] bg-[#F6F5F0] px-2 py-0.5 rounded border border-[#E4E1D8] tabular-nums">
-                      원본 {special.total_original_parts}편{durLabel ? ` · ${durLabel}` : ''}
-                    </span>
-                  )}
-                  <span className="text-[11px] text-[#5A5D66] bg-[#F6F5F0] px-2 py-0.5 rounded tabular-nums">
-                    안 본 화 {unwatchedCount}/{special.episode_count}
-                  </span>
-                </div>
-
-                <div className="pt-2 border-t border-[#E4E1D8]/70 flex items-center gap-1.5">
-                  {fullPlan.isAvailable && fullPlan.primaryUrl ? (
-                    fullPlan.batches.length > 1 ? (
                       <button
                         type="button"
-                        onClick={() => onOpenQueueSheet(fullPlan, special.title_ko)}
-                        className="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5"
+                        onClick={() =>
+                          setExpandedSpecialId(isExpanded ? null : special.special_id)
+                        }
+                        aria-expanded={isExpanded}
+                        className="min-h-[42px] px-2.5 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] hover:border-[#231F20] text-[12px] font-bold text-[#231F20] flex items-center gap-1 shrink-0"
                       >
-                        <ListVideo className="w-4 h-4 shrink-0" />
-                        <span className="truncate">특집 배치 큐 열기</span>
+                        <span>회차</span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )}
                       </button>
-                    ) : (
-                      <a
-                        href={fullPlan.primaryUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-testid={`special-launch-${special.special_id}`}
-                        className="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                        <span className="truncate">
-                          {fullPlan.level === 1 ? '특집 재생목록 열기' : '특집 연속 재생'}
-                        </span>
-                        <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" />
-                      </a>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="flex-1 min-w-0 min-h-[44px] px-2.5 rounded-lg bg-[#F3F4F6] text-[#6B7280] text-[12px] font-medium flex items-center justify-center gap-1.5"
-                    >
-                      <Tv className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">YouTube 원본 미등록</span>
-                    </button>
-                  )}
+                    </div>
 
-                  {unwatchedPlan.isAvailable &&
-                    unwatchedCount > 0 &&
-                    (unwatchedCount < special.episode_count || hasInProgress) && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenQueueSheet(unwatchedPlan, `${special.title_ko} · 안 본 화`)
-                      }
-                      className="min-h-[44px] px-2.5 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-semibold shrink-0"
-                    >
-                      안 본 화 큐
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedSpecialId(isExpanded ? null : special.special_id)
-                    }
-                    aria-expanded={isExpanded}
-                    className="min-h-[44px] px-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519] flex items-center gap-1 shrink-0"
-                  >
-                    <span>회차</span>
-                    {isExpanded ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-
-                {/* Inline Episode List & Arc Visualizer for Special */}
-                {isExpanded && (
-                  <div className="pt-2 border-t border-[#E4E1D8] space-y-2">
-                    {orderedArc.length >= 2 && (
-                      <SpecialArcVisualizer
-                        special={special}
-                        dataset={dataset}
-                        watchState={watchState}
-                        onSelectEpisode={onOpenDetail}
-                        onSelectSpecial={(linkedSp) => {
-                          const entryEp = getEntryEpisodeForSpecial(linkedSp, dataset);
-                          if (entryEp) onOpenDetail(entryEp);
-                        }}
-                        compact
-                      />
-                    )}
-                    {spEpisodes.map((ep) => {
-                      const st = getEpisodeWatchStatus(watchState, ep.episode_id);
-                      const epThumb = getEpisodeThumbnailUrls(ep);
-                      return (
-                        <button
-                          key={ep.episode_id}
-                          type="button"
-                          onClick={() => onOpenDetail(ep)}
-                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] flex items-center justify-between gap-2 text-left hover:border-[#1B2E59]"
-                        >
-                          <ThumbnailImage
-                            thumbnailUrl={epThumb.thumbnailUrl}
-                            hqThumbnailUrl={epThumb.hqThumbnailUrl}
-                            alt={`${ep.title_ko} 썸네일`}
-                            badge={`${ep.global_number}화`}
-                            placeholderTitle={ep.title_ko}
-                            formatId={ep.ontology.format[0]}
-                            eraId={ep.era_id}
+                    {/* Inline Episode List & Arc Visualizer for Special */}
+                    {isExpanded && (
+                      <div className="pt-2 border-t border-[#EFECE3] space-y-2">
+                        {orderedArc.length >= 2 && (
+                          <SpecialArcVisualizer
+                            special={special}
+                            dataset={dataset}
+                            watchState={watchState}
+                            onSelectEpisode={onOpenDetail}
+                            onSelectSpecial={(linkedSp) => {
+                              const entryEp = getEntryEpisodeForSpecial(linkedSp, dataset);
+                              if (entryEp) onOpenDetail(entryEp);
+                            }}
                             compact
-                            className="w-16 shrink-0 rounded border border-[#E4E1D8]"
                           />
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[11px] font-bold text-[#1B2E59] tabular-nums block truncate">
-                              통산 {ep.global_number}화 · {ep.air_date}
-                            </span>
-                            <p className="text-[12px] font-semibold text-[#141519] truncate">
-                              {ep.title_ko}
-                            </p>
-                          </div>
-                          <span
-                            className={`text-[11px] font-semibold shrink-0 ${
-                              st === 'watched'
-                                ? 'text-[#157347]'
-                                : st === 'in_progress'
-                                  ? 'text-[#1B2E59]'
-                                  : 'text-[#5A5D66]'
-                            }`}
-                          >
-                            {st === 'watched' ? '완료' : st === 'in_progress' ? '진행 중' : '상세'}
-                          </span>
-                        </button>
-                      );
-                    })}
+                        )}
+                        {spEpisodes.map((ep) => {
+                          const st = getEpisodeWatchStatus(watchState, ep.episode_id);
+                          const epThumb = getEpisodeThumbnailUrls(ep);
+                          return (
+                            <button
+                              key={ep.episode_id}
+                              type="button"
+                              onClick={() => onOpenDetail(ep)}
+                              className="w-full min-h-[44px] px-2 py-1.5 rounded-xl bg-[#FAF8F2] hover:bg-[#EFECE3] flex items-center justify-between gap-2 text-left transition-colors"
+                            >
+                              <ThumbnailImage
+                                thumbnailUrl={epThumb.thumbnailUrl}
+                                hqThumbnailUrl={epThumb.hqThumbnailUrl}
+                                alt={`${ep.title_ko} 썸네일`}
+                                badge={`${ep.global_number}화`}
+                                placeholderTitle={ep.title_ko}
+                                formatId={ep.ontology.format[0]}
+                                eraId={ep.era_id}
+                                compact
+                                className="w-16 shrink-0 rounded-md"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <span className="text-[10.5px] font-extrabold text-[#4A3F42] tabular-nums block truncate">
+                                  통산 {ep.global_number}화 · {ep.air_date}
+                                </span>
+                                <p className="text-[12px] font-bold text-[#231F20] truncate">
+                                  {ep.title_ko}
+                                </p>
+                              </div>
+                              <span
+                                className={`text-[11px] font-bold shrink-0 ${
+                                  st === 'watched'
+                                    ? 'text-[#147A4B]'
+                                    : st === 'in_progress'
+                                      ? 'text-[#9A6E00]'
+                                      : 'text-[#665E60]'
+                                }`}
+                              >
+                                {st === 'watched' ? '완료' : st === 'in_progress' ? '진행 중' : '상세'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                )}
-              </article>
-            );
-          })}
+                </article>
+              );
+            })}
+          </div>
 
           {filteredSpecials.length === 0 && (
-            <div className="bg-white rounded-xl border border-[#E4E1D8] p-6 text-center space-y-2">
-              <p className="text-[13px] font-semibold text-[#141519]">
+            <div className="bg-white rounded-2xl border border-[#E4DFD3] p-8 text-center space-y-3">
+              <p className="text-[14px] font-bold text-[#231F20]">
                 조건에 맞는 특집이 없습니다.
               </p>
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="min-h-[44px] px-4 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold"
+                className="min-h-[42px] px-5 rounded-full bg-[#231F20] text-[#FFCB05] text-[12px] font-extrabold"
               >
                 필터 초기화
               </button>
@@ -930,7 +942,7 @@ export default function OntologyExplorer({
             <button
               type="button"
               onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-              className="w-full min-h-[44px] rounded-xl bg-white border border-[#E4E1D8] text-[13px] font-bold text-[#1B2E59]"
+              className="w-full min-h-[46px] rounded-2xl bg-white border border-[#E4DFD3] hover:border-[#231F20] text-[13px] font-extrabold text-[#231F20] transition-colors"
             >
               특집 더 보기 (남은 {filteredSpecials.length - visibleCount}건)
             </button>
@@ -938,11 +950,11 @@ export default function OntologyExplorer({
         </section>
       )}
 
-      {/* VIEW 2: All Episodes */}
+      {/* VIEW 2: All Episodes (Responsive 1 / 2 / 3-Column Poster Grid) */}
       {filters.viewMode === 'episodes' && (
-        <section className="space-y-2.5" data-testid="explore-episodes-list">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <p className="text-[12px] font-semibold text-[#5A5D66] tabular-nums">
+        <section className="space-y-4" data-testid="explore-episodes-list">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-extrabold text-[#4A3F42] tabular-nums">
               에피소드 {filteredEpisodes.length}화
             </p>
             {filteredEpisodes.length > 0 && (
@@ -950,40 +962,42 @@ export default function OntologyExplorer({
                 type="button"
                 onClick={handleOpenFilteredQueue}
                 data-testid="explore-open-filtered-queue-btn"
-                className="min-h-[44px] px-3 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center gap-1"
+                className="min-h-[40px] px-3.5 rounded-full bg-[#FFCB05] text-[#231F20] text-[12px] font-black flex items-center gap-1.5"
               >
-                <Play className="w-3.5 h-3.5 fill-[#B45309] text-[#B45309]" />
+                <Play className="w-3.5 h-3.5 fill-current" />
                 <span>결과 전체 큐로 열기</span>
               </button>
             )}
           </div>
 
-          {filteredEpisodes.slice(0, visibleCount).map((ep) => (
-            <EpisodeCard
-              key={ep.episode_id}
-              episode={ep}
-              eraLabel={eraById.get(ep.era_id)?.short_label}
-              specialTitle={ep.special_id ? specialById.get(ep.special_id)?.title_ko : undefined}
-              watchStatus={getEpisodeWatchStatus(watchState, ep.episode_id)}
-              isBookmarked={isEpisodeBookmarked(watchState, ep.episode_id)}
-              urlMode={urlMode}
-              tagLabelMap={tagLabelMap}
-              onOpenDetail={onOpenDetail}
-              onToggleWatched={onToggleWatched}
-              onToggleBookmark={onToggleBookmark}
-              onOpenQueueSheet={onOpenQueueSheet}
-            />
-          ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
+            {filteredEpisodes.slice(0, visibleCount).map((ep) => (
+              <EpisodeCard
+                key={ep.episode_id}
+                episode={ep}
+                eraLabel={eraById.get(ep.era_id)?.short_label}
+                specialTitle={ep.special_id ? specialById.get(ep.special_id)?.title_ko : undefined}
+                watchStatus={getEpisodeWatchStatus(watchState, ep.episode_id)}
+                isBookmarked={isEpisodeBookmarked(watchState, ep.episode_id)}
+                urlMode={urlMode}
+                tagLabelMap={tagLabelMap}
+                onOpenDetail={onOpenDetail}
+                onToggleWatched={onToggleWatched}
+                onToggleBookmark={onToggleBookmark}
+                onOpenQueueSheet={onOpenQueueSheet}
+              />
+            ))}
+          </div>
 
           {filteredEpisodes.length === 0 && (
-            <div className="bg-white rounded-xl border border-[#E4E1D8] p-6 text-center space-y-2">
-              <p className="text-[13px] font-semibold text-[#141519]">
+            <div className="bg-white rounded-2xl border border-[#E4DFD3] p-8 text-center space-y-3">
+              <p className="text-[14px] font-bold text-[#231F20]">
                 조건에 맞는 에피소드가 없습니다.
               </p>
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="min-h-[44px] px-4 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold"
+                className="min-h-[42px] px-5 rounded-full bg-[#231F20] text-[#FFCB05] text-[12px] font-extrabold"
               >
                 필터 초기화
               </button>
@@ -995,7 +1009,7 @@ export default function OntologyExplorer({
               type="button"
               onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
               data-testid="explore-load-more-btn"
-              className="w-full min-h-[44px] rounded-xl bg-white border border-[#E4E1D8] text-[13px] font-bold text-[#1B2E59]"
+              className="w-full min-h-[46px] rounded-2xl bg-white border border-[#E4DFD3] hover:border-[#231F20] text-[13px] font-extrabold text-[#231F20] transition-colors"
             >
               에피소드 더 보기 (남은 {filteredEpisodes.length - visibleCount}화)
             </button>
@@ -1003,7 +1017,7 @@ export default function OntologyExplorer({
         </section>
       )}
 
-      {/* VIEW 3: Archive Structure & 2005–2018 Yearly Matrix */}
+      {/* VIEW 3: Archive Structure, 11-Member Cast Timeline & 2005–2018 Yearly Matrix */}
       {filters.viewMode === 'structure' && (
         <ArchiveStructureViz
           dataset={dataset}
@@ -1016,6 +1030,13 @@ export default function OntologyExplorer({
           }
           onFilterByYear={(year) =>
             onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', year })
+          }
+          onFilterByMember={(memberId) =>
+            onFiltersChange({
+              ...DEFAULT_EXPLORE_FILTERS,
+              viewMode: 'episodes',
+              members_focus: memberId,
+            })
           }
           onFilterByPlayableFull={() =>
             onFiltersChange({
@@ -1032,9 +1053,9 @@ export default function OntologyExplorer({
         />
       )}
 
-      {/* VIEW 4: Connected Ontology Graph + 6-Axis Ontology Directory */}
+      {/* VIEW 4: Chronological X-Axis Ontology Map + 6-Axis Ontology Directory */}
       {filters.viewMode === 'ontology' && (
-        <section className="space-y-3" data-testid="explore-ontology-directory">
+        <section className="space-y-8" data-testid="explore-ontology-directory">
           <OntologyGraphView
             dataset={dataset}
             urlMode={urlMode}
@@ -1056,54 +1077,65 @@ export default function OntologyExplorer({
                 themes: themeId,
               })
             }
+            onFilterByMember={(memberId) =>
+              onFiltersChange({
+                ...DEFAULT_EXPLORE_FILTERS,
+                viewMode: 'episodes',
+                members_focus: memberId,
+              })
+            }
           />
 
-          <div className="bg-white rounded-xl border border-[#E4E1D8] p-3.5">
-            <h2 className="text-[14px] font-bold text-[#141519]">6축 온톨로지 지도</h2>
-            <p className="text-[12px] text-[#5A5D66] mt-0.5 leading-relaxed">
-              무한도전 616화를 포맷·소재·멤버·분위기·시청상황·몰입도로 분류했습니다. 원하는 태그를 누르면 해당 회차 목록으로 바로 이동합니다.
-            </p>
+          <div className="pt-4 border-t border-[#E4DFD3] space-y-4">
+            <div>
+              <h2 className="text-[18px] font-black text-[#231F20]">6축 온톨로지 태그 색인</h2>
+              <p className="text-[12px] text-[#665E60] mt-0.5">
+                포맷·소재·핵심 멤버·분위기·시청 상황·몰입도 태그를 누르면 해당 616화 중 일치 회차로 바로 이동합니다.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {AXIS_SECTIONS.map((axisSec) => {
+                const items = dataset.ontology.axes[axisSec.key];
+                return (
+                  <div
+                    key={axisSec.key}
+                    className="bg-white rounded-2xl border border-[#E4DFD3] overflow-hidden flex flex-col"
+                  >
+                    <div className="px-4 py-3 bg-[#FAF8F2] border-b border-[#E4DFD3]">
+                      <h3 className="text-[14px] font-black text-[#231F20]">{axisSec.title}</h3>
+                      <p className="text-[11px] text-[#665E60] mt-0.5">{axisSec.subtitle}</p>
+                    </div>
+
+                    <div className="divide-y divide-[#EFECE3] flex-1">
+                      {items.map((item) => {
+                        const count = tagCounts.get(item.id) ?? 0;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleOntologyTagSelect(axisSec.key, item.id)}
+                            data-testid={`ontology-dir-tag-${axisSec.key}-${item.id}`}
+                            className="w-full min-h-[44px] px-4 py-2.5 hover:bg-[#FAF8F2] flex items-center justify-between gap-2 text-left transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-bold text-[#231F20]">{item.label_ko}</p>
+                              <p className="text-[11px] text-[#665E60] truncate">
+                                {item.description_ko}
+                              </p>
+                            </div>
+                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#F4F1E8] text-[#231F20] tabular-nums shrink-0">
+                              {count}화
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-
-          {AXIS_SECTIONS.map((axisSec) => {
-            const items = dataset.ontology.axes[axisSec.key];
-            return (
-              <div
-                key={axisSec.key}
-                className="bg-white rounded-xl border border-[#E4E1D8] p-3.5 space-y-2.5"
-              >
-                <div>
-                  <h3 className="text-[13px] font-bold text-[#1B2E59]">{axisSec.title}</h3>
-                  <p className="text-[11px] text-[#5A5D66]">{axisSec.subtitle}</p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-1.5">
-                  {items.map((item) => {
-                    const count = tagCounts.get(item.id) ?? 0;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleOntologyTagSelect(axisSec.key, item.id)}
-                        data-testid={`ontology-dir-tag-${axisSec.key}-${item.id}`}
-                        className="min-h-[48px] px-3 py-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] hover:border-[#1B2E59] flex items-center justify-between gap-2 text-left"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-bold text-[#141519]">{item.label_ko}</p>
-                          <p className="text-[11px] text-[#5A5D66] truncate">
-                            {item.description_ko}
-                          </p>
-                        </div>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-[#E4E1D8] text-[#1B2E59] tabular-nums shrink-0">
-                          {count}화
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
         </section>
       )}
     </div>

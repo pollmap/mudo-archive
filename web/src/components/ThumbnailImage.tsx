@@ -289,7 +289,7 @@ export function ThumbnailImage({
   return (
     <div
       data-testid={testId}
-      className={`${containerSizeClass} relative overflow-hidden bg-[#1B2E59] ${className}`}
+      className={`${containerSizeClass} relative overflow-hidden bg-[#1F1B1C] ${className}`}
     >
       {activeSrc ? (
         <img
@@ -348,7 +348,7 @@ export function SpecialThumbnailCollage({
         }
         formatId={formatId}
         eraId={eraId}
-        className={`rounded-lg border border-[#E4E1D8] ${className}`}
+        className={`rounded-lg ${className}`}
         testId={testId}
       />
     );
@@ -364,7 +364,7 @@ export function SpecialThumbnailCollage({
         placeholderTitle={special.title_ko}
         formatId={formatId}
         eraId={eraId}
-        className={`rounded-lg border border-[#E4E1D8] ${className}`}
+        className={`rounded-lg ${className}`}
         testId={testId}
       />
     );
@@ -374,7 +374,7 @@ export function SpecialThumbnailCollage({
     return (
       <div
         data-testid={testId}
-        className={`aspect-video w-full grid grid-cols-2 gap-0.5 rounded-lg overflow-hidden border border-[#E4E1D8] bg-[#E4E1D8] ${className}`}
+        className={`aspect-video w-full grid grid-cols-2 gap-[2px] rounded-lg overflow-hidden bg-[#231F20] ${className}`}
       >
         {tiles.map((tile, idx) => (
           <div key={`${tile.thumbnailUrl}-${idx}`} className="w-full h-full min-h-0">
@@ -399,7 +399,7 @@ export function SpecialThumbnailCollage({
     return (
       <div
         data-testid={testId}
-        className={`aspect-video w-full grid grid-cols-2 grid-rows-2 gap-0.5 rounded-lg overflow-hidden border border-[#E4E1D8] bg-[#E4E1D8] ${className}`}
+        className={`aspect-video w-full grid grid-cols-2 grid-rows-2 gap-[2px] rounded-lg overflow-hidden bg-[#231F20] ${className}`}
       >
         <div className="row-span-2 w-full h-full min-h-0">
           <ThumbnailImage

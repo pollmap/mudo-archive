@@ -177,6 +177,19 @@ describe('Black-box Visualizations Acceptance Suite (real production JSON)', () 
 
     const row2011 = container.querySelector('[data-testid="year-matrix-row-2011"]')!;
     expect(row2011.textContent).toContain('시청 1/');
+    // Ensure ALL cast members are displayed without 3-member truncation
+    const cast2006 = container.querySelector('[data-testid="year-cast-full-2006"]')!;
+    expect(cast2006).not.toBeNull();
+    for (const member of ['유재석', '박명수', '정형돈', '노홍철', '하하', '정준하']) {
+      expect(cast2006.textContent).toContain(member);
+    }
+    const cast2011 = container.querySelector('[data-testid="year-cast-full-2011"]')!;
+    for (const member of ['유재석', '박명수', '정준하', '정형돈', '노홍철', '하하', '길']) {
+      expect(cast2011.textContent).toContain(member);
+    }
+    // Ensure 11-member cast tenure timeline and all 9 formats are rendered
+    expect(container.querySelector('[data-testid="cast-tenure-timeline"]')).not.toBeNull();
+    expect(container.querySelectorAll('button[data-testid^="structure-format-bar-"]').length).toBe(9);
 
     fireEvent.click(container.querySelector('[data-testid="structure-filter-full-btn"]')!);
     expect(onFilterByPlayableFull).toHaveBeenCalledTimes(1);
@@ -219,6 +232,11 @@ describe('Black-box Visualizations Acceptance Suite (real production JSON)', () 
     const svg = container.querySelector('[data-testid="ontology-graph-svg"]') as SVGSVGElement;
     expect(svg).not.toBeNull();
     expect(svg.style.touchAction).toBe('none');
+    // Chronological X-axis (2005..2018) and synced 11-member tenure strip
+    expect(svg.textContent).toContain('2005');
+    expect(svg.textContent).toContain('2011');
+    expect(svg.textContent).toContain('2018');
+    expect(container.querySelectorAll('[data-testid^="graph-member-tenure-"]').length).toBe(11);
 
     // Switch across every cluster button and assert visible SVG nodes are strictly <= 22 (and >= 1)
     const clusterButtons = Array.from(

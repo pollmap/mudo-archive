@@ -539,11 +539,11 @@ def run_e2e() -> None:
             page.locator("[data-graph-node='true'][data-testid^='graph-node-sp-']").first.click()
             page.get_by_test_id("graph-node-inspector").wait_for(state="visible")
             assert_no_horizontal_overflow(page, "explore-ontology-inspector")
-            assert_visible_thumbnails_healthy(page, "ontology-inspector", scope_selector="[data-testid='graph-node-inspector']", require_min_imgs=0)
-            assert_compact_thumb_and_text_healthy(
+            assert_visible_thumbnails_healthy(
                 page,
-                "ontology-inspector-thumb",
-                "[data-testid='graph-node-inspector'] .w-24",
+                "ontology-inspector",
+                scope_selector="[data-testid='graph-node-inspector']",
+                require_min_imgs=1,
             )
 
             page.get_by_test_id("ontology-dir-tag-format-chase").click()
