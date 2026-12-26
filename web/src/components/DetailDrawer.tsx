@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  ArchiveDataset,
   Episode,
   Era,
   KoSource,
@@ -25,10 +26,10 @@ import type {
   YouTubeLinkPlan,
   YouTubeUrlMode,
 } from '../types/archive';
-import { getPlaylistById } from '../lib/dataLoader';
+import { getDatasetSync, getPlaylistById } from '../lib/dataLoader';
+import { buildOrderedSpecialArc, getPartOrdinalInfo } from '../lib/seriesEntry';
 import {
   buildEpisodeLinkPlan,
-  buildEpisodeQueuePlan,
   buildPartWatchUrl,
   buildSpecialLinkPlan,
   getSortedOriginalParts,
@@ -40,6 +41,7 @@ import {
   formatDurationKo,
   formatEpisodeNumberLabel,
 } from './EpisodeCard';
+import SpecialArcVisualizer from './SpecialArcVisualizer';
 import {
   ThumbnailImage,
   getEpisodeThumbnailUrls,
@@ -48,6 +50,7 @@ import {
 
 interface DetailDrawerProps {
   episode: Episode | null;
+  dataset?: ArchiveDataset;
   era?: Era;
   special?: Special;
   specialEpisodes: Episode[];
@@ -86,6 +89,7 @@ const AXIS_LABELS: Array<{ key: OntologyAxisKey; label: string }> = [
 
 export default function DetailDrawer({
   episode,
+  dataset,
   era,
   special,
   specialEpisodes,
@@ -107,6 +111,7 @@ export default function DetailDrawer({
 }: DetailDrawerProps) {
   if (!episode) return null;
 
+  const activeDataset = dataset ?? getDatasetSync() ?? undefined;
   const tagLabelMap = buildOntologyLabelMap(ontology);
   const watchStatus = getEpisodeWatchStatus(watchState, episode.episode_id);
   const isBookmarked = isEpisodeBookmarked(watchState, episode.episode_id);
@@ -118,33 +123,72 @@ export default function DetailDrawer({
     isPartWatched(watchState, episode.episode_id, p.part_index)
   ).length;
 
+  const orderedSpecialEpisodes = special
+    ? buildOrderedSpecialArc(special, specialEpisodes, activeDataset)
+    : [...specialEpisodes].sort((a, b) => a.global_number - b.global_number);
+
   const showSpecialSection = Boolean(
-    special && (special.episode_count > 1 || special.playlist_id)
+    special && (special.episode_count > 1 || orderedSpecialEpisodes.length > 1 || special.playlist_id)
   );
   const resolvedSpecialPlaylist =
-    specialPlaylist ?? (special?.playlist_id ? getPlaylistById(special.playlist_id) : undefined);
+    specialPlaylist ??
+    (special?.playlist_id ? getPlaylistById(special.playlist_id, activeDataset) : undefined);
   const isReverseOrder = Boolean(resolvedSpecialPlaylist?.is_reverse_order);
-  const orderedSpecialEpisodes = [...specialEpisodes].sort(
-    (a, b) => a.global_number - b.global_number
-  );
+
   const specialFullPlan =
     showSpecialSection && special
-      ? buildSpecialLinkPlan(special, orderedSpecialEpisodes, { urlMode })
+      ? buildSpecialLinkPlan(special, orderedSpecialEpisodes, {
+          urlMode,
+          isReverseOrder,
+        })
       : null;
   const specialFromHerePlan =
     showSpecialSection && special
       ? buildSpecialLinkPlan(special, orderedSpecialEpisodes, {
           startFromEpisodeId: episode.episode_id,
           urlMode,
+          isReverseOrder,
         })
       : null;
-  const specialChronologicalPlan =
-    showSpecialSection && special && isReverseOrder
-      ? buildEpisodeQueuePlan(orderedSpecialEpisodes, {
-          labelPrefix: '방영순 특집 큐',
-          urlMode,
-        })
-      : null;
+
+  const fallbackDatasetForViz: ArchiveDataset = activeDataset ?? {
+    eras: era ? [era] : [],
+    ontology,
+    specials: special ? [special, ...relatedSpecials] : relatedSpecials,
+    episodes: orderedSpecialEpisodes.length > 0 ? orderedSpecialEpisodes : [episode],
+    youtubeCatalog: [],
+    playlists: resolvedSpecialPlaylist ? [resolvedSpecialPlaylist] : [],
+    coverageReport: {
+      generated_at: '',
+      total_episodes: orderedSpecialEpisodes.length || 1,
+      status_counts: {
+        full_available: 0,
+        partial_available: 0,
+        segmented_only: 0,
+        unavailable_on_youtube: 0,
+      },
+      tier_counts: {
+        original_full_part: 0,
+        original_single_full: 0,
+        original_segmented_playlist: 0,
+        edited_highlight: 0,
+        edited_compilation: 0,
+        unavailable: 0,
+      },
+      total_youtube_videos_scanned: 0,
+      unique_catalog_videos: 0,
+      dedup_removed_total: 0,
+      excluded_edited_count: 0,
+      excluded_live_or_invalid_count: 0,
+      unmatched_episode_ids: [],
+      ko_source_counts: {
+        youtube_official: 0,
+        kowiki: 0,
+        curated_ko: 0,
+        enwiki_localized: 0,
+      },
+    },
+  };
 
   return (
     <div
@@ -196,6 +240,8 @@ export default function DetailDrawer({
             badge={`통산 ${episode.global_number}화`}
             placeholderTitle={episode.title_ko}
             placeholderSubtitle={episode.air_date}
+            formatId={episode.ontology.format[0]}
+            eraId={episode.era_id}
             className="rounded-xl border border-[#E4E1D8]"
             testId="detail-hero-thumbnail"
           />
@@ -341,6 +387,8 @@ export default function DetailDrawer({
                   const partUrl = buildPartWatchUrl(part.video_id, urlMode);
                   const dur = formatDurationKo(part.duration_sec);
                   const partThumb = getPartThumbnailUrls(part);
+                  const ordinalInfo = getPartOrdinalInfo(episode, part.part_index);
+                  const hasNonZeroOffset = ordinalInfo.rawPartIndex !== ordinalInfo.ordinal;
 
                   return (
                     <div
@@ -356,19 +404,29 @@ export default function DetailDrawer({
                         <ThumbnailImage
                           thumbnailUrl={partThumb.thumbnailUrl}
                           hqThumbnailUrl={partThumb.hqThumbnailUrl}
-                          alt={`${episode.title_ko} ${part.part_index}편 썸네일`}
-                          badge={`${part.part_index}편`}
+                          alt={`${episode.title_ko} ${ordinalInfo.ordinal}편 썸네일`}
+                          badge={`${ordinalInfo.ordinal}편`}
                           placeholderTitle={part.title}
+                          formatId={episode.ontology.format[0]}
+                          eraId={episode.era_id}
                           compact
                           className="w-24 shrink-0 rounded-md border border-[#E4E1D8]"
                           testId={`detail-part-thumb-${part.part_index}`}
                         />
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[12px] font-bold text-[#1B2E59] tabular-nums shrink-0">
-                              {part.part_index}편
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              data-testid={`part-ordinal-label-${part.part_index}`}
+                              className="text-[12px] font-bold text-[#1B2E59] tabular-nums shrink-0"
+                            >
+                              {ordinalInfo.ordinal}편
                             </span>
+                            {hasNonZeroOffset && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-[#E4E1D8] text-[#5A5D66] tabular-nums shrink-0">
+                                원본 #{ordinalInfo.rawPartIndex}
+                              </span>
+                            )}
                             <span className="text-[11px] text-[#5A5D66] truncate">
                               {part.channel_name}
                               {dur ? ` · ${dur}` : ''}
@@ -386,7 +444,7 @@ export default function DetailDrawer({
                           onClick={() => onTogglePartWatched(episode, part.part_index)}
                           data-testid={`part-checkbox-${part.part_index}`}
                           aria-pressed={checked}
-                          aria-label={`${part.part_index}편 시청 완료 체크`}
+                          aria-label={`${ordinalInfo.ordinal}편 시청 완료 체크`}
                           className={`flex-1 min-w-0 min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center justify-center gap-1.5 ${
                             checked
                               ? 'bg-white border-[#157347] text-[#157347]'
@@ -399,7 +457,7 @@ export default function DetailDrawer({
                             <Circle className="w-4 h-4 shrink-0" />
                           )}
                           <span className="truncate">
-                            {checked ? '시청 완료됨' : `${part.part_index}편 완료 체크`}
+                            {checked ? '시청 완료됨' : `${ordinalInfo.ordinal}편 완료 체크`}
                           </span>
                         </button>
 
@@ -435,6 +493,18 @@ export default function DetailDrawer({
               </div>
               <p className="text-[12px] text-[#5A5D66] leading-relaxed">{special.summary_ko}</p>
 
+              {orderedSpecialEpisodes.length >= 2 && (
+                <SpecialArcVisualizer
+                  special={special}
+                  dataset={fallbackDatasetForViz}
+                  watchState={watchState}
+                  activeEpisodeId={episode.episode_id}
+                  onSelectEpisode={onSelectEpisode}
+                  onSelectSpecial={onSelectSpecial}
+                  compact
+                />
+              )}
+
               {isReverseOrder && (
                 <div
                   data-testid="detail-reverse-order-warning"
@@ -442,59 +512,66 @@ export default function DetailDrawer({
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
-                    이 공식 재생목록은 최신 화부터 <strong>역순 정렬</strong>되어 있습니다. 방영순 정주행을 원하시면 아래 방영순 연속 큐를 이용하세요.
+                    이 공식 재생목록은 최신 화부터 <strong>역순 정렬</strong>되어 있습니다. 방영순 정주행을 위해 아래 버튼은 1화부터 순서대로 재생되는 연속 큐로 연결됩니다.
                   </span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-2">
-                {specialChronologicalPlan?.isAvailable &&
-                  specialChronologicalPlan.primaryUrl &&
-                  (specialChronologicalPlan.batches.length > 1 ? (
+                {specialFullPlan?.isAvailable && specialFullPlan.primaryUrl && (
+                  isReverseOrder ? (
+                    specialFullPlan.batches.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenQueueSheet(specialFullPlan, `${special.title_ko} · 방영순 큐`)
+                        }
+                        data-testid="detail-special-chronological-queue-btn"
+                        className="min-h-[44px] px-3 rounded-lg bg-[#1B2E59] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>
+                          방영순(정주행) 배치 큐로 보기 ({specialFullPlan.totalVideos}편)
+                        </span>
+                      </button>
+                    ) : (
+                      <a
+                        href={specialFullPlan.primaryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="detail-special-chronological-queue-link"
+                        className="min-h-[44px] px-3 rounded-lg bg-[#1B2E59] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>
+                          방영순(정주행) 큐로 보기 ({specialFullPlan.totalVideos}편)
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                      </a>
+                    )
+                  ) : specialFullPlan.batches.length > 1 ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        onOpenQueueSheet(
-                          specialChronologicalPlan,
-                          `${special.title_ko} · 방영순 큐`
-                        )
-                      }
-                      data-testid="detail-special-chronological-queue-btn"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#1B2E59] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      onClick={() => onOpenQueueSheet(specialFullPlan, special.title_ko)}
+                      data-testid="detail-special-full-queue-btn"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center justify-center gap-1.5"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>
-                        방영순(정주행) 배치 큐로 보기 ({specialChronologicalPlan.totalVideos}편)
-                      </span>
+                      <ListVideo className="w-4 h-4 text-[#B45309]" />
+                      <span>이 특집 전체 배치 큐 ({special.episode_count}화)</span>
                     </button>
                   ) : (
                     <a
-                      href={specialChronologicalPlan.primaryUrl}
+                      href={specialFullPlan.primaryUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      data-testid="detail-special-chronological-queue-link"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#1B2E59] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      data-testid="detail-special-full-link"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center justify-center gap-1.5"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>
-                        방영순(정주행) 큐로 보기 ({specialChronologicalPlan.totalVideos}편)
-                      </span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                      <ListVideo className="w-4 h-4 text-[#B45309]" />
+                      <span>이 특집 전체 보기 ({special.episode_count}화)</span>
+                      <ExternalLink className="w-3.5 h-3.5 opacity-70" />
                     </a>
-                  ))}
-
-                {specialFullPlan?.isAvailable && specialFullPlan.primaryUrl && (
-                  <a
-                    href={specialFullPlan.primaryUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="detail-special-full-link"
-                    className="min-h-[44px] px-3 rounded-lg bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <ListVideo className="w-4 h-4 text-[#B45309]" />
-                    <span>이 특집 전체 보기 ({special.episode_count}화)</span>
-                    <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-                  </a>
+                  )
                 )}
 
                 {specialFromHerePlan?.isAvailable &&

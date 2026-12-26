@@ -58,6 +58,29 @@ class PlaylistKind(str, Enum):
     CURATED_OFFICIAL_SPECIAL = "curated_official_special"
 
 
+class SpecialType(str, Enum):
+    MULTI_ARC = "multi_arc"
+    SEASON_ERA = "season_era"
+    SINGLE_CLASSIC = "single_classic"
+
+
+class GraphNodeKind(str, Enum):
+    SPECIAL = "special"
+    SERIES_GROUP = "series_group"
+    FORMAT = "format"
+    THEME = "theme"
+    ERA = "era"
+
+
+class GraphEdgeKind(str, Enum):
+    SEQUEL_OF = "sequel_of"
+    SPIN_OFF = "spin_off"
+    CO_AIRED_BRIDGE = "co_aired_bridge"
+    SAME_FORMAT = "same_format"
+    SHARED_THEME = "shared_theme"
+    ERA_HIGHLIGHT = "era_highlight"
+
+
 def _validate_air_date(value: str) -> str:
     if not DATE_RE.match(value):
         raise ValueError(f"air_date must be YYYY-MM-DD, got {value!r}")
@@ -164,9 +187,100 @@ class TasteQuestion(BaseModel):
         return _validate_hangul_nonempty(v, "prompt_ko")
 
 
+class SubArcChapter(BaseModel):
+    chapter_id: str
+    title_ko: str
+    episode_ids: list[str] = Field(min_length=1)
+    summary_ko: str
+
+    @field_validator("title_ko", "summary_ko")
+    @classmethod
+    def check_hangul(cls, v: str, info) -> str:
+        return _validate_hangul_nonempty(v, info.field_name)
+
+
+class SubThemeItem(BaseModel):
+    id: str
+    parent_theme_id: str
+    label_ko: str
+    description_ko: str
+
+    @field_validator("label_ko", "description_ko")
+    @classmethod
+    def check_hangul(cls, v: str, info) -> str:
+        return _validate_hangul_nonempty(v, info.field_name)
+
+
+class YearSummary(BaseModel):
+    year: int = Field(ge=2005, le=2018)
+    episode_count: int = Field(ge=0)
+    era_ids: list[str] = Field(default_factory=list)
+    key_cast: list[str] = Field(default_factory=list)
+    availability_counts: dict[AvailabilityStatus, int]
+    highlight_special_ids: list[str] = Field(default_factory=list)
+
+
+class OntologyGraphNode(BaseModel):
+    id: str
+    kind: GraphNodeKind
+    label_ko: str
+    short_label_ko: str = Field(min_length=1, max_length=12)
+    cluster_id: str
+    special_id: Optional[str] = None
+    era_id: Optional[str] = None
+    year: Optional[int] = Field(default=None, ge=2005, le=2018)
+    episode_count: Optional[int] = Field(default=None, ge=0)
+    availability_status: Optional[AvailabilityStatus] = None
+
+    @field_validator("label_ko", "short_label_ko")
+    @classmethod
+    def check_hangul(cls, v: str, info) -> str:
+        return _validate_hangul_nonempty(v, info.field_name)
+
+
+class OntologyGraphEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+    kind: GraphEdgeKind
+    label_ko: Optional[str] = None
+    weight: int = Field(default=1, ge=1, le=3)
+
+    @model_validator(mode="after")
+    def check_no_self_loop(self) -> "OntologyGraphEdge":
+        if self.source == self.target:
+            raise ValueError(f"Self-loop edge not allowed: {self.source!r}")
+        return self
+
+
+class ThumbnailProbeStats(BaseModel):
+    verified_live_count: int = Field(default=0, ge=0)
+    optimistic_fallback_count: int = Field(default=0, ge=0)
+    maxres_count: int = Field(default=0, ge=0)
+    sd_count: int = Field(default=0, ge=0)
+    hq_count: int = Field(default=0, ge=0)
+    mq_count: int = Field(default=0, ge=0)
+
+
 class OntologyConfig(BaseModel):
     axes: dict[str, list[OntologyAxisItem]]
     taste_questions: list[TasteQuestion] = Field(min_length=1)
+    sub_themes: list[SubThemeItem] = Field(default_factory=list)
+    years: list[YearSummary] = Field(default_factory=list)
+    graph_nodes: list[OntologyGraphNode] = Field(default_factory=list)
+    graph_edges: list[OntologyGraphEdge] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_graph_integrity(self) -> "OntologyConfig":
+        if self.graph_edges:
+            node_ids = {n.id for n in self.graph_nodes}
+            for edge in self.graph_edges:
+                if edge.source not in node_ids or edge.target not in node_ids:
+                    raise ValueError(
+                        f"Graph edge {edge.id!r} references missing node: "
+                        f"source={edge.source!r}, target={edge.target!r}"
+                    )
+        return self
 
     @field_validator("axes")
     @classmethod
@@ -235,9 +349,9 @@ class YouTubePart(BaseModel):
     @model_validator(mode="after")
     def populate_thumbnails(self) -> "YouTubePart":
         if not self.thumbnail_url:
-            self.thumbnail_url = f"https://i.ytimg.com/vi/{self.video_id}/mqdefault.jpg"
+            self.thumbnail_url = f"https://i.ytimg.com/vi/{self.video_id}/maxresdefault.jpg"
         if not self.hq_thumbnail_url:
-            self.hq_thumbnail_url = f"https://i.ytimg.com/vi/{self.video_id}/hqdefault.jpg"
+            self.hq_thumbnail_url = f"https://i.ytimg.com/vi/{self.video_id}/sddefault.jpg"
         return self
 
 
@@ -312,6 +426,8 @@ class Episode(BaseModel):
     relations: EpisodeRelations
     thumbnail_url: Optional[str] = None
     hq_thumbnail_url: Optional[str] = None
+    sub_themes: list[str] = Field(default_factory=list)
+    signature_moment_ko: Optional[str] = None
     youtube: EpisodeYouTubeInfo = Field(default_factory=EpisodeYouTubeInfo)
 
     @field_validator("episode_id")
@@ -349,6 +465,16 @@ class Special(BaseModel):
     thumbnail_url: Optional[str] = None
     preview_thumbnails: list[str] = Field(default_factory=list)
     preview_hq_thumbnails: list[str] = Field(default_factory=list)
+    special_type: SpecialType = SpecialType.SINGLE_CLASSIC
+    entry_episode_id: Optional[str] = None
+    co_aired_special_ids: list[str] = Field(default_factory=list)
+    series_group_id: Optional[str] = None
+    series_group_label: Optional[str] = None
+    sub_themes: list[str] = Field(default_factory=list)
+    signature_quotes: list[str] = Field(default_factory=list)
+    related_special_ids: list[str] = Field(default_factory=list)
+    sequel_special_ids: list[str] = Field(default_factory=list)
+    sub_arc_chapters: list[SubArcChapter] = Field(default_factory=list)
 
     @field_validator("title_ko", "summary_ko")
     @classmethod
@@ -388,7 +514,7 @@ class YouTubeCatalogItem(BaseModel):
     @model_validator(mode="after")
     def populate_thumbnail(self) -> "YouTubeCatalogItem":
         if not self.thumbnail_url:
-            self.thumbnail_url = f"https://i.ytimg.com/vi/{self.video_id}/mqdefault.jpg"
+            self.thumbnail_url = f"https://i.ytimg.com/vi/{self.video_id}/maxresdefault.jpg"
         return self
 
     @field_validator("parsed_air_date")
@@ -426,3 +552,4 @@ class CoverageReport(BaseModel):
     excluded_live_or_invalid_count: int = Field(ge=0)
     unmatched_episode_ids: list[str] = Field(default_factory=list)
     ko_source_counts: dict[KoSource, int]
+    thumbnail_probe_stats: Optional[ThumbnailProbeStats] = None

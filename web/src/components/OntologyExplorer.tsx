@@ -19,7 +19,8 @@ import type {
   YouTubeLinkPlan,
   YouTubeUrlMode,
 } from '../types/archive';
-import { getEpisodesForSpecial } from '../lib/dataLoader';
+import { getEntryEpisodeForSpecial, getEpisodesForSpecial, getPlaylistById } from '../lib/dataLoader';
+import { buildOrderedSpecialArc } from '../lib/seriesEntry';
 import { isOriginalFullStatus } from '../lib/tasteEngine';
 import { buildSpecialLinkPlan, buildEpisodeQueuePlan } from '../lib/youtubeLinker';
 import {
@@ -28,25 +29,29 @@ import {
   getWatchedPartKeySet,
   isEpisodeBookmarked,
 } from '../lib/watchStore';
+import ArchiveStructureViz from './ArchiveStructureViz';
 import EpisodeCard, {
   AvailabilityBadge,
   buildOntologyLabelMap,
   formatDurationKo,
 } from './EpisodeCard';
+import OntologyGraphView from './OntologyGraphView';
+import SpecialArcVisualizer from './SpecialArcVisualizer';
 import {
   SpecialThumbnailCollage,
   ThumbnailImage,
   getEpisodeThumbnailUrls,
 } from './ThumbnailImage';
 
-export type ExploreViewMode = 'specials' | 'episodes' | 'ontology';
+export type ExploreViewMode = 'specials' | 'episodes' | 'structure' | 'ontology';
 export type SpecialScopeFilter = 'all' | 'multi' | 'single';
-export type SpecialSortMode = 'chronological' | 'newest' | 'episode_count';
+export type SpecialSortMode = 'chronological' | 'newest' | 'episode_count' | 'availability';
 
 export interface ExploreFilterState {
   viewMode: ExploreViewMode;
   query: string;
   eraId: string;
+  year?: number | null;
   format: string;
   themes: string;
   members_focus: string;
@@ -64,6 +69,7 @@ export const DEFAULT_EXPLORE_FILTERS: ExploreFilterState = {
   viewMode: 'specials',
   query: '',
   eraId: '',
+  year: null,
   format: '',
   themes: '',
   members_focus: '',
@@ -167,6 +173,7 @@ export default function OntologyExplorer({
   const activeAxisFilterCount = useMemo(() => {
     let count = 0;
     if (filters.eraId) count += 1;
+    if (filters.year) count += 1;
     if (filters.format) count += 1;
     if (filters.themes) count += 1;
     if (filters.members_focus) count += 1;
@@ -176,12 +183,22 @@ export default function OntologyExplorer({
     return count;
   }, [filters]);
 
+  const availableYears = useMemo(() => {
+    const years = new Set<number>();
+    for (const ep of dataset.episodes) {
+      const y = Number(ep.air_date.slice(0, 4));
+      if (Number.isFinite(y) && y > 0) years.add(y);
+    }
+    return [...years].sort((a, b) => a - b);
+  }, [dataset.episodes]);
+
   const normalizedQuery = filters.query.trim().toLowerCase();
 
   // Filtered Episodes
   const filteredEpisodes = useMemo(() => {
     return dataset.episodes.filter((ep) => {
       if (filters.eraId && ep.era_id !== filters.eraId) return false;
+      if (filters.year && !ep.air_date.startsWith(String(filters.year))) return false;
       if (!matchesOntologyFilters(ep.ontology, filters)) return false;
       if (filters.onlyFullAvailable && !isOriginalFullStatus(ep.youtube.availability_status)) {
         return false;
@@ -228,6 +245,13 @@ export default function OntologyExplorer({
       }
 
       const spEpisodes = getEpisodesForSpecial(sp.special_id, dataset);
+      if (filters.year) {
+        const yearStr = String(filters.year);
+        const matchesYear =
+          spEpisodes.some((ep) => ep.air_date.startsWith(yearStr)) ||
+          (sp.start_date.slice(0, 4) <= yearStr && sp.end_date.slice(0, 4) >= yearStr);
+        if (!matchesYear) return false;
+      }
       if (filters.onlyUnwatched) {
         const hasUnwatched = spEpisodes.some(
           (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
@@ -272,6 +296,19 @@ export default function OntologyExplorer({
         if (b.episode_count !== a.episode_count) return b.episode_count - a.episode_count;
         if (a.start_date !== b.start_date) return a.start_date.localeCompare(b.start_date);
         return a.special_id.localeCompare(b.special_id);
+      });
+    } else if (specialSort === 'availability') {
+      const rank: Record<Special['availability_status'], number> = {
+        full_available: 4,
+        segmented_only: 3,
+        partial_available: 2,
+        unavailable_on_youtube: 1,
+      };
+      sorted.sort((a, b) => {
+        const diff = rank[b.availability_status] - rank[a.availability_status];
+        if (diff !== 0) return diff;
+        if (b.episode_count !== a.episode_count) return b.episode_count - a.episode_count;
+        return a.start_date.localeCompare(b.start_date);
       });
     } else {
       sorted.sort((a, b) => {
@@ -349,6 +386,12 @@ export default function OntologyExplorer({
   };
 
   const activeFilterChips: Array<{ label: string; onClear: () => void }> = [];
+  if (filters.year) {
+    activeFilterChips.push({
+      label: `${filters.year}년`,
+      onClear: () => updateFilter('year', null),
+    });
+  }
   if (filters.eraId) {
     activeFilterChips.push({
       label: eraById.get(filters.eraId)?.short_label ?? filters.eraId,
@@ -375,17 +418,18 @@ export default function OntologyExplorer({
 
   return (
     <div className="space-y-3" data-testid="explore-tab-view">
-      {/* View Mode Switch */}
+      {/* View Mode Switch: compact 4-tab bar safe at 320px */}
       <div
         role="tablist"
         aria-label="탐색 보기 방식"
-        className="bg-white rounded-xl border border-[#E4E1D8] p-1 grid grid-cols-3 gap-1"
+        className="bg-white rounded-xl border border-[#E4E1D8] p-1 grid grid-cols-4 gap-1"
       >
         {(
           [
-            { id: 'specials', label: '특집별 보기' },
-            { id: 'episodes', label: '전체 에피소드' },
-            { id: 'ontology', label: '온톨로지 탐색' },
+            { id: 'specials', label: '특집' },
+            { id: 'episodes', label: '전체' },
+            { id: 'structure', label: '연도·구조' },
+            { id: 'ontology', label: '온톨로지' },
           ] as const
         ).map((tab) => {
           const active = filters.viewMode === tab.id;
@@ -397,7 +441,7 @@ export default function OntologyExplorer({
               onClick={() => updateFilter('viewMode', tab.id)}
               data-testid={`explore-mode-${tab.id}`}
               aria-selected={active}
-              className={`min-h-[44px] px-2 rounded-lg text-[12px] font-bold transition-colors ${
+              className={`min-h-[44px] px-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
                 active
                   ? 'bg-[#1B2E59] text-white'
                   : 'text-[#5A5D66] hover:text-[#141519]'
@@ -410,7 +454,7 @@ export default function OntologyExplorer({
       </div>
 
       {/* Search & Filter Bar (shown in specials & episodes views) */}
-      {filters.viewMode !== 'ontology' && (
+      {(filters.viewMode === 'specials' || filters.viewMode === 'episodes') && (
         <div className="bg-white rounded-xl border border-[#E4E1D8] p-3 space-y-2.5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1 min-w-0">
@@ -528,7 +572,7 @@ export default function OntologyExplorer({
               data-testid="multi-axis-filter-panel"
               className="pt-2.5 border-t border-[#E4E1D8] grid grid-cols-2 gap-2"
             >
-              <label className="col-span-2 block">
+              <label className="block min-w-0">
                 <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
                   시대 (Era)
                 </span>
@@ -536,12 +580,33 @@ export default function OntologyExplorer({
                   value={filters.eraId}
                   onChange={(e) => updateFilter('eraId', e.target.value)}
                   data-testid="filter-select-era"
-                  className="w-full min-h-[44px] px-2.5 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                  className="w-full min-h-[44px] px-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
                 >
-                  <option value="">전체 시대 (2005~2018)</option>
+                  <option value="">전체 시대</option>
                   {dataset.eras.map((era) => (
                     <option key={era.era_id} value={era.era_id}>
                       {era.name_ko} ({era.episode_count}화)
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block min-w-0">
+                <span className="text-[11px] font-semibold text-[#5A5D66] block mb-1">
+                  방영 연도
+                </span>
+                <select
+                  value={filters.year ?? ''}
+                  onChange={(e) =>
+                    updateFilter('year', e.target.value ? Number(e.target.value) : null)
+                  }
+                  data-testid="filter-select-year"
+                  className="w-full min-h-[44px] px-2 rounded-lg bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] text-[#141519]"
+                >
+                  <option value="">전체 연도 (2005~2018)</option>
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y}년
                     </option>
                   ))}
                 </select>
@@ -624,6 +689,7 @@ export default function OntologyExplorer({
               <option value="chronological">방영순</option>
               <option value="newest">최신순</option>
               <option value="episode_count">화수순</option>
+              <option value="availability">시청 가능순</option>
             </select>
           </div>
 
@@ -636,12 +702,21 @@ export default function OntologyExplorer({
 
           {filteredSpecials.slice(0, visibleCount).map((special: Special) => {
             const spEpisodes = getEpisodesForSpecial(special.special_id, dataset);
+            const orderedArc = buildOrderedSpecialArc(special, spEpisodes, dataset);
             const era = eraById.get(special.era_id);
-            const fullPlan = buildSpecialLinkPlan(special, spEpisodes, { urlMode });
-            const unwatchedPlan = buildSpecialLinkPlan(special, spEpisodes, {
+            const playlistMeta = special.playlist_id
+              ? getPlaylistById(special.playlist_id, dataset)
+              : undefined;
+            const isReverseOrder = Boolean(playlistMeta?.is_reverse_order);
+            const fullPlan = buildSpecialLinkPlan(special, orderedArc, {
+              urlMode,
+              isReverseOrder,
+            });
+            const unwatchedPlan = buildSpecialLinkPlan(special, orderedArc, {
               excludeWatchedIds: watchedSet,
               skipPartKeys: watchedPartKeySet.size > 0 ? watchedPartKeySet : undefined,
               urlMode,
+              isReverseOrder,
             });
             const unwatchedCount = spEpisodes.filter(
               (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
@@ -771,9 +846,22 @@ export default function OntologyExplorer({
                   </button>
                 </div>
 
-                {/* Inline Episode List for Special */}
+                {/* Inline Episode List & Arc Visualizer for Special */}
                 {isExpanded && (
-                  <div className="pt-2 border-t border-[#E4E1D8] space-y-1.5">
+                  <div className="pt-2 border-t border-[#E4E1D8] space-y-2">
+                    {orderedArc.length >= 2 && (
+                      <SpecialArcVisualizer
+                        special={special}
+                        dataset={dataset}
+                        watchState={watchState}
+                        onSelectEpisode={onOpenDetail}
+                        onSelectSpecial={(linkedSp) => {
+                          const entryEp = getEntryEpisodeForSpecial(linkedSp, dataset);
+                          if (entryEp) onOpenDetail(entryEp);
+                        }}
+                        compact
+                      />
+                    )}
                     {spEpisodes.map((ep) => {
                       const st = getEpisodeWatchStatus(watchState, ep.episode_id);
                       const epThumb = getEpisodeThumbnailUrls(ep);
@@ -790,6 +878,8 @@ export default function OntologyExplorer({
                             alt={`${ep.title_ko} 썸네일`}
                             badge={`${ep.global_number}화`}
                             placeholderTitle={ep.title_ko}
+                            formatId={ep.ontology.format[0]}
+                            eraId={ep.era_id}
                             compact
                             className="w-16 shrink-0 rounded border border-[#E4E1D8]"
                           />
@@ -913,9 +1003,61 @@ export default function OntologyExplorer({
         </section>
       )}
 
-      {/* VIEW 3: 6-Axis Ontology Directory */}
+      {/* VIEW 3: Archive Structure & 2005–2018 Yearly Matrix */}
+      {filters.viewMode === 'structure' && (
+        <ArchiveStructureViz
+          dataset={dataset}
+          watchState={watchState}
+          onFilterByEra={(eraId) =>
+            onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', eraId })
+          }
+          onFilterByFormat={(formatId) =>
+            onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', format: formatId })
+          }
+          onFilterByYear={(year) =>
+            onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', year })
+          }
+          onFilterByPlayableFull={() =>
+            onFiltersChange({
+              ...DEFAULT_EXPLORE_FILTERS,
+              viewMode: 'episodes',
+              onlyFullAvailable: true,
+            })
+          }
+          onOpenEpisode={onOpenDetail}
+          onOpenSpecial={(sp) => {
+            const entryEp = getEntryEpisodeForSpecial(sp, dataset);
+            if (entryEp) onOpenDetail(entryEp);
+          }}
+        />
+      )}
+
+      {/* VIEW 4: Connected Ontology Graph + 6-Axis Ontology Directory */}
       {filters.viewMode === 'ontology' && (
         <section className="space-y-3" data-testid="explore-ontology-directory">
+          <OntologyGraphView
+            dataset={dataset}
+            urlMode={urlMode}
+            onOpenEpisode={onOpenDetail}
+            onFilterByEra={(eraId) =>
+              onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', eraId })
+            }
+            onFilterByFormat={(formatId) =>
+              onFiltersChange({
+                ...DEFAULT_EXPLORE_FILTERS,
+                viewMode: 'specials',
+                format: formatId,
+              })
+            }
+            onFilterByTheme={(themeId) =>
+              onFiltersChange({
+                ...DEFAULT_EXPLORE_FILTERS,
+                viewMode: 'episodes',
+                themes: themeId,
+              })
+            }
+          />
+
           <div className="bg-white rounded-xl border border-[#E4E1D8] p-3.5">
             <h2 className="text-[14px] font-bold text-[#141519]">6축 온톨로지 지도</h2>
             <p className="text-[12px] text-[#5A5D66] mt-0.5 leading-relaxed">

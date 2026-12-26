@@ -9,6 +9,7 @@ import type {
   YouTubeUrlMode,
 } from './types/archive';
 import {
+  getEntryEpisodeForSpecial,
   getEpisodeById,
   getEpisodesForSpecial,
   getEraById,
@@ -153,9 +154,9 @@ export default function App() {
 
   const handleSelectSpecialFromDrawer = (special: Special) => {
     if (!dataset) return;
-    const eps = getEpisodesForSpecial(special.special_id, dataset);
-    if (eps.length > 0) {
-      setSelectedEpisode(eps[0]);
+    const entryEp = getEntryEpisodeForSpecial(special, dataset);
+    if (entryEp) {
+      setSelectedEpisode(entryEp);
     } else {
       setSelectedEpisode(null);
       setExploreFilters({
@@ -332,6 +333,7 @@ export default function App() {
       {selectedEpisode && selectedContext && (
         <DetailDrawer
           episode={selectedEpisode}
+          dataset={dataset}
           era={selectedContext.era}
           special={selectedContext.special}
           specialEpisodes={selectedContext.specialEpisodes}

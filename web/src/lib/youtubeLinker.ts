@@ -9,6 +9,7 @@ import type {
   YouTubeQueueBatch,
   YouTubeUrlMode,
 } from '../types/archive';
+import { getPlaylistById } from './dataLoader';
 
 export const MAX_WATCH_VIDEOS_BATCH = 50;
 
@@ -81,6 +82,30 @@ export function getSortedOriginalParts(episode: Episode): YouTubePart[] {
     .sort((a, b) => a.part_index - b.part_index);
 
   return playable;
+}
+
+export interface PartOrdinalInfo {
+  ordinal: number;
+  total: number;
+  rawPartIndex: number;
+}
+
+export function getPartOrdinalInfo(episode: Episode, partIndex: number): PartOrdinalInfo {
+  const sortedParts = getSortedOriginalParts(episode);
+  const total = sortedParts.length;
+  if (total === 0) {
+    return {
+      ordinal: 1,
+      total: 0,
+      rawPartIndex: partIndex,
+    };
+  }
+  const idx = sortedParts.findIndex((p) => p.part_index === partIndex);
+  return {
+    ordinal: idx >= 0 ? idx + 1 : 1,
+    total,
+    rawPartIndex: partIndex,
+  };
 }
 
 export function formatYouTubeExport(videoIds: string[]): YouTubeExportBundle {
@@ -306,6 +331,7 @@ export interface SpecialLinkOptions {
   excludeWatchedIds?: Set<string>;
   skipPartKeys?: Set<string>;
   urlMode?: YouTubeUrlMode;
+  isReverseOrder?: boolean;
 }
 
 export function buildSpecialLinkPlan(
@@ -322,12 +348,47 @@ export function buildSpecialLinkPlan(
     );
   }
 
+  const playlistMeta = special.playlist_id ? getPlaylistById(special.playlist_id) : undefined;
+  const isReverseOrder = options.isReverseOrder ?? playlistMeta?.is_reverse_order ?? false;
+
   const hasFiltering =
     Boolean(options.excludeWatchedIds && options.excludeWatchedIds.size > 0) ||
     Boolean(options.skipPartKeys && options.skipPartKeys.size > 0);
 
-  // Level 1: Special playlist PL... when not filtered by watched status
-  if (special.playlist_id && !hasFiltering) {
+  const startIdx = options.startFromEpisodeId
+    ? orderedEpisodes.findIndex((ep) => ep.episode_id === options.startFromEpisodeId)
+    : -1;
+  const isIntermediateStart = startIdx > 0;
+
+  const firstEp = orderedEpisodes[0];
+  const firstEpIsPlayable = Boolean(
+    firstEp &&
+      (firstEp.youtube.availability_status === 'full_available' ||
+        firstEp.youtube.availability_status === 'segmented_only')
+  );
+  const firstEpFirstPart = firstEp
+    ? (getSortedOriginalParts(firstEp)[0] ?? firstEp.youtube.parts[0])
+    : undefined;
+  const firstEpHasPlaylistIndex = Boolean(
+    firstEpFirstPart &&
+      firstEpFirstPart.special_playlist_index !== undefined &&
+      firstEpFirstPart.special_playlist_index !== null &&
+      firstEpFirstPart.special_playlist_index > 0
+  );
+  const laterEpHasPlaylistIndex = orderedEpisodes.slice(1).some((ep) =>
+    getSortedOriginalParts(ep).some(
+      (p) =>
+        p.special_playlist_index !== undefined &&
+        p.special_playlist_index !== null &&
+        p.special_playlist_index > 0
+    )
+  );
+  const playlistSkipsPlayablePart1 =
+    firstEpIsPlayable && !firstEpHasPlaylistIndex && laterEpHasPlaylistIndex;
+
+  // Level 1: Special playlist PL... when chronological, not filtered by watched status,
+  // does not skip playable Part 1, and (if jumping past Episode 1) target part has a valid playlist index.
+  if (special.playlist_id && !hasFiltering && !isReverseOrder && !playlistSkipsPlayablePart1) {
     const partLinks = toPartLinks(orderedEpisodes, urlMode);
     if (partLinks.length === 0) {
       return createUnavailablePlan(
@@ -335,9 +396,12 @@ export function buildSpecialLinkPlan(
       );
     }
 
-    let primaryHttpsUrl = buildPlaylistHttpsUrl(special.playlist_id);
+    let primaryHttpsUrl: string | null = buildPlaylistHttpsUrl(special.playlist_id);
     if (options.startFromEpisodeId) {
-      const targetEp = orderedEpisodes.find((ep) => ep.episode_id === options.startFromEpisodeId);
+      const targetEp =
+        startIdx >= 0
+          ? orderedEpisodes[startIdx]
+          : orderedEpisodes.find((ep) => ep.episode_id === options.startFromEpisodeId);
       const firstPart = targetEp ? getSortedOriginalParts(targetEp)[0] : undefined;
       if (
         firstPart &&
@@ -350,36 +414,37 @@ export function buildSpecialLinkPlan(
           special.playlist_id,
           firstPart.special_playlist_index
         );
+      } else if (isIntermediateStart) {
+        // overlap=0 curated playlists lack per-video special_playlist_index;
+        // never silently restart at Episode 1 when the user explicitly asked to start later.
+        primaryHttpsUrl = null;
       }
     }
 
-    return {
-      isAvailable: true,
-      level: 1,
-      strategyLabel: '특집 공식 재생목록 (PL)',
-      primaryHttpsUrl,
-      primaryUrl: applyYouTubeUrlMode(primaryHttpsUrl, urlMode),
-      playlistId: special.playlist_id,
-      batches: [],
-      partLinks,
-      totalVideos: partLinks.length,
-      exportBundle: formatYouTubeExport(partLinks.map((p) => p.videoId)),
-      noteKo: '검증된 특집 전용 재생목록으로 모바일 YouTube 앱에서 순서대로 재생됩니다.',
-    };
-  }
-
-  let candidateEpisodes = orderedEpisodes;
-  if (options.startFromEpisodeId) {
-    const startIdx = orderedEpisodes.findIndex(
-      (ep) => ep.episode_id === options.startFromEpisodeId
-    );
-    if (startIdx >= 0) {
-      candidateEpisodes = orderedEpisodes.slice(startIdx);
+    if (primaryHttpsUrl) {
+      return {
+        isAvailable: true,
+        level: 1,
+        strategyLabel: '특집 공식 재생목록 (PL)',
+        primaryHttpsUrl,
+        primaryUrl: applyYouTubeUrlMode(primaryHttpsUrl, urlMode),
+        playlistId: special.playlist_id,
+        batches: [],
+        partLinks,
+        totalVideos: partLinks.length,
+        exportBundle: formatYouTubeExport(partLinks.map((p) => p.videoId)),
+        noteKo: '검증된 특집 전용 재생목록으로 모바일 YouTube 앱에서 순서대로 재생됩니다.',
+      };
     }
   }
 
+  let candidateEpisodes = orderedEpisodes;
+  if (startIdx >= 0) {
+    candidateEpisodes = orderedEpisodes.slice(startIdx);
+  }
+
   return buildEpisodeQueuePlan(candidateEpisodes, {
-    labelPrefix: '특집 큐',
+    labelPrefix: isReverseOrder ? '방영순 특집 큐' : '특집 큐',
     urlMode,
     skipEpisodeIds: options.excludeWatchedIds,
     skipPartKeys: options.skipPartKeys,

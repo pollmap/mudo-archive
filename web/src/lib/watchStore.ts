@@ -2,6 +2,7 @@ import type {
   Episode,
   EpisodeWatchRecord,
   Era,
+  Special,
   WatchState,
   WatchStatus,
 } from '../types/archive';
@@ -26,6 +27,27 @@ export interface OverallCompletionStat {
   inProgressCount: number;
   unwatchedCount: number;
   bookmarkedCount: number;
+  completionRate: number;
+}
+
+export interface SpecialCompletionStat {
+  specialId: string;
+  titleKo: string;
+  totalCount: number;
+  watchedCount: number;
+  inProgressCount: number;
+  unwatchedCount: number;
+  completionRate: number;
+  hasStarted: boolean;
+  isCompleted: boolean;
+}
+
+export interface YearCompletionStat {
+  year: number;
+  totalCount: number;
+  watchedCount: number;
+  inProgressCount: number;
+  unwatchedCount: number;
   completionRate: number;
 }
 
@@ -441,6 +463,102 @@ export function getOverallCompletionStats(
     bookmarkedCount: state.bookmarked.length,
     completionRate,
   };
+}
+
+export function getSpecialCompletionStat(
+  state: WatchState,
+  special: Special,
+  specialEpisodes?: Episode[]
+): SpecialCompletionStat {
+  const episodeIds =
+    specialEpisodes && specialEpisodes.length > 0
+      ? specialEpisodes.map((ep) => ep.episode_id)
+      : special.episode_ids;
+  const uniqueIds = [...new Set(episodeIds)];
+  const totalCount = uniqueIds.length;
+  let watchedCount = 0;
+  let inProgressCount = 0;
+
+  for (const epId of uniqueIds) {
+    const status = getEpisodeWatchStatus(state, epId);
+    if (status === 'watched') watchedCount += 1;
+    else if (status === 'in_progress') inProgressCount += 1;
+  }
+
+  const unwatchedCount = Math.max(0, totalCount - watchedCount - inProgressCount);
+  const completionRate = totalCount > 0 ? watchedCount / totalCount : 0;
+
+  return {
+    specialId: special.special_id,
+    titleKo: special.title_ko,
+    totalCount,
+    watchedCount,
+    inProgressCount,
+    unwatchedCount,
+    completionRate,
+    hasStarted: watchedCount > 0 || inProgressCount > 0,
+    isCompleted: totalCount > 0 && watchedCount === totalCount,
+  };
+}
+
+export function getSpecialCompletionStats(
+  state: WatchState,
+  specials: Special[],
+  episodes: Episode[]
+): SpecialCompletionStat[] {
+  const epById = new Map<string, Episode>();
+  for (const ep of episodes) {
+    epById.set(ep.episode_id, ep);
+  }
+  return specials.map((sp) => {
+    const spEps = sp.episode_ids
+      .map((id) => epById.get(id))
+      .filter((ep): ep is Episode => Boolean(ep));
+    return getSpecialCompletionStat(state, sp, spEps);
+  });
+}
+
+export function getYearCompletionStats(
+  state: WatchState,
+  episodes: Episode[]
+): YearCompletionStat[] {
+  const byYear = new Map<number, Episode[]>();
+  for (const ep of episodes) {
+    const year = Number(ep.air_date.slice(0, 4));
+    if (!Number.isFinite(year) || year <= 0) continue;
+    const list = byYear.get(year);
+    if (list) {
+      list.push(ep);
+    } else {
+      byYear.set(year, [ep]);
+    }
+  }
+
+  const years = [...byYear.keys()].sort((a, b) => a - b);
+  return years.map((year) => {
+    const yearEps = byYear.get(year) ?? [];
+    const totalCount = yearEps.length;
+    let watchedCount = 0;
+    let inProgressCount = 0;
+
+    for (const ep of yearEps) {
+      const status = getEpisodeWatchStatus(state, ep.episode_id);
+      if (status === 'watched') watchedCount += 1;
+      else if (status === 'in_progress') inProgressCount += 1;
+    }
+
+    const unwatchedCount = Math.max(0, totalCount - watchedCount - inProgressCount);
+    const completionRate = totalCount > 0 ? watchedCount / totalCount : 0;
+
+    return {
+      year,
+      totalCount,
+      watchedCount,
+      inProgressCount,
+      unwatchedCount,
+      completionRate,
+    };
+  });
 }
 
 export function exportWatchStateJson(state: WatchState): string {

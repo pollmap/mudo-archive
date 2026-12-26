@@ -66,6 +66,12 @@ def assert_pwa_png_icons_valid() -> None:
     index_html = (WEB_DIR / "dist" / "index.html").read_text(encoding="utf-8")
     assert "apple-touch-icon" in index_html, "dist/index.html missing apple-touch-icon link"
 
+    for brand_rel in ("brand/mudo-emblem.svg", "brand/mudo-masthead.svg"):
+        brand_path = WEB_DIR / "dist" / brand_rel
+        assert brand_path.exists() and brand_path.stat().st_size > 100, (
+            f"Missing or empty brand asset in dist: {brand_path}"
+        )
+
 
 def assert_no_horizontal_overflow(page: Page, context_label: str) -> None:
     metrics = page.evaluate(
@@ -132,6 +138,7 @@ def assert_visible_thumbnails_healthy(
                 let loaded = 0;
                 let placeholders = 0;
                 const broken = [];
+                const stubThumbnails = [];
                 const badGeometry = [];
 
                 for (const box of aspectBoxes) {
@@ -182,12 +189,14 @@ def assert_visible_thumbnails_healthy(
                             loading += 1;
                         } else if (img.naturalWidth === 0) {
                             broken.push(img.src);
+                        } else if (img.naturalWidth > 0 && img.naturalWidth <= 120 && img.naturalHeight <= 90) {
+                            stubThumbnails.push({ src: img.src, w: img.naturalWidth, h: img.naturalHeight });
                         } else {
                             loaded += 1;
                         }
                     }
                 }
-                return { foundRoot: true, total: imgs.length, loading, loaded, placeholders, broken, badGeometry };
+                return { foundRoot: true, total: imgs.length, loading, loaded, placeholders, broken, stubThumbnails, badGeometry };
             }""",
             scope_selector,
         )
@@ -199,6 +208,9 @@ def assert_visible_thumbnails_healthy(
     assert not last_state["broken"], (
         f"[{context_label}] Broken visible <img> elements (naturalWidth === 0): {last_state['broken']}"
     )
+    assert not last_state.get("stubThumbnails"), (
+        f"[{context_label}] YouTube 120x90 stub thumbnails leaked into DOM: {last_state['stubThumbnails']}"
+    )
     assert not last_state["badGeometry"], (
         f"[{context_label}] Thumbnail aspect-video/clipping violation: {last_state['badGeometry']}"
     )
@@ -207,6 +219,73 @@ def assert_visible_thumbnails_healthy(
         assert visible_media >= require_min_imgs, (
             f"[{context_label}] Expected at least {require_min_imgs} visible loaded <img> or [role='img'] placeholders, got {last_state}"
         )
+
+
+def assert_compact_thumb_and_text_healthy(
+    page: Page,
+    context_label: str,
+    thumb_selector: str,
+    *,
+    max_thumb_width: float = 112.0,
+    min_sibling_text_width: float = 80.0,
+) -> None:
+    metrics = page.evaluate(
+        """({ selector, maxThumbW, minTextW }) => {
+            const thumbs = Array.from(document.querySelectorAll(selector));
+            const violations = [];
+            for (const thumb of thumbs) {
+                const r = thumb.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                if (r.width > maxThumbW + 0.5) {
+                    violations.push({ kind: 'thumb_too_wide', width: r.width, maxThumbW });
+                }
+                const sibling = thumb.nextElementSibling;
+                if (sibling) {
+                    const sr = sibling.getBoundingClientRect();
+                    if (sr.width < minTextW - 0.5) {
+                        violations.push({ kind: 'adjacent_text_crushed', textWidth: sr.width, minTextW });
+                    }
+                }
+            }
+            return { count: thumbs.length, violations };
+        }""",
+        {
+            "selector": thumb_selector,
+            "maxThumbW": max_thumb_width,
+            "minTextW": min_sibling_text_width,
+        },
+    )
+    assert metrics["count"] > 0, f"[{context_label}] No thumbnails matched {thumb_selector}"
+    assert not metrics["violations"], (
+        f"[{context_label}] Compact thumb/text layout violation on {thumb_selector}: {metrics['violations']}"
+    )
+
+
+def assert_no_legend_truncation(page: Page, context_label: str) -> None:
+    issues = page.evaluate(
+        """() => {
+            const labels = Array.from(document.querySelectorAll("[data-testid^='structure-legend-label-']"));
+            const out = [];
+            for (const el of labels) {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0) {
+                    out.push({ testid: el.getAttribute('data-testid'), reason: 'zero_width' });
+                    continue;
+                }
+                if (el.scrollWidth > el.clientWidth + 1) {
+                    out.push({
+                        testid: el.getAttribute('data-testid'),
+                        text: el.textContent,
+                        scrollWidth: el.scrollWidth,
+                        clientWidth: el.clientWidth,
+                    });
+                }
+            }
+            return { count: labels.length, out };
+        }"""
+    )
+    assert issues["count"] == 4, f"[{context_label}] Expected 4 legend labels, got {issues['count']}"
+    assert not issues["out"], f"[{context_label}] Truncated structure legend labels: {issues['out']}"
 
 
 def assert_valid_youtube_url(url: str | None, label: str) -> None:
@@ -249,6 +328,10 @@ def run_e2e() -> None:
     coverage_report = json.loads((DATA_DIR / "coverage_report.json").read_text(encoding="utf-8"))
     expected_full = int(coverage_report["status_counts"]["full_available"])
     expected_segmented = int(coverage_report["status_counts"]["segmented_only"])
+    episodes_data = json.loads((DATA_DIR / "episodes.json").read_text(encoding="utf-8"))
+    specials_data = json.loads((DATA_DIR / "specials.json").read_text(encoding="utf-8"))
+    ep_by_global = {int(e["global_number"]): e for e in episodes_data}
+    sp_by_id = {s["special_id"]: s for s in specials_data}
 
     port = find_free_port()
     base_url = f"http://127.0.0.1:{port}/"
@@ -287,17 +370,38 @@ def run_e2e() -> None:
                 else None,
             )
 
-            # 1. Load Home Tab & verify thumbnails + non-adjacent "다른 화"
+            # 1. Load Home Tab & verify thumbnails + Part 1 cold-start + non-adjacent "다른 화"
             page.goto(base_url, wait_until="networkidle")
             page.get_by_test_id("home-tab-view").wait_for(state="visible", timeout=15000)
             page.get_by_test_id("today-mudo-card").wait_for(state="visible", timeout=10000)
             assert_no_horizontal_overflow(page, "home-initial")
             assert_visible_thumbnails_healthy(page, "home-today-card", scope_selector="[data-testid='today-mudo-card']")
 
-            today_text_1 = page.get_by_test_id("today-mudo-card").inner_text()
+            def verify_today_pick_part1(label: str) -> str:
+                txt = page.get_by_test_id("today-mudo-card").inner_text()
+                m_g = re.search(r"통산\s*(\d+)화", txt)
+                assert m_g, f"[{label}] Missing 통산 N화 in Today's Pick: {txt}"
+                gnum = int(m_g.group(1))
+                ep = ep_by_global[gnum]
+                assert ep["youtube"]["availability_status"] in ("full_available", "segmented_only"), (
+                    f"[{label}] Today's Pick entry episode {ep['episode_id']} is not full/segmented: {ep['youtube']['availability_status']}"
+                )
+                if ep.get("special_id"):
+                    sp = sp_by_id[ep["special_id"]]
+                    if sp["episode_count"] >= 2:
+                        expected_entry = sp.get("entry_episode_id") or sp["episode_ids"][0]
+                        assert ep["episode_id"] == expected_entry, (
+                            f"[{label}] Multi-part special cold-start must open Part 1 ({expected_entry}), got {ep['episode_id']}"
+                        )
+                        assert "특집 1화부터" in txt, f"[{label}] Expected '특집 1화부터' badge on multi-part Today's Pick"
+                return txt
+
+            today_text_1 = verify_today_pick_part1("today-pick-1")
             page.get_by_test_id("refresh-today-pick-btn").click()
-            today_text_2 = page.get_by_test_id("today-mudo-card").inner_text()
+            today_text_2 = verify_today_pick_part1("today-pick-2")
             assert today_text_1 != today_text_2, "Expected '다른 화' to cycle to another episode"
+            page.get_by_test_id("refresh-today-pick-btn").click()
+            verify_today_pick_part1("today-pick-3")
 
             today_link = page.get_by_test_id("today-mudo-launch-link")
             if today_link.count() > 0:
@@ -359,7 +463,7 @@ def run_e2e() -> None:
             assert m_all, "Expected Specials count label"
             all_specials_count = int(m_all.group(1))
 
-            series_filter_btn = page.get_by_role("button", name=re.compile(r"연작\s*특집"))
+            series_filter_btn = page.get_by_test_id("special-scope-multi")
             series_filter_btn.click()
             specials_header_series = page.get_by_test_id("explore-specials-list").inner_text()
             m_series = re.search(r"특집\s*(\d+)건", specials_header_series)
@@ -367,7 +471,33 @@ def run_e2e() -> None:
                 "Expected 연작 특집 filter to narrow specials list"
             )
             assert_no_horizontal_overflow(page, "explore-specials-series")
-            page.get_by_role("button", name=re.compile(r"^전체")).click()
+
+            # Expand first multi-part special card -> verify SpecialArcVisualizer
+            first_special_card = page.locator("[data-testid^='special-card-']").first
+            first_sp_testid = first_special_card.get_attribute("data-testid") or ""
+            first_sp_id = first_sp_testid.replace("special-card-", "")
+            first_special_card.get_by_role("button", name="회차").click()
+            page.get_by_test_id(f"special-arc-viz-{first_sp_id}").wait_for(state="visible")
+            assert_no_horizontal_overflow(page, "explore-special-arc-viz")
+            first_special_card.get_by_role("button", name="회차").click()
+
+            page.get_by_test_id("special-scope-all").click()
+
+            # Verify ArchiveStructureViz (616 breakdown + 2005-2018 yearly matrix)
+            page.get_by_test_id("explore-mode-structure").click()
+            page.get_by_test_id("archive-structure-viz").wait_for(state="visible")
+            page.get_by_test_id("yearly-matrix-section").wait_for(state="visible")
+            page.get_by_test_id("year-matrix-row-2005").wait_for(state="visible")
+            page.get_by_test_id("year-matrix-row-2018").scroll_into_view_if_needed()
+            page.get_by_test_id("year-matrix-row-2018").wait_for(state="visible")
+            assert_no_horizontal_overflow(page, "explore-structure-viz")
+
+            # Filter by clicking year 2011 -> lands cleanly in specials filtered to 2011
+            page.get_by_test_id("year-matrix-filter-2011").scroll_into_view_if_needed()
+            page.get_by_test_id("year-matrix-filter-2011").click()
+            page.get_by_test_id("explore-specials-list").wait_for(state="visible")
+            assert_no_horizontal_overflow(page, "explore-year-2011-filtered")
+            page.get_by_test_id("reset-filters-btn").click()
 
             # Verify "원본 완편만" on Episodes includes BOTH full_available + segmented_only
             page.get_by_test_id("explore-mode-episodes").click()
@@ -393,11 +523,28 @@ def run_e2e() -> None:
             page.get_by_test_id("close-youtube-guide-btn").click()
             page.get_by_test_id("youtube-guide-modal").wait_for(state="hidden")
 
-            # Reset and go through Ontology Directory -> Tag Jump -> Bookmark
+            # Reset and go through Ontology Graph + Directory -> Tag Jump -> Bookmark
             page.get_by_test_id("reset-filters-btn").click()
             page.get_by_test_id("explore-mode-ontology").click()
+            page.get_by_test_id("ontology-graph-view").wait_for(state="visible")
+            page.get_by_test_id("ontology-graph-svg").wait_for(state="visible")
             page.get_by_test_id("explore-ontology-directory").wait_for(state="visible")
             assert_no_horizontal_overflow(page, "explore-ontology")
+
+            # Cluster switch on OntologyGraphView + node cap <= 22 + node tap inspector
+            page.get_by_test_id("graph-cluster-btn-talk").click()
+            talk_node_count = page.locator("[data-graph-node='true']").count()
+            assert 1 <= talk_node_count <= 22, f"Expected <= 22 SVG nodes in talk cluster, got {talk_node_count}"
+            page.get_by_test_id("graph-cluster-btn-chase").click()
+            page.locator("[data-graph-node='true'][data-testid^='graph-node-sp-']").first.click()
+            page.get_by_test_id("graph-node-inspector").wait_for(state="visible")
+            assert_no_horizontal_overflow(page, "explore-ontology-inspector")
+            assert_visible_thumbnails_healthy(page, "ontology-inspector", scope_selector="[data-testid='graph-node-inspector']", require_min_imgs=0)
+            assert_compact_thumb_and_text_healthy(
+                page,
+                "ontology-inspector-thumb",
+                "[data-testid='graph-node-inspector'] .w-24",
+            )
 
             page.get_by_test_id("ontology-dir-tag-format-chase").click()
             page.get_by_test_id("explore-episodes-list").wait_for(state="visible")
@@ -423,6 +570,11 @@ def run_e2e() -> None:
             page.get_by_test_id("detail-drawer").wait_for(state="visible")
             assert_no_horizontal_overflow(page, "detail-drawer")
             assert_visible_thumbnails_healthy(page, "detail-drawer", scope_selector="[data-testid='detail-drawer']")
+            assert_compact_thumb_and_text_healthy(
+                page,
+                "detail-part-thumbs",
+                "[data-testid^='detail-part-thumb-']",
+            )
 
             yt_launch = page.get_by_test_id("detail-youtube-launch-link")
             if yt_launch.count() > 0:
@@ -437,6 +589,18 @@ def run_e2e() -> None:
                 part_checkboxes.nth(idx).click()
                 if part_count > 1 and idx == 0:
                     assert page.get_by_test_id("detail-watch-status").inner_text().strip() == "시청 중"
+                    # Temporarily check Home Continue Watching compact thumbnail layout while ep_id is in_progress
+                    page.get_by_test_id("close-detail-drawer-btn").click()
+                    page.get_by_test_id("nav-tab-home").click()
+                    page.get_by_test_id(f"continue-item-{ep_id}").wait_for(state="visible")
+                    assert_compact_thumb_and_text_healthy(
+                        page,
+                        "home-continue-watching-thumb",
+                        f"[data-testid='continue-item-{ep_id}'] .w-20",
+                    )
+                    page.get_by_test_id("nav-tab-explore").click()
+                    page.get_by_test_id(f"detail-btn-{ep_id}").click()
+                    page.get_by_test_id("detail-drawer").wait_for(state="visible")
 
             assert page.get_by_test_id("detail-watch-status").inner_text().strip() == "시청 완료"
 
@@ -513,6 +677,15 @@ def run_e2e() -> None:
             page.get_by_test_id("explore-episodes-list").wait_for(state="visible")
             assert_no_horizontal_overflow(page, "320x568-explore-episodes")
             assert_visible_thumbnails_healthy(page, "320x568-explore-episodes", scope_selector="[data-testid='explore-episodes-list']")
+
+            page.get_by_test_id("explore-mode-structure").click()
+            page.get_by_test_id("archive-structure-viz").wait_for(state="visible")
+            assert_no_horizontal_overflow(page, "320x568-explore-structure")
+            assert_no_legend_truncation(page, "320x568-explore-structure")
+
+            page.get_by_test_id("explore-mode-ontology").click()
+            page.get_by_test_id("ontology-graph-view").wait_for(state="visible")
+            assert_no_horizontal_overflow(page, "320x568-explore-ontology")
 
             page.get_by_test_id("nav-tab-taste").click()
             page.get_by_test_id("taste-picker-view").wait_for(state="visible")

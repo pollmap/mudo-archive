@@ -24,9 +24,11 @@ from pipeline.models import (
     PlaylistKind,
     RawEpisode,
     Special,
+    ThumbnailProbeStats,
     YouTubeCatalogItem,
     YouTubePart,
 )
+from pipeline.probe_thumbnails import resolve_thumbnails_for_ids
 
 MIN_AIR_DATE = date(2005, 4, 23)
 MAX_AIR_DATE = date(2018, 4, 30)
@@ -116,8 +118,10 @@ CO_BROADCAST_CORNERS_BY_EP: dict[str, tuple[str, ...]] = {
     "ic-s03-e020": ("초등학교에 가다",),
     "ic-s03-e021": ("초등학교에 가다",),
     "ic-s03-e027": ("수능",),
+    "ic-s03-e049": ("거성체조", "하나마나", "뚱보 이사"),
     "ic-s03-e078": ("지구특공대", "지구 특공대"),
     "ic-s03-e083": ("댄스 스포츠", "댄스스포츠"),
+    "ic-s03-e087": ("용궁", "용궁 특집", "반장 선거", "반장선거"),
     "ic-s03-e298": ("행쇼",),
     "ic-s03-e301": ("해님달님", "해님 달님"),
     "ic-s03-e397": ("라디오스타",),
@@ -352,7 +356,18 @@ def _split_monthly_quote_and_ep_hint(
         "미남이시네요": "미남이시네요",
         "美男이시네요": "미남이시네요",
         "쩌바타": "나비효과",
-        "용궁": "토끼와거북이",
+        "용궁": "동해1가스전용궁",
+        "전설의고향": "2006납량폐교흉가공포체험",
+        "남고괴담": "2006납량폐교흉가공포체험",
+        "수학능력시험": "2018수능",
+        "에너지자립의날": "대체에너지",
+        "맞짱": "대결페이스오프멋진하루",
+        "궁밀리어네어": "퀴즈의제왕백만장자가되고싶다면",
+        "아이스원정대": "뉴질랜드퀸스타운얼음원정대쌩얼의귀환",
+        "썩소앤더시티": "네멋대로해라diy",
+        "방송국에서의하룻밤": "무한도전24시대장금요리대결",
+        "빙고": "빙고버스",
+        "bingo2010": "빙고버스",
         "서해안고속도로가요제곡작업": "서해안고속도로가요제작업실",
         "서해안고속도로가요제음악mt": "서해안고속도로가요제중간점검",
         "우리어디가여섯이네고향": "우리어디가",
@@ -906,6 +921,9 @@ def match_and_dedup(
     episodes: list[Episode],
     specials: list[Special],
     crawl_data: dict[str, Any],
+    *,
+    probe_thumbnails_live: bool = False,
+    use_thumbnail_cache: bool = True,
 ) -> tuple[
     list[Episode],
     list[Special],
@@ -1077,6 +1095,56 @@ def match_and_dedup(
             elif ch_id == MBC_ENT_CHANNEL_ID:
                 mbc_individual_candidates_by_ep[ep_id].append(meta)
 
+    # Rescue part-sequence uploader date typos (e.g., "어떤 가요" 1편/2편 mistyped MBC 20121027
+    # when "어떤 가요" 3편/4편 are already matched cleanly to ic-s03-e310 on 2012-12-29)
+    for vid, vm in video_meta.items():
+        if vm["channel_id"] != OLLKEUL_CHANNEL_ID or vm["matched_episode_id"] is not None:
+            continue
+        if vm["excluded_reason"] != "date_title_mismatch":
+            continue
+        p_idx = vm["part_index"]
+        if p_idx is None or not vm["parsed_air_date"]:
+            continue
+        quotes = [q for q, _, _ in _extract_quoted_segments(vm["title"])]
+        if not quotes:
+            continue
+        q_norm = _normalize_match_text(quotes[-1])
+        if len(q_norm) < 2:
+            continue
+        orig_d = date.fromisoformat(vm["parsed_air_date"])
+        vm_pls = set(vm["playlist_ids"])
+
+        matching_target_eps: list[Episode] = []
+        for cand_ep in episodes:
+            if cand_ep.air_date == vm["parsed_air_date"]:
+                continue
+            if abs((date.fromisoformat(cand_ep.air_date) - orig_d).days) > 120:
+                continue
+            existing_cands = ollkeul_candidates_by_ep.get(cand_ep.episode_id, [])
+            same_corner_parts: list[int] = []
+            shared_pl = False
+            for ec in existing_cands:
+                ec_quotes = [q for q, _, _ in _extract_quoted_segments(ec["title"])]
+                if not ec_quotes:
+                    continue
+                if _normalize_match_text(ec_quotes[-1]) == q_norm:
+                    if ec["part_index"] is not None:
+                        same_corner_parts.append(ec["part_index"])
+                    if vm_pls & set(ec["playlist_ids"]):
+                        shared_pl = True
+            if same_corner_parts and p_idx not in same_corner_parts and (
+                shared_pl or any(ep_p > p_idx for ep_p in same_corner_parts)
+            ):
+                matching_target_eps.append(cand_ep)
+
+        if len(matching_target_eps) == 1:
+            tgt_ep = matching_target_eps[0]
+            vm["matched_episode_id"] = tgt_ep.episode_id
+            vm["match_confidence"] = 0.88
+            vm["match_reason"] = "date_typo_part_sequence_rescue"
+            vm["excluded_reason"] = None
+            ollkeul_candidates_by_ep[tgt_ep.episode_id].append(vm)
+
     # Index valid MBCentertainment `Infinite Challenge YYYYMMDD` & `Season N` segmented playlists by air_date
     mbc_playlists_by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for pl in crawl_data.get("mbc_episode_playlists") or []:
@@ -1200,6 +1268,23 @@ def match_and_dedup(
         reason: str,
     ) -> None:
         if ep.episode_id in uncovered_ep_ids:
+            # Never append a duplicate monthly upload when the exact (corner, part_index) is already covered
+            if vm["part_index"] is not None:
+                vm_qs = [q for q, _, _ in _extract_quoted_segments(vm["title"])]
+                vm_q = vm_qs[-1] if vm_qs else ""
+                if vm_q:
+                    for existing in ollkeul_candidates_by_ep.get(ep.episode_id, []):
+                        if existing.get("part_index") != vm["part_index"]:
+                            continue
+                        ex_qs = [q for q, _, _ in _extract_quoted_segments(existing["title"])]
+                        ex_q = ex_qs[-1] if ex_qs else ""
+                        if ex_q and (
+                            _title_similarity(vm_q, ex_q) >= 0.65
+                            or _normalize_match_text(vm_q) == _normalize_match_text(ex_q)
+                        ):
+                            vm["matched_episode_id"] = None
+                            vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
+                            return
             _assign_monthly_part(vm, ep, part_idx, conf, reason)
         else:
             vm["matched_episode_id"] = None
@@ -1365,14 +1450,33 @@ def match_and_dedup(
                         matched_dated_ep = num_eps[0]
 
             if matched_dated_ep is not None:
-                per_ep_part_counter[matched_dated_ep.episode_id] += 1
-                _commit_or_supersede_monthly(
-                    vm,
-                    matched_dated_ep,
-                    p_idx if p_idx is not None else per_ep_part_counter[matched_dated_ep.episode_id],
-                    0.84,
-                    "monthly_dated_part_anchor",
-                )
+                # If the dated candidate(s) on matched_dated_ep already cover this exact (corner, part_index),
+                # mark the undated [N月의 무도] re-upload as superseded instead of bumping part_index.
+                existing_same_slot = False
+                if p_idx is not None:
+                    for dc in dated_cands_by_ep.get(matched_dated_ep.episode_id, []):
+                        if dc.get("part_index") != p_idx:
+                            continue
+                        d_qs = [q for q, _, _ in _extract_quoted_segments(dc["title"])]
+                        d_q = d_qs[-1] if d_qs else ""
+                        if d_q and (
+                            _title_similarity(vm_q, d_q) >= 0.70
+                            or _normalize_match_text(vm_q) == _normalize_match_text(d_q)
+                        ):
+                            existing_same_slot = True
+                            break
+                if existing_same_slot:
+                    vm["matched_episode_id"] = None
+                    vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
+                else:
+                    per_ep_part_counter[matched_dated_ep.episode_id] += 1
+                    _commit_or_supersede_monthly(
+                        vm,
+                        matched_dated_ep,
+                        p_idx if p_idx is not None else per_ep_part_counter[matched_dated_ep.episode_id],
+                        0.84,
+                        "monthly_dated_part_anchor",
+                    )
                 anchored_ep_ids.add(matched_dated_ep.episode_id)
             else:
                 still_remaining.append((vm, hint))
@@ -1491,6 +1595,44 @@ def match_and_dedup(
             vm["excluded_reason"] = None
             mbc_individual_candidates_by_ep[best_ep.episode_id].append(vm)
 
+    def _extract_corner_quote(title: str) -> str:
+        """Extract short corner-name quote, ignoring conversational dialogue quotes with ellipses/sentences."""
+        cands = [
+            q.strip()
+            for q, _, _ in _extract_quoted_segments(title)
+            if "…" not in q and "..." not in q and len(q.strip()) <= 20
+        ]
+        return cands[-1] if cands else ""
+
+    def _is_genuine_cobroadcast_corner(
+        w_q: str,
+        l_q: str,
+        ep: Episode,
+        sp_title: str,
+    ) -> bool:
+        if not w_q or not l_q:
+            return False
+        w_norm = _normalize_match_text(w_q)
+        l_norm = _normalize_match_text(l_q)
+        if not w_norm or not l_norm or w_norm == l_norm:
+            return False
+        if _title_similarity(w_q, l_q) >= 0.3:
+            return False
+        # Single-corner episodes (e.g. '우리 어디가? (여섯이 네 고향 군산)') can be uploaded under two
+        # synonymous corner titles for the SAME arc; suppress duplicate part-slot uploads unless multi-corner.
+        is_multi_corner_ep = (
+            "/" in ep.title_ko
+            or "&" in ep.title_ko
+            or ep.episode_id in CO_BROADCAST_CORNERS_BY_EP
+        )
+        if not is_multi_corner_ep:
+            if (
+                _corner_aware_similarity(w_q, ep, sp_title) >= 0.45
+                and _corner_aware_similarity(l_q, ep, sp_title) >= 0.45
+            ):
+                return False
+        return True
+
     def _select_channel_parts(
         raw_cands: list[dict[str, Any]],
         ep: Episode,
@@ -1499,7 +1641,7 @@ def match_and_dedup(
         """
         Deduplicate candidates per part_index slot prioritizing episode/special title similarity FIRST
         (above duration_sec), while preserving legitimate distinct-corner co-broadcast segments
-        in auxiliary non-colliding part slots.
+        in auxiliary non-colliding part slots sorted cleanly within each corner (1편 -> 2편 -> 3편).
         """
         if not raw_cands:
             return [], 0
@@ -1509,57 +1651,108 @@ def match_and_dedup(
             slot = cand["part_index"] if cand["part_index"] is not None else 1
             by_part_slot[slot].append(cand)
 
-        def _cand_sort_key(c: dict[str, Any]) -> tuple[float, float, int, str]:
-            quotes = [q for q, _, _ in _extract_quoted_segments(c["title"])]
-            q_str = quotes[-1] if quotes else c["title"]
+        def _cand_sort_key(c: dict[str, Any]) -> tuple[int, float, float, int, str]:
+            q_str = _extract_corner_quote(c["title"]) or c["title"]
             sim = _corner_aware_similarity(q_str, ep, sp_title)
-            return (-round(sim, 3), -c["match_confidence"], -c["duration_sec"], c["video_id"])
+            has_numbered_seq = (
+                1
+                if (
+                    c["part_index"] is not None
+                    and ((c["part_index"] + 1) in by_part_slot or (c["part_index"] - 1) in by_part_slot)
+                )
+                else 0
+            )
+            return (-has_numbered_seq, -round(sim, 3), -c["match_confidence"], -c["duration_sec"], c["video_id"])
 
         chosen_parts: list[tuple[int, dict[str, Any]]] = []
-        used_slots: set[int] = set()
         deferred_corners: list[dict[str, Any]] = []
         removed = 0
+        seen_kept_corner_slot: set[tuple[str, int]] = set()
 
         for slot in sorted(by_part_slot.keys()):
             bucket = by_part_slot[slot]
             bucket.sort(key=_cand_sort_key)
             winner = bucket[0]
+            w_q = _extract_corner_quote(winner["title"])
+            w_norm = _normalize_match_text(w_q) if w_q else ""
             chosen_parts.append((slot, winner))
-            used_slots.add(slot)
+            if w_norm:
+                seen_kept_corner_slot.add((w_norm, winner["part_index"] or slot))
 
             if len(bucket) > 1:
-                w_quotes = [q for q, _, _ in _extract_quoted_segments(winner["title"])]
-                w_q = w_quotes[-1] if w_quotes else ""
-                seen_loser_corners: set[str] = set()
                 for loser in bucket[1:]:
-                    l_quotes = [q for q, _, _ in _extract_quoted_segments(loser["title"])]
-                    l_q = l_quotes[-1] if l_quotes else ""
+                    l_q = _extract_corner_quote(loser["title"])
                     l_norm = _normalize_match_text(l_q) if l_q else ""
-                    # Preserve legitimate distinct co-broadcast corner in auxiliary slot (e.g. 해님달님 4편 alongside 쉼표 4편)
+                    l_slot = loser["part_index"] or slot
                     if (
-                        w_q
-                        and l_q
-                        and _title_similarity(w_q, l_q) < 0.3
-                        and l_norm
-                        and l_norm not in seen_loser_corners
+                        _is_genuine_cobroadcast_corner(w_q, l_q, ep, sp_title)
+                        and (l_norm, l_slot) not in seen_kept_corner_slot
                     ):
-                        seen_loser_corners.add(l_norm)
+                        seen_kept_corner_slot.add((l_norm, l_slot))
                         deferred_corners.append(loser)
                     else:
                         removed += 1
                         loser["excluded_reason"] = "dedup_superseded_in_part_slot"
 
-        # Place distinct co-broadcast corners in auxiliary non-colliding slots
-        next_aux = (max(used_slots) + 1) if used_slots else 1
-        for aux_cand in deferred_corners:
-            while next_aux in used_slots:
-                next_aux += 1
-            used_slots.add(next_aux)
-            chosen_parts.append((next_aux, aux_cand))
-            next_aux += 1
+        if not deferred_corners:
+            chosen_parts.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
+            return chosen_parts, removed
 
-        chosen_parts.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
-        return chosen_parts, removed
+        # Group any corner appearing in deferred_corners together with its winning parts in chosen_parts
+        # so multi-part co-broadcast corners never invert (e.g. 2편/3편 before 1편).
+        deferred_corner_norms: list[str] = []
+        for dc in deferred_corners:
+            dn = _normalize_match_text(_extract_corner_quote(dc["title"]))
+            if dn and dn not in deferred_corner_norms:
+                deferred_corner_norms.append(dn)
+        deferred_norm_set = set(deferred_corner_norms)
+
+        primary_parts: list[tuple[int, dict[str, Any]]] = []
+        grouped_deferred: dict[str, list[dict[str, Any]]] = {k: [] for k in deferred_corner_norms}
+        for slot, c in chosen_parts:
+            cn = _normalize_match_text(_extract_corner_quote(c["title"]))
+            if cn in deferred_norm_set:
+                grouped_deferred[cn].append(c)
+            else:
+                primary_parts.append((slot, c))
+        for dc in deferred_corners:
+            dn = _normalize_match_text(_extract_corner_quote(dc["title"]))
+            if dn in grouped_deferred:
+                grouped_deferred[dn].append(dc)
+
+        primary_parts.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
+        # Re-pack primary_parts into contiguous 1..k slots only when parts were pulled out, keeping original order
+        used_slots: set[int] = set()
+        rebuilt: list[tuple[int, dict[str, Any]]] = []
+        next_slot = 1
+        for orig_slot, c in primary_parts:
+            if len(primary_parts) == len(chosen_parts):
+                s_idx = orig_slot
+            else:
+                s_idx = orig_slot if orig_slot not in used_slots else next_slot
+            used_slots.add(s_idx)
+            rebuilt.append((s_idx, c))
+            next_slot = max(used_slots) + 1
+
+        next_aux = (max(used_slots) + 1) if used_slots else 1
+        for corner_key in deferred_corner_norms:
+            corner_list = grouped_deferred.get(corner_key, [])
+            corner_list.sort(
+                key=lambda c: (
+                    c["part_index"] if c["part_index"] is not None else 999,
+                    -c["duration_sec"],
+                    c["video_id"],
+                )
+            )
+            for aux_cand in corner_list:
+                while next_aux in used_slots:
+                    next_aux += 1
+                used_slots.add(next_aux)
+                rebuilt.append((next_aux, aux_cand))
+                next_aux += 1
+
+        rebuilt.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
+        return rebuilt, removed
 
     # Match each canonical episode deterministically
     dedup_removed_total = 0
@@ -1875,6 +2068,21 @@ def match_and_dedup(
     # Helper to match a verified playlist to a multi-episode Special
     multi_specials = [sp for sp in specials if sp.episode_count >= 2]
     sp_ep_id_sets = {sp.special_id: set(sp.episode_ids) for sp in multi_specials}
+    sp_allowed_lead_sets = {
+        sp.special_id: (
+            set(sp.episode_ids)
+            | ({sp.entry_episode_id} if sp.entry_episode_id else set())
+        )
+        for sp in multi_specials
+    }
+    sp_years_map = {
+        sp.special_id: {
+            episodes_by_id[eid].air_date[:4]
+            for eid in sp.episode_ids
+            if eid in episodes_by_id
+        }
+        for sp in multi_specials
+    }
     sp_months = {
         sp.special_id: {
             int(episodes_by_id[eid].air_date.split("-")[1])
@@ -1884,6 +2092,26 @@ def match_and_dedup(
         for sp in multi_specials
     }
 
+    def _compute_pl_sp_title_sim(pl_title: str, sp: Special) -> float:
+        sp_base = re.sub(r"\([^)]*\)", "", sp.title_ko).strip()
+        pl_norm, _ = _split_monthly_quote_and_ep_hint(pl_title)
+        sp_norm, _ = _split_monthly_quote_and_ep_hint(sp_base)
+        raw_sp_norm = _normalize_match_text(sp.title_ko)
+        alias_sim = 0.0
+        if pl_norm and sp_norm:
+            if pl_norm == sp_norm or pl_norm == raw_sp_norm:
+                alias_sim = 1.0
+            elif len(pl_norm) >= 2 and (
+                pl_norm in sp_norm or sp_norm in pl_norm or pl_norm in raw_sp_norm or raw_sp_norm in pl_norm
+            ):
+                denom = max(len(pl_norm), min(len(sp_norm), len(raw_sp_norm)) or len(sp_norm))
+                alias_sim = max(0.75, min(len(pl_norm), len(sp_norm)) / max(1, denom))
+        return max(
+            _title_similarity(pl_title, sp.title_ko),
+            _title_similarity(pl_title, sp_base),
+            alias_sim,
+        )
+
     def _evaluate_playlist_for_specials(
         pl_id: str,
         pl_title: str,
@@ -1891,6 +2119,10 @@ def match_and_dedup(
     ) -> tuple[str | None, float]:
         if pl_id == "PLmoHGB_WydFE2lzdXaJnflrxODXeF6KYX" and "sp-pd-special-force" in specials_by_id:
             return "sp-pd-special-force", 1000.0
+
+        # Reject obvious multi-topic compilation playlists (e.g., Mudoplaylist)
+        if "mudoplaylist" in pl_title.lower():
+            return None, -1.0
 
         pl_ep_ids: list[str] = []
         pl_video_months: set[int] = set()
@@ -1910,6 +2142,16 @@ def match_and_dedup(
 
         pl_ep_set = set(pl_ep_ids)
         total_matched_vids = len(pl_ep_ids)
+        lead_eps = pl_ep_ids[:2]
+        pl_years = {
+            episodes_by_id[eid].air_date[:4]
+            for eid in pl_ep_set
+            if eid in episodes_by_id
+        }
+
+        # Reject multi-year compilation playlists labeled "모음"
+        if "모음" in pl_title and len(pl_years) > 1:
+            return None, -1.0
 
         best_sp_id: str | None = None
         best_score = -1.0
@@ -1918,15 +2160,23 @@ def match_and_dedup(
             sp_eps = sp_ep_id_sets[sp.special_id]
             overlap_eps = pl_ep_set & sp_eps
             overlap_vid_count = sum(1 for eid in pl_ep_ids if eid in sp_eps)
-            title_sim = _title_similarity(pl_title, sp.title_ko)
+            title_sim = _compute_pl_sp_title_sim(pl_title, sp)
 
-            # HARD INVARIANT: If any video in the playlist has a matched episode,
-            # the playlist MUST overlap at least 1 episode of the Special (blocks cross-year mismatches).
             if pl_ep_set:
                 if not overlap_eps:
                     continue
+                # Contamination / title-similarity guard: blocks co-broadcast hijacking
+                if title_sim < 0.25:
+                    continue
+                # Lead-episode alignment guard: if first 2 matched episodes are outside the Special (+ entry_episode_id), reject
+                allowed_leads = sp_allowed_lead_sets[sp.special_id]
+                if len(lead_eps) >= 2 and not any(eid in allowed_leads for eid in lead_eps):
+                    continue
                 overlap_ratio = overlap_vid_count / max(1, total_matched_vids)
                 if overlap_ratio < 0.5:
+                    continue
+                # Span guard: cross-year drift requires strong overlap
+                if (pl_years - sp_years_map[sp.special_id]) and overlap_ratio < 0.70:
                     continue
                 if overlap_vid_count < 2 and title_sim < 0.4:
                     continue
@@ -1937,11 +2187,11 @@ def match_and_dedup(
                     + min(len(video_ids), 20) * 0.1
                 )
             else:
-                # Only when zero videos matched an episode date (e.g., pure [N月의 무도] recut playlist):
-                # require strong title similarity AND month compatibility.
                 norm_pl = _normalize_match_text(pl_title)
                 norm_sp = _normalize_match_text(sp.title_ko)
-                if len(norm_pl) < 3 or not (norm_pl in norm_sp or norm_sp in norm_pl) or title_sim < 0.45:
+                if len(norm_pl) < 3 or (
+                    not (norm_pl in norm_sp or norm_sp in norm_pl) and title_sim < 0.45
+                ) or title_sim < 0.45:
                     continue
                 if pl_video_months and not (pl_video_months & sp_months[sp.special_id]):
                     continue
@@ -2090,11 +2340,80 @@ def match_and_dedup(
         if matched_sp_id:
             special_pl_candidates[matched_sp_id].append((sp_score, entry))
 
+    def _playlist_skips_playable_part1(sp: Special, pl: PlaylistEntry) -> bool:
+        if pl.is_reverse_order or not pl.video_ids:
+            return False
+        ordered_ids = (
+            [sp.entry_episode_id]
+            if sp.entry_episode_id and sp.entry_episode_id not in sp.episode_ids
+            else []
+        ) + list(sp.episode_ids)
+        if not ordered_ids:
+            return False
+        first_ep = episodes_by_id.get(ordered_ids[0])
+        if first_ep is None or first_ep.youtube.availability_status not in (
+            AvailabilityStatus.FULL_AVAILABLE,
+            AvailabilityStatus.SEGMENTED_ONLY,
+        ):
+            return False
+        ordered_set = set(ordered_ids)
+        first_matched_ep_id: str | None = None
+        for vid in pl.video_ids:
+            ep_id = canonical_ep_by_vid.get(vid) or (video_meta.get(vid) or {}).get("matched_episode_id")
+            if ep_id in ordered_set:
+                first_matched_ep_id = ep_id
+                break
+        if not first_matched_ep_id:
+            return False
+        pl_first_ep = episodes_by_id.get(first_matched_ep_id)
+        return pl_first_ep is not None and pl_first_ep.global_number > first_ep.global_number
+
     # Pick the single highest-scoring playlist per Special (deterministic tie-break: score DESC, playlist_id ASC)
     curated_special_pl_map: dict[str, PlaylistEntry] = {}
     for sp_id, cand_list in special_pl_candidates.items():
-        cand_list.sort(key=lambda item: (-item[0], item[1].playlist_id))
-        curated_special_pl_map[sp_id] = cand_list[0][1]
+        sp_obj = specials_by_id.get(sp_id)
+        filtered = (
+            [item for item in cand_list if not _playlist_skips_playable_part1(sp_obj, item[1])]
+            if sp_obj is not None
+            else list(cand_list)
+        )
+        for item in cand_list:
+            if item not in filtered:
+                item[1].special_id = None
+        if filtered:
+            filtered.sort(key=lambda item: (-item[0], item[1].playlist_id))
+            curated_special_pl_map[sp_id] = filtered[0][1]
+
+    # Probe & apply verified high-resolution thumbnail URLs across all playable parts, episodes, specials, and catalog
+    playable_vids = {
+        p.video_id
+        for ep in episodes
+        for p in ep.youtube.parts
+    }
+    if use_thumbnail_cache or probe_thumbnails_live:
+        resolved_thumbs, thumb_probe_stats = resolve_thumbnails_for_ids(
+            playable_vids,
+            allow_network=probe_thumbnails_live,
+        )
+    else:
+        resolved_thumbs = {}
+        thumb_probe_stats = ThumbnailProbeStats(
+            optimistic_fallback_count=len(playable_vids),
+            maxres_count=len(playable_vids),
+        )
+
+    for ep in episodes:
+        for part in ep.youtube.parts:
+            tinfo = resolved_thumbs.get(part.video_id)
+            if tinfo:
+                part.thumbnail_url = tinfo["thumbnail_url"]
+                part.hq_thumbnail_url = tinfo["hq_thumbnail_url"]
+        if ep.youtube.parts:
+            ep.thumbnail_url = ep.youtube.parts[0].thumbnail_url
+            ep.hq_thumbnail_url = ep.youtube.parts[0].hq_thumbnail_url
+        else:
+            ep.thumbnail_url = None
+            ep.hq_thumbnail_url = None
 
     # Assign special_playlist_id, special_playlist_index, & thumbnails onto Special / episodes / parts
     for sp in specials:
@@ -2172,6 +2491,7 @@ def match_and_dedup(
     catalog_items: list[YouTubeCatalogItem] = []
     for vid in sorted(video_meta.keys()):
         m = video_meta[vid]
+        tinfo = resolved_thumbs.get(vid)
         catalog_items.append(
             YouTubeCatalogItem(
                 video_id=m["video_id"],
@@ -2186,6 +2506,7 @@ def match_and_dedup(
                 playlist_ids=m["playlist_ids"],
                 match_confidence=m["match_confidence"],
                 excluded_reason=m["excluded_reason"],
+                thumbnail_url=tinfo["thumbnail_url"] if tinfo else "",
             )
         )
 
@@ -2216,6 +2537,7 @@ def match_and_dedup(
         excluded_live_or_invalid_count=excluded_live_or_invalid_count,
         unmatched_episode_ids=unmatched_ids,
         ko_source_counts=ko_source_counts,
+        thumbnail_probe_stats=thumb_probe_stats,
     )
 
     return episodes, specials, catalog_items, all_playlists, coverage_report

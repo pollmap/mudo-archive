@@ -1,31 +1,29 @@
 {
-  "generated_at": "2026-12-26T10:03:25Z",
+  "generated_at": "2026-12-26T13:14:40Z",
   "total_episodes": 616,
   "status_counts": {
-    "full_available": 424,
-    "partial_available": 111,
+    "full_available": 425,
+    "partial_available": 112,
     "segmented_only": 32,
-    "unavailable_on_youtube": 49
+    "unavailable_on_youtube": 47
   },
   "tier_counts": {
-    "original_full_part": 522,
-    "original_single_full": 12,
+    "original_full_part": 523,
+    "original_single_full": 13,
     "original_segmented_playlist": 33,
     "edited_highlight": 0,
     "edited_compilation": 0,
-    "unavailable": 49
+    "unavailable": 47
   },
   "total_youtube_videos_scanned": 8080,
   "unique_catalog_videos": 4953,
-  "dedup_removed_total": 1894,
+  "dedup_removed_total": 1900,
   "excluded_edited_count": 310,
   "excluded_live_or_invalid_count": 1003,
   "unmatched_episode_ids": [
     "ic-s01-e026",
     "ic-s01-e027",
     "ic-s03-e085",
-    "ic-s03-e086",
-    "ic-s03-e087",
     "ic-s03-e095",
     "ic-s03-e104",
     "ic-s03-e106",
@@ -76,5 +74,13 @@
     "kowiki": 0,
     "curated_ko": 616,
     "enwiki_localized": 0
+  },
+  "thumbnail_probe_stats": {
+    "verified_live_count": 1623,
+    "optimistic_fallback_count": 0,
+    "maxres_count": 1551,
+    "sd_count": 55,
+    "hq_count": 17,
+    "mq_count": 0
   }
 }

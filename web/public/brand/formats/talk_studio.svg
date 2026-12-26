@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none">
+  <rect width="320" height="180" rx="12" fill="#1B2E59"/>
+  <rect x="8" y="8" width="304" height="164" rx="8" fill="#142244" stroke="#F4B400" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Broadcast mic & newsdesk frame -->
+  <rect x="200" y="36" width="36" height="58" rx="18" fill="#F6F5F0" fill-opacity="0.12" stroke="#F4B400" stroke-width="3"/>
+  <line x1="208" y1="54" x2="228" y2="54" stroke="#F4B400" stroke-width="2" stroke-linecap="round"/>
+  <line x1="208" y1="66" x2="228" y2="66" stroke="#F4B400" stroke-width="2" stroke-linecap="round"/>
+  <path d="M186 72C186 90.778 201.222 106 220 106C238.778 106 254 90.778 254 72" stroke="#F6F5F0" stroke-width="3" stroke-linecap="round"/>
+  <line x1="220" y1="106" x2="220" y2="132" stroke="#F6F5F0" stroke-width="3" stroke-linecap="round"/>
+  <rect x="192" y="132" width="56" height="8" rx="4" fill="#F4B400"/>
+  <!-- News ticker bars -->
+  <rect x="24" y="24" width="76" height="16" rx="8" fill="#F4B400"/>
+  <rect x="34" y="30" width="56" height="4" rx="2" fill="#141519"/>
+  <rect x="24" y="58" width="128" height="10" rx="5" fill="#F6F5F0" fill-opacity="0.88"/>
+  <rect x="24" y="76" width="96" height="7" rx="3.5" fill="#F6F5F0" fill-opacity="0.45"/>
+  <rect x="24" y="128" width="144" height="16" rx="8" fill="#F6F5F0" fill-opacity="0.14"/>
+  <circle cx="38" cy="136" r="4" fill="#F4B400"/>
+</svg>

@@ -14,6 +14,7 @@ import type {
   YouTubeUrlMode,
 } from '../types/archive';
 import { getEpisodesForSpecial } from './dataLoader';
+import { buildOrderedSpecialArc, resolveSpecialEntry } from './seriesEntry';
 import { getEpisodeWatchStatus, getWatchedPartKeySet } from './watchStore';
 import { buildEpisodeQueuePlan } from './youtubeLinker';
 
@@ -106,6 +107,9 @@ interface CandidateItem {
   firstGlobalNumber: number;
   special?: Special;
   episodes: Episode[];
+  specialEpisodes?: Episode[];
+  entryEpisode?: Episode;
+  resumeEpisode?: Episode;
 }
 
 function scoreCandidate(
@@ -201,6 +205,9 @@ function scoreCandidate(
     matched_tags: sortedMatchedTags,
     special: candidate.special,
     episodes: candidate.episodes,
+    specialEpisodes: candidate.specialEpisodes,
+    entryEpisode: candidate.entryEpisode,
+    resumeEpisode: candidate.resumeEpisode,
   };
 }
 
@@ -226,26 +233,37 @@ export function recommendByTaste(
       const specialEpisodes = getEpisodesForSpecial(special.special_id, dataset);
       if (specialEpisodes.length === 0) continue;
 
+      const orderedArc = buildOrderedSpecialArc(special, specialEpisodes, dataset);
+
       // Only multi-episode specials belong in the specials branch;
-      // single-episode specials (episode_count === 1) are handled by the standalone episode branch.
-      if (special.episode_count <= 1 && specialEpisodes.length <= 1) {
+      // single-episode specials (episode_count === 1 without co-aired entry) are handled by the standalone episode branch.
+      if (special.episode_count <= 1 && orderedArc.length <= 1) {
         continue;
       }
 
-      if (selection.onlyOriginalFull && !isOriginalFullStatus(special.availability_status)) {
+      const resolution = resolveSpecialEntry(special, specialEpisodes, watchState, dataset);
+      const entryEpisode = resolution.entryEpisode;
+      if (!entryEpisode) continue;
+
+      if (
+        selection.onlyOriginalFull &&
+        (!isOriginalFullStatus(special.availability_status) ||
+          !isOriginalFullStatus(entryEpisode.youtube.availability_status))
+      ) {
         continue;
       }
 
       const activeEpisodes = selection.excludeWatched
-        ? specialEpisodes.filter(
+        ? resolution.orderedArc.filter(
             (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
           )
-        : specialEpisodes;
+        : resolution.orderedArc;
 
       if (activeEpisodes.length === 0) {
         continue;
       }
 
+      // Only cover episodes natively owned by this special (not a co-aired entry episode owned by a preceding special)
       for (const ep of specialEpisodes) {
         coveredEpisodeIds.add(ep.episode_id);
       }
@@ -258,9 +276,12 @@ export function recommendByTaste(
         era_id: special.era_id,
         ontology: special.ontology,
         availability_status: special.availability_status,
-        firstGlobalNumber: activeEpisodes[0].global_number,
+        firstGlobalNumber: entryEpisode.global_number,
         special,
         episodes: activeEpisodes,
+        specialEpisodes: resolution.orderedArc,
+        entryEpisode,
+        resumeEpisode: resolution.resumeEpisode,
       });
     }
   }
@@ -273,10 +294,8 @@ export function recommendByTaste(
       if (selection.onlyOriginalFull && !isOriginalFullStatus(ep.youtube.availability_status)) {
         continue;
       }
-      if (
-        selection.excludeWatched &&
-        getEpisodeWatchStatus(watchState, ep.episode_id) === 'watched'
-      ) {
+      const epStatus = getEpisodeWatchStatus(watchState, ep.episode_id);
+      if (selection.excludeWatched && epStatus === 'watched') {
         continue;
       }
 
@@ -290,6 +309,8 @@ export function recommendByTaste(
         availability_status: ep.youtube.availability_status,
         firstGlobalNumber: ep.global_number,
         episodes: [ep],
+        entryEpisode: ep,
+        resumeEpisode: epStatus === 'in_progress' ? ep : undefined,
       });
     }
   }

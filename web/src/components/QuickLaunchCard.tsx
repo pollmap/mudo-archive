@@ -18,6 +18,10 @@ import type {
   YouTubeLinkPlan,
   YouTubeUrlMode,
 } from '../types/archive';
+import {
+  buildSeriesEntryUnits,
+  getPartOrdinalInfo,
+} from '../lib/seriesEntry';
 import { buildEpisodeLinkPlan, buildEpisodeQueuePlan } from '../lib/youtubeLinker';
 import {
   getBookmarkedEpisodeIds,
@@ -83,27 +87,34 @@ export default function QuickLaunchCard({
     [dataset.episodes]
   );
 
-  // Today's Mudo Pick: prefer full_available or segmented_only unwatched episodes
-  const candidatePicks = useMemo(() => {
-    const playable = dataset.episodes.filter(
-      (ep) =>
-        ep.youtube.availability_status === 'full_available' ||
-        ep.youtube.availability_status === 'segmented_only'
-    );
-    const unwatchedPlayable = playable.filter(
-      (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) !== 'watched'
-    );
-    const pool = unwatchedPlayable.length > 0 ? unwatchedPlayable : playable;
-    if (pool.length > 0) return pool;
-    return dataset.episodes;
-  }, [dataset.episodes, watchState]);
+  // Today's Mudo Pick: series-entry units (never cold-start on Part 2+ of a multi-part special)
+  const candidateUnits = useMemo(() => {
+    const unwatchedFull = buildSeriesEntryUnits(dataset, watchState, {
+      requireEntryOriginalFull: true,
+      excludeCompleted: true,
+    });
+    if (unwatchedFull.length > 0) return unwatchedFull;
 
-  const todayEpisode = useMemo(() => {
-    if (candidatePicks.length === 0) return null;
-    const baseIdx = getDailySeedIndex(candidatePicks.length);
-    const stride = candidatePicks.length % 37 === 0 ? 41 : 37;
-    return candidatePicks[(baseIdx + pickOffset * stride) % candidatePicks.length];
-  }, [candidatePicks, pickOffset]);
+    const allFull = buildSeriesEntryUnits(dataset, watchState, {
+      requireEntryOriginalFull: true,
+      excludeCompleted: false,
+    });
+    if (allFull.length > 0) return allFull;
+
+    return buildSeriesEntryUnits(dataset, watchState, {
+      requireEntryOriginalFull: false,
+      excludeCompleted: false,
+    });
+  }, [dataset, watchState]);
+
+  const todayUnit = useMemo(() => {
+    if (candidateUnits.length === 0) return null;
+    const baseIdx = getDailySeedIndex(candidateUnits.length);
+    const stride = candidateUnits.length % 37 === 0 ? 41 : 37;
+    return candidateUnits[(baseIdx + pickOffset * stride) % candidateUnits.length];
+  }, [candidateUnits, pickOffset]);
+
+  const todayEpisode = todayUnit?.entryEpisode ?? null;
 
   const todayPlan = useMemo(
     () => (todayEpisode ? buildEpisodeLinkPlan(todayEpisode, { urlMode }) : null),
@@ -150,9 +161,11 @@ export default function QuickLaunchCard({
 
   const todayThumb = todayEpisode ? getEpisodeThumbnailUrls(todayEpisode) : null;
 
-  const todaySpecial: Special | undefined = todayEpisode?.special_id
-    ? specialById.get(todayEpisode.special_id)
-    : undefined;
+  const todaySpecial: Special | undefined =
+    todayUnit?.special ??
+    (todayEpisode?.special_id ? specialById.get(todayEpisode.special_id) : undefined);
+  const todayArcCount = todayUnit?.orderedArc.length ?? todaySpecial?.episode_count ?? 1;
+  const isTodayMultiPartSeries = Boolean(todaySpecial && todayArcCount >= 2);
   const todayEra = todayEpisode ? eraById.get(todayEpisode.era_id) : undefined;
 
   const statusCounts = dataset.coverageReport.status_counts;
@@ -197,12 +210,22 @@ export default function QuickLaunchCard({
               badge={`통산 ${todayEpisode.global_number}화`}
               placeholderTitle={todayEpisode.title_ko}
               placeholderSubtitle={todayEpisode.air_date}
+              formatId={todayEpisode.ontology.format[0]}
+              eraId={todayEpisode.era_id}
               testId="today-mudo-thumbnail"
             />
           </button>
 
           <div className="p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
+              {isTodayMultiPartSeries && (
+                <span
+                  data-testid="today-series-entry-badge"
+                  className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#FEF6DC] border border-[#F4B400] text-[#B45309] tabular-nums"
+                >
+                  특집 1화부터 · 총 {todayArcCount}화 연작
+                </span>
+              )}
               <span className="text-[11px] font-bold text-[#1B2E59] tabular-nums">
                 {formatEpisodeNumberLabel(todayEpisode)}
               </span>
@@ -256,7 +279,9 @@ export default function QuickLaunchCard({
                   className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F4B400] text-[#141519] text-[13px] font-extrabold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-[0.99] transition"
                 >
                   <Play className="w-4 h-4 fill-current shrink-0" />
-                  <span className="truncate">YouTube 바로 보기</span>
+                  <span className="truncate">
+                    {isTodayMultiPartSeries ? '1화부터 바로 보기' : 'YouTube 바로 보기'}
+                  </span>
                   <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" />
                 </a>
               ) : (
@@ -276,7 +301,7 @@ export default function QuickLaunchCard({
                 data-testid="today-mudo-detail-btn"
                 className="min-h-[44px] px-3.5 rounded-xl bg-[#F6F5F0] border border-[#E4E1D8] text-[13px] font-semibold text-[#141519] shrink-0"
               >
-                상세 · 파트
+                {isTodayMultiPartSeries ? '특집 상세 · 아크' : '상세 · 파트'}
               </button>
             </div>
           </div>
@@ -304,7 +329,8 @@ export default function QuickLaunchCard({
                 startPartIndex: nextPartIdx,
                 urlMode,
               });
-              const partCount = ep.youtube.parts.length;
+              const ordinalInfo =
+                nextPartIdx !== undefined ? getPartOrdinalInfo(ep, nextPartIdx) : null;
               const epThumb = getEpisodeThumbnailUrls(ep);
 
               return (
@@ -324,13 +350,21 @@ export default function QuickLaunchCard({
                       alt={`${ep.title_ko} 썸네일`}
                       badge={`${ep.global_number}화`}
                       placeholderTitle={ep.title_ko}
+                      formatId={ep.ontology.format[0]}
+                      eraId={ep.era_id}
                       compact
                       className="w-20 shrink-0 rounded-lg border border-[#E4E1D8]"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-bold text-[#1B2E59] tabular-nums truncate">
                         {formatEpisodeNumberLabel(ep)}
-                        {nextPartIdx ? ` · 다음 ${nextPartIdx}/${partCount}편` : ''}
+                        {ordinalInfo && ordinalInfo.total > 0
+                          ? ` · 다음 ${ordinalInfo.ordinal}/${ordinalInfo.total}번째 영상${
+                              ordinalInfo.rawPartIndex !== ordinalInfo.ordinal
+                                ? ` (원본 ${ordinalInfo.rawPartIndex}편)`
+                                : ''
+                            }`
+                          : ''}
                       </p>
                       <p className="text-[13px] font-bold text-[#141519] truncate">{ep.title_ko}</p>
                     </div>
@@ -345,7 +379,11 @@ export default function QuickLaunchCard({
                       className="min-h-[44px] px-3 rounded-lg bg-[#1B2E59] text-white text-[12px] font-semibold flex items-center gap-1 shrink-0"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>{nextPartIdx ? `${nextPartIdx}편 재생` : '이어보기'}</span>
+                      <span>
+                        {ordinalInfo && ordinalInfo.total > 0
+                          ? `${ordinalInfo.ordinal}번째 재생`
+                          : '이어보기'}
+                      </span>
                     </a>
                   )}
                 </div>

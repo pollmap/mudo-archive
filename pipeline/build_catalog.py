@@ -103,9 +103,11 @@ def build_and_write_catalog(
         episodes,
         specials,
         crawl_data,
+        probe_thumbnails_live=not skip_crawl,
+        use_thumbnail_cache=True,
     )
     eras = build_eras()
-    ontology = build_ontology_config()
+    ontology = build_ontology_config(episodes=episodes, specials=specials)
 
     # Validate every single record with Pydantic before writing
     validated_eras = [Era.model_validate(e.model_dump()) for e in eras]

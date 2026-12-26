@@ -1,36 +1,123 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import type { Episode, Special, YouTubePart } from '../types/archive';
 import { getSortedOriginalParts } from '../lib/youtubeLinker';
+import { MudoArchivalCover } from './BrandAssets';
 
 export interface ThumbnailPair {
   thumbnailUrl: string;
   hqThumbnailUrl: string | null;
 }
 
-export function deriveMqThumbnailUrl(videoId: string): string {
-  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
+export function deriveMaxresThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/maxresdefault.jpg`;
+}
+
+export function deriveSdThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/sddefault.jpg`;
 }
 
 export function deriveHqThumbnailUrl(videoId: string): string {
   return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
 }
 
-export function deriveHqFromThumbnailUrl(url?: string | null): string | null {
+export function deriveMqThumbnailUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
+}
+
+export function extractVideoIdFromThumbnailUrl(url?: string | null): string | null {
   if (!url) return null;
-  if (/\/(mqdefault|sddefault|default)\.jpg(\?.*)?$/i.test(url)) {
-    return url.replace(/\/(mqdefault|sddefault|default)\.jpg(\?.*)?$/i, '/hqdefault.jpg$2');
+  const match = url.match(/\/vi(?:_webp)?\/([^/?#]+)\/[^/?#]+(?:\?.*)?$/i);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+export function deriveSdFromThumbnailUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (/\/(maxresdefault|hq720|hqdefault|mqdefault|default)\.(jpg|webp)(\?.*)?$/i.test(url)) {
+    return url.replace(
+      /\/(maxresdefault|hq720|hqdefault|mqdefault|default)\.(jpg|webp)(\?.*)?$/i,
+      '/sddefault.jpg$3'
+    );
   }
   return null;
+}
+
+export function deriveHqFromThumbnailUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (/\/(maxresdefault|hq720|sddefault|mqdefault|default)\.(jpg|webp)(\?.*)?$/i.test(url)) {
+    return url.replace(
+      /\/(maxresdefault|hq720|sddefault|mqdefault|default)\.(jpg|webp)(\?.*)?$/i,
+      '/hqdefault.jpg$3'
+    );
+  }
+  return null;
+}
+
+export function deriveMqFromThumbnailUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (/\/(maxresdefault|hq720|sddefault|hqdefault|default)\.(jpg|webp)(\?.*)?$/i.test(url)) {
+    return url.replace(
+      /\/(maxresdefault|hq720|sddefault|hqdefault|default)\.(jpg|webp)(\?.*)?$/i,
+      '/mqdefault.jpg$3'
+    );
+  }
+  return null;
+}
+
+export function buildThumbnailCandidateList(
+  thumbnailUrl?: string | null,
+  hqThumbnailUrl?: string | null
+): string[] {
+  const primary = thumbnailUrl?.trim() || null;
+  const secondary = hqThumbnailUrl?.trim() || null;
+  const seed = primary ?? secondary;
+  if (!seed) return [];
+
+  const videoId = extractVideoIdFromThumbnailUrl(seed);
+  const sdUrl = videoId ? deriveSdThumbnailUrl(videoId) : deriveSdFromThumbnailUrl(seed);
+  const hqUrl = videoId ? deriveHqThumbnailUrl(videoId) : deriveHqFromThumbnailUrl(seed);
+  const mqUrl = videoId ? deriveMqThumbnailUrl(videoId) : deriveMqFromThumbnailUrl(seed);
+
+  const rawCandidates: Array<string | null | undefined> = [];
+  if (primary) {
+    rawCandidates.push(primary);
+    if (/\/(sddefault)\.(jpg|webp)/i.test(primary)) {
+      rawCandidates.push(secondary, hqUrl, mqUrl);
+    } else if (/\/(hqdefault)\.(jpg|webp)/i.test(primary)) {
+      rawCandidates.push(secondary, mqUrl);
+    } else if (/\/(mqdefault)\.(jpg|webp)/i.test(primary)) {
+      rawCandidates.push(secondary);
+    } else {
+      rawCandidates.push(sdUrl, secondary, hqUrl, mqUrl);
+    }
+  } else if (secondary) {
+    rawCandidates.push(secondary, hqUrl, mqUrl);
+  }
+
+  const deduped: string[] = [];
+  const seen = new Set<string>();
+  for (const url of rawCandidates) {
+    if (!url) continue;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    deduped.push(url);
+  }
+  return deduped;
 }
 
 export function getPartThumbnailUrls(part: YouTubePart): {
   thumbnailUrl: string | null;
   hqThumbnailUrl: string | null;
 } {
-  const primary = part.thumbnail_url ?? (part.video_id ? deriveMqThumbnailUrl(part.video_id) : null);
+  const primary =
+    part.thumbnail_url || (part.video_id ? deriveMaxresThumbnailUrl(part.video_id) : null);
   const hq =
-    part.hq_thumbnail_url ??
-    (part.video_id ? deriveHqThumbnailUrl(part.video_id) : deriveHqFromThumbnailUrl(primary));
+    part.hq_thumbnail_url ||
+    (part.video_id ? deriveSdThumbnailUrl(part.video_id) : deriveSdFromThumbnailUrl(primary));
   return { thumbnailUrl: primary, hqThumbnailUrl: hq };
 }
 
@@ -43,11 +130,13 @@ export function getEpisodeThumbnailUrls(episode: Episode): {
   const primary =
     episode.thumbnail_url ??
     firstPart?.thumbnail_url ??
-    (firstPart?.video_id ? deriveMqThumbnailUrl(firstPart.video_id) : null);
+    (firstPart?.video_id ? deriveMaxresThumbnailUrl(firstPart.video_id) : null);
   const hq =
     episode.hq_thumbnail_url ??
     firstPart?.hq_thumbnail_url ??
-    (firstPart?.video_id ? deriveHqThumbnailUrl(firstPart.video_id) : deriveHqFromThumbnailUrl(primary));
+    (firstPart?.video_id
+      ? deriveSdThumbnailUrl(firstPart.video_id)
+      : deriveSdFromThumbnailUrl(primary));
   return { thumbnailUrl: primary, hqThumbnailUrl: hq };
 }
 
@@ -111,8 +200,6 @@ export function getSpecialPreviewThumbnails(
   return pairs;
 }
 
-type ImageStage = 'mq' | 'hq' | 'placeholder';
-
 export interface ThumbnailImageProps {
   thumbnailUrl?: string | null;
   hqThumbnailUrl?: string | null;
@@ -120,6 +207,8 @@ export interface ThumbnailImageProps {
   badge?: string;
   placeholderTitle?: string;
   placeholderSubtitle?: string;
+  formatId?: string;
+  eraId?: string;
   className?: string;
   fillContainer?: boolean;
   compact?: boolean;
@@ -133,107 +222,95 @@ export function ThumbnailImage({
   badge,
   placeholderTitle,
   placeholderSubtitle,
+  formatId,
+  eraId,
   className = '',
   fillContainer = false,
   compact = false,
   testId,
 }: ThumbnailImageProps) {
-  const [stage, setStage] = useState<ImageStage>(() => (thumbnailUrl ? 'mq' : 'placeholder'));
+  const candidates = useMemo(
+    () => buildThumbnailCandidateList(thumbnailUrl, hqThumbnailUrl),
+    [thumbnailUrl, hqThumbnailUrl]
+  );
+
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  const [imgDimensions, setImgDimensions] = useState<{ width: number; height: number } | null>(
+    null
+  );
 
   useEffect(() => {
-    setStage(thumbnailUrl ? 'mq' : 'placeholder');
-  }, [thumbnailUrl, hqThumbnailUrl]);
+    setCandidateIndex(0);
+    setImgDimensions(null);
+  }, [candidates]);
 
-  const effectiveHq = hqThumbnailUrl || deriveHqFromThumbnailUrl(thumbnailUrl);
-  const activeSrc =
-    stage === 'mq' ? thumbnailUrl : stage === 'hq' ? effectiveHq : null;
+  const activeSrc = candidateIndex < candidates.length ? candidates[candidateIndex] : null;
 
-  const handleError = () => {
-    if (stage === 'mq' && effectiveHq && effectiveHq !== thumbnailUrl) {
-      setStage('hq');
-    } else {
-      setStage('placeholder');
+  const advanceCandidate = () => {
+    setImgDimensions(null);
+    setCandidateIndex((prev) => prev + 1);
+  };
+
+  const handleLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    // Reject YouTube's grey 120x90 placeholder stub while avoiding jsdom naturalWidth === 0 false-positives
+    if (img.naturalWidth > 0 && img.naturalWidth <= 120 && img.naturalHeight <= 90) {
+      advanceCandidate();
+      return;
+    }
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      setImgDimensions({ width: img.naturalWidth, height: img.naturalHeight });
     }
   };
 
-  const containerSizeClass = fillContainer ? 'w-full h-full' : 'aspect-video w-full';
+  const ratio =
+    imgDimensions && imgDimensions.width > 0 && imgDimensions.height > 0
+      ? imgDimensions.width / imgDimensions.height
+      : null;
+  const isFourByThree = ratio !== null && ratio < 1.5;
+
+  const framingClass = fillContainer
+    ? isFourByThree
+      ? 'scale-[1.22] object-cover object-center'
+      : 'object-cover object-center'
+    : isFourByThree
+      ? 'scale-[1.03] object-cover object-center'
+      : 'object-cover object-center';
+
+  const hasExplicitWidth = /(?:^|\s)(?:[a-z0-9-]+:)*w-(?!full\b)\S+/.test(className);
+  const containerSizeClass = fillContainer
+    ? hasExplicitWidth
+      ? 'h-full'
+      : 'w-full h-full'
+    : hasExplicitWidth
+      ? 'aspect-video'
+      : 'aspect-video w-full';
 
   return (
     <div
       data-testid={testId}
       className={`${containerSizeClass} relative overflow-hidden bg-[#1B2E59] ${className}`}
     >
-      {activeSrc && stage !== 'placeholder' ? (
+      {activeSrc ? (
         <img
           src={activeSrc}
           alt={alt}
           loading="lazy"
           decoding="async"
-          onError={handleError}
-          className="w-full h-full object-cover block"
+          onLoad={handleLoad}
+          onError={advanceCandidate}
+          className={`w-full h-full block transition-transform duration-200 ${framingClass}`}
         />
       ) : (
-        <div
-          role="img"
-          aria-label={alt}
-          className="w-full h-full bg-[#1B2E59] text-[#F6F5F0] relative flex flex-col justify-between p-2.5 select-none"
-        >
-          {/* Subtle archival frame motif */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 160 90"
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full opacity-20 pointer-events-none"
-          >
-            <rect
-              x="6"
-              y="6"
-              width="148"
-              height="78"
-              rx="4"
-              fill="none"
-              stroke="#F6F5F0"
-              strokeWidth="1"
-              strokeDasharray="4 3"
-            />
-            <line x1="6" y1="22" x2="154" y2="22" stroke="#F4B400" strokeWidth="1" />
-          </svg>
-
-          {compact ? (
-            <div className="relative z-10 w-full h-full flex flex-col items-center justify-center text-center gap-1 px-1">
-              <span className="inline-block px-1.5 py-0.5 rounded bg-[#F4B400] text-[#141519] text-[9px] font-extrabold leading-none tracking-tight">
-                {badge ?? '무도'}
-              </span>
-              {placeholderTitle && (
-                <span className="text-[10px] font-bold text-[#F6F5F0] leading-tight line-clamp-2 break-keep">
-                  {placeholderTitle}
-                </span>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#F4B400] text-[#141519] text-[10px] font-extrabold tracking-tight">
-                  {badge ?? '무한도전 아카이브'}
-                </span>
-                <span className="text-[10px] font-semibold text-[#F6F5F0]/75">
-                  ARCHIVAL RECORD
-                </span>
-              </div>
-
-              <div className="relative z-10 min-w-0">
-                <p className="text-[13px] font-extrabold text-[#F6F5F0] leading-snug line-clamp-2 break-keep">
-                  {placeholderTitle ?? alt}
-                </p>
-                {placeholderSubtitle && (
-                  <p className="text-[10px] text-[#F6F5F0]/75 mt-0.5 truncate tabular-nums">
-                    {placeholderSubtitle}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-        </div>
+        <MudoArchivalCover
+          title={placeholderTitle ?? alt}
+          subtitle={placeholderSubtitle}
+          badge={badge}
+          formatId={formatId}
+          eraId={eraId}
+          compact={compact}
+          alt={alt}
+        />
       )}
     </div>
   );
@@ -253,6 +330,8 @@ export function SpecialThumbnailCollage({
   testId,
 }: SpecialThumbnailCollageProps) {
   const tiles = getSpecialPreviewThumbnails(special, episodes);
+  const formatId = special.ontology.format[0];
+  const eraId = special.era_id;
 
   if (tiles.length === 0) {
     return (
@@ -267,6 +346,8 @@ export function SpecialThumbnailCollage({
             ? `${special.start_date} ~ ${special.end_date}`
             : special.start_date
         }
+        formatId={formatId}
+        eraId={eraId}
         className={`rounded-lg border border-[#E4E1D8] ${className}`}
         testId={testId}
       />
@@ -281,6 +362,8 @@ export function SpecialThumbnailCollage({
         alt={`${special.title_ko} 대표 썸네일`}
         badge={`특집 · ${special.episode_count}화`}
         placeholderTitle={special.title_ko}
+        formatId={formatId}
+        eraId={eraId}
         className={`rounded-lg border border-[#E4E1D8] ${className}`}
         testId={testId}
       />
@@ -301,6 +384,8 @@ export function SpecialThumbnailCollage({
               alt={`${special.title_ko} 썸네일 ${idx + 1}`}
               badge={`${idx + 1}화`}
               placeholderTitle={special.title_ko}
+              formatId={formatId}
+              eraId={eraId}
               fillContainer
               compact
             />
@@ -323,6 +408,8 @@ export function SpecialThumbnailCollage({
             alt={`${special.title_ko} 썸네일 1`}
             badge={`특집 · ${special.episode_count}화`}
             placeholderTitle={special.title_ko}
+            formatId={formatId}
+            eraId={eraId}
             fillContainer
             compact
           />
@@ -335,6 +422,8 @@ export function SpecialThumbnailCollage({
               alt={`${special.title_ko} 썸네일 ${idx + 2}`}
               badge={`${idx + 2}`}
               placeholderTitle={special.title_ko}
+              formatId={formatId}
+              eraId={eraId}
               fillContainer
               compact
             />
@@ -358,6 +447,8 @@ export function SpecialThumbnailCollage({
             alt={`${special.title_ko} 썸네일 ${idx + 1}`}
             badge={`${idx + 1}`}
             placeholderTitle={special.title_ko}
+            formatId={formatId}
+            eraId={eraId}
             fillContainer
             compact
           />

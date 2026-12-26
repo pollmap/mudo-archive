@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Episode, Era } from '../types/archive';
+import type { Episode, Era, Special } from '../types/archive';
 import {
   createEmptyWatchState,
   exportWatchStateJson,
@@ -9,7 +9,10 @@ import {
   getEraCompletionStats,
   getNextUnwatchedPartIndex,
   getOverallCompletionStats,
+  getSpecialCompletionStat,
+  getSpecialCompletionStats,
   getUnwatchedEpisodeIds,
+  getYearCompletionStats,
   importWatchStateJson,
   isEpisodeBookmarked,
   loadWatchState,
@@ -265,5 +268,80 @@ describe('watchStore', () => {
 
     state = togglePartWatched(state, mixedEp, 2, true);
     expect(getEpisodeWatchStatus(state, mixedEp.episode_id)).toBe('watched');
+  });
+
+  it('computes special and yearly completion stats accurately', () => {
+    const ep2005 = { ...ep1, air_date: '2005-04-23', special_id: 'sp-s1' };
+    const ep2005b = { ...ep2, air_date: '2005-04-30', special_id: 'sp-s1' };
+    const ep2009 = { ...ep3, air_date: '2009-09-05', special_id: 'sp-s3' };
+    const sp1: Special = {
+      special_id: 'sp-s1',
+      title_ko: '무모한 도전',
+      summary_ko: '1기',
+      era_id: 'era-1-reckless',
+      episode_ids: [ep2005.episode_id, ep2005b.episode_id],
+      episode_count: 2,
+      start_date: '2005-04-23',
+      end_date: '2005-04-30',
+      ontology: ep2005.ontology,
+      playlist_id: null,
+      availability_status: 'full_available',
+      total_original_parts: 5,
+      total_duration_sec: 3600,
+    };
+    const sp3: Special = {
+      ...sp1,
+      special_id: 'sp-s3',
+      title_ko: '추격전',
+      era_id: 'era-4-golden-6',
+      episode_ids: [ep2009.episode_id],
+      episode_count: 1,
+      start_date: '2009-09-05',
+      end_date: '2009-09-05',
+    };
+
+    let state = createEmptyWatchState();
+    state = toggleEpisodeWatched(state, ep2005, true);
+    state = togglePartWatched(state, ep2005b, 1, true);
+
+    const sp1Stat = getSpecialCompletionStat(state, sp1, [ep2005, ep2005b]);
+    expect(sp1Stat).toMatchObject({
+      specialId: 'sp-s1',
+      totalCount: 2,
+      watchedCount: 1,
+      inProgressCount: 1,
+      unwatchedCount: 0,
+      hasStarted: true,
+      isCompleted: false,
+      completionRate: 0.5,
+    });
+
+    const spStats = getSpecialCompletionStats(state, [sp1, sp3], [ep2005, ep2005b, ep2009]);
+    expect(spStats[1]).toMatchObject({
+      specialId: 'sp-s3',
+      watchedCount: 0,
+      hasStarted: false,
+      isCompleted: false,
+    });
+
+    const yearStats = getYearCompletionStats(state, [ep2005, ep2005b, ep2009]);
+    expect(yearStats).toEqual([
+      {
+        year: 2005,
+        totalCount: 2,
+        watchedCount: 1,
+        inProgressCount: 1,
+        unwatchedCount: 0,
+        completionRate: 0.5,
+      },
+      {
+        year: 2009,
+        totalCount: 1,
+        watchedCount: 0,
+        inProgressCount: 0,
+        unwatchedCount: 1,
+        completionRate: 0,
+      },
+    ]);
   });
 });

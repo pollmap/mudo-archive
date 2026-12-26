@@ -18,6 +18,7 @@ from pipeline.models import (
     OntologyConfig,
     PlaylistEntry,
     Special,
+    SpecialType,
     YouTubeCatalogItem,
 )
 
@@ -186,3 +187,43 @@ def test_coverage_report_honesty() -> None:
     assert report.excluded_edited_count > 0
     assert report.excluded_live_or_invalid_count > 0
     assert report.dedup_removed_total > 0
+
+    # Milestone M1 ontology, special-type, co-aired symmetry, and probe stats checks
+    specials = [Special.model_validate(x) for x in _load_json("specials.json")]
+    ontology = OntologyConfig.model_validate(_load_json("ontology.json"))
+    assert len(ontology.sub_themes) >= 12
+    assert [y.year for y in ontology.years] == list(range(2005, 2019))
+    assert sum(y.episode_count for y in ontology.years) == 616
+    assert len(ontology.graph_nodes) >= 100
+    assert len(ontology.graph_edges) >= 100
+    node_ids = {n.id for n in ontology.graph_nodes}
+    for n in ontology.graph_nodes:
+        assert 1 <= len(n.short_label_ko) <= 12
+    for edge in ontology.graph_edges:
+        assert edge.source != edge.target
+        assert edge.source in node_ids and edge.target in node_ids
+
+    sp_map = {sp.special_id: sp for sp in specials}
+    ep_map = {ep.episode_id: ep for ep in episodes}
+    for sp in specials:
+        assert isinstance(sp.special_type, SpecialType)
+        if sp.episode_ids:
+            assert sp.entry_episode_id in ep_map
+            assert sp.entry_episode_id in sp.episode_ids or any(
+                sp.entry_episode_id in sp_map[co_id].episode_ids
+                for co_id in sp.co_aired_special_ids
+                if co_id in sp_map
+            ), f"entry_episode_id {sp.entry_episode_id} on {sp.special_id} not in self or co-aired specials"
+        for co_id in sp.co_aired_special_ids:
+            assert co_id != sp.special_id
+            assert co_id in sp_map
+            assert sp.special_id in sp_map[co_id].co_aired_special_ids
+
+    assert report.thumbnail_probe_stats is not None
+    assert report.thumbnail_probe_stats.verified_live_count > 500
+    total_probed = (
+        report.thumbnail_probe_stats.verified_live_count
+        + report.thumbnail_probe_stats.optimistic_fallback_count
+    )
+    matched_video_ids = {p.video_id for ep in episodes for p in ep.youtube.parts}
+    assert total_probed == len(matched_video_ids)

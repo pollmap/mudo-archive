@@ -16,6 +16,7 @@ from pipeline.models import (
     CoverageReport,
     Episode,
     KoSource,
+    OntologyConfig,
     PlaylistEntry,
     Special,
     YouTubeCatalogItem,
@@ -35,8 +36,12 @@ DATA_FILES = [
     "coverage_report.json",
 ]
 
-MQ_THUMB_RE = re.compile(r"^https://i\.ytimg\.com/vi/([A-Za-z0-9_-]{11})/mqdefault\.jpg$")
-HQ_THUMB_RE = re.compile(r"^https://i\.ytimg\.com/vi/([A-Za-z0-9_-]{11})/hqdefault\.jpg$")
+MQ_THUMB_RE = re.compile(
+    r"^https://i\.ytimg\.com/vi/([A-Za-z0-9_-]{11})/(maxresdefault|hq720|sddefault|hqdefault|mqdefault)\.jpg$"
+)
+HQ_THUMB_RE = re.compile(
+    r"^https://i\.ytimg\.com/vi/([A-Za-z0-9_-]{11})/(maxresdefault|hq720|sddefault|hqdefault|mqdefault)\.jpg$"
+)
 
 # Multi-word English Wikipedia narrative fragments & non-person/truncated tokens that must NEVER leak into guests
 ENGLISH_NARRATIVE_PATTERNS = re.compile(
@@ -322,6 +327,12 @@ def test_thumbnail_schema_completeness_and_spot_check() -> None:
     # Validate canonical thumbnail format across all items
     assert len(sampled_urls) == 3
 
+    report = CoverageReport.model_validate(_load_json("coverage_report.json"))
+    assert report.thumbnail_probe_stats is not None
+    stats = report.thumbnail_probe_stats
+    assert stats.verified_live_count > 500
+    assert stats.maxres_count / max(1, stats.verified_live_count) >= 0.90
+
 
 def test_thumbnail_urls_live_http_spot_check() -> None:
     episodes = [Episode.model_validate(x) for x in _load_json("episodes.json")]
@@ -420,3 +431,59 @@ def test_gate2_challenger_pipeline_regressions() -> None:
                 if tok.lower() in guest.lower():
                     bad_hits.append(f"{ep.episode_id}: {guest!r}")
     assert not bad_hits, f"Non-person/truncated English guest tokens found: {bad_hits}"
+
+
+def test_m1_special_playlist_part_order_and_ontology_acceptance() -> None:
+    specials = {sp.special_id: sp for sp in (Special.model_validate(x) for x in _load_json("specials.json"))}
+    episodes = {ep.episode_id: ep for ep in (Episode.model_validate(x) for x in _load_json("episodes.json"))}
+    ontology = OntologyConfig.model_validate(_load_json("ontology.json"))
+
+    # 1. All 7 playlist mis-mappings fixed
+    assert specials["sp-donghae-gas-2008"].playlist_id == "PLmoHGB_WydFEoO9F0hrrDrP3l4_awfVhd"
+    assert specials["sp-express-2012"].playlist_id is None
+    assert specials["sp-how-about-this-2013"].playlist_id == "PLmoHGB_WydFHKqDkTZq2vaz8WqRIi4Guy"
+    assert specials["sp-minority-report-2013"].playlist_id == "PLmoHGB_WydFEFqU3n3g8CFdaCWatCVZ8a"
+    assert specials["sp-please-mudo-2013"].playlist_id is None
+    assert specials["sp-relay-toon-2016"].playlist_id is None
+    assert specials["sp-lalaland-2017"].playlist_id is None
+    assert specials["sp-totoga-3-hot"].playlist_id is None
+
+    # 2. Part-order & episode video restorations
+    e076_ids = [p.video_id for p in episodes["ic-s03-e076"].youtube.parts]
+    assert e076_ids[:2] == ["-aX-i2rsda4", "ivbhMc8Z9NU"], f"e076 part order wrong: {e076_ids}"
+    assert len(episodes["ic-s03-e087"].youtube.parts) >= 2
+    assert episodes["ic-s03-e087"].youtube.availability_status == AvailabilityStatus.FULL_AVAILABLE
+    assert len(episodes["ic-s03-e049"].youtube.parts) >= 2
+    e310_ids = [p.video_id for p in episodes["ic-s03-e310"].youtube.parts]
+    assert e310_ids[:4] == ["cs1qOjUVq50", "K5Rz5EkMakM", "bxGebtof9bA", "kfjmLUcx-OQ"]
+    assert episodes["ic-s03-e310"].special_id == "sp-how-about-this-2013"
+
+    # 3. Collisions resolved, 4 mixed specials split, S1/S2 chapters populated
+    assert "ic-s03-e211" in specials["sp-seven-special"].episode_ids
+    assert "ic-s03-e285" in specials["sp-infinite-company-2012"].episode_ids
+    assert "sp-kwanghee-welcome-2015" in specials
+    assert "sp-oh-my-tent-alaska-2010" in specials
+    assert "sp-alaska-2007" in specials
+    assert "sp-moving-hyungdon-2007" in specials
+    assert "sp-midnight-seoul-2010" not in specials
+    assert episodes["ic-s03-e217"].special_id == "sp-s03-e217"
+    assert episodes["ic-s03-e222"].special_id == "sp-s03-e222"
+    assert episodes["ic-s03-e223"].special_id == "sp-s03-e223"
+    assert len(specials["sp-s01-reckless-challenge"].sub_arc_chapters) >= 4
+    assert len(specials["sp-s02-master-of-quiz"].sub_arc_chapters) >= 4
+
+    # 4. Ontology tag de-skew & graph completeness
+    total_eps = len(episodes)
+    chem_count = sum(1 for ep in episodes.values() if "character_chemistry" in ep.ontology.themes)
+    group_count = sum(1 for ep in episodes.values() if "group_all" in ep.ontology.members_focus)
+    assert chem_count / total_eps <= 0.65
+    assert group_count / total_eps <= 0.70
+    for ep in episodes.values():
+        assert ep.relations.related_special_ids or ep.relations.sequel_ids, f"Empty relations on {ep.episode_id}"
+
+    node_special_ids = {n.special_id for n in ontology.graph_nodes if n.special_id}
+    for sp in specials.values():
+        if sp.episode_count >= 2:
+            assert sp.special_id in node_special_ids, f"Multi-ep special missing from graph: {sp.special_id}"
+    company_nodes = [n for n in ontology.graph_nodes if n.cluster_id == "company"]
+    assert len(company_nodes) >= 12

@@ -150,6 +150,8 @@ export default function EpisodeCard({
           badge={`통산 ${episode.global_number}화`}
           placeholderTitle={episode.title_ko}
           placeholderSubtitle={episode.air_date}
+          formatId={episode.ontology.format[0]}
+          eraId={episode.era_id}
           testId={`episode-thumb-${episode.episode_id}`}
         />
       </button>

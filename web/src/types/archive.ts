@@ -74,9 +74,69 @@ export interface TasteQuestion {
   options: TasteOption[];
 }
 
+export type SpecialType = 'multi_arc' | 'season_era' | 'single_classic';
+
+export interface SubArcChapter {
+  chapter_id: string;
+  title_ko: string;
+  episode_ids: string[];
+  summary_ko: string;
+}
+
+export interface SubThemeItem {
+  id: string;
+  parent_theme_id: string;
+  label_ko: string;
+  description_ko: string;
+}
+
+export interface YearSummary {
+  year: number;
+  episode_count: number;
+  era_ids: string[];
+  key_cast: string[];
+  availability_counts: Record<AvailabilityStatus, number>;
+  highlight_special_ids: string[];
+}
+
+export type GraphNodeKind = 'special' | 'series_group' | 'format' | 'theme' | 'era';
+export type GraphEdgeKind =
+  | 'sequel_of'
+  | 'spin_off'
+  | 'co_aired_bridge'
+  | 'same_format'
+  | 'shared_theme'
+  | 'era_highlight';
+
+export interface OntologyGraphNode {
+  id: string;
+  kind: GraphNodeKind;
+  label_ko: string;
+  short_label_ko: string;
+  cluster_id: string;
+  special_id?: string | null;
+  era_id?: string | null;
+  year?: number | null;
+  episode_count?: number;
+  availability_status?: AvailabilityStatus;
+}
+
+export interface OntologyGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: GraphEdgeKind;
+  label_ko?: string | null;
+  weight: number;
+}
+
 export interface OntologyConfig {
   axes: OntologyAxes;
   taste_questions: TasteQuestion[];
+  sub_themes?: SubThemeItem[];
+  years?: YearSummary[];
+  graph_nodes?: OntologyGraphNode[];
+  graph_edges?: OntologyGraphEdge[];
 }
 
 export interface EpisodeOntology {
@@ -142,6 +202,8 @@ export interface Episode {
   youtube: EpisodeYouTubeInfo;
   thumbnail_url?: string | null;
   hq_thumbnail_url?: string | null;
+  sub_themes?: string[];
+  signature_moment_ko?: string | null;
 }
 
 export interface Special {
@@ -161,6 +223,16 @@ export interface Special {
   thumbnail_url?: string | null;
   preview_thumbnails?: string[] | null;
   preview_hq_thumbnails?: string[] | null;
+  special_type?: SpecialType;
+  entry_episode_id?: string | null;
+  co_aired_special_ids?: string[];
+  series_group_id?: string | null;
+  series_group_label?: string | null;
+  sub_themes?: string[];
+  signature_quotes?: string[];
+  related_special_ids?: string[];
+  sequel_special_ids?: string[];
+  sub_arc_chapters?: SubArcChapter[];
 }
 
 export interface YouTubeCatalogItem {
@@ -194,6 +266,15 @@ export interface PlaylistEntry {
   is_reverse_order?: boolean;
 }
 
+export interface ThumbnailProbeStats {
+  verified_live_count: number;
+  optimistic_fallback_count: number;
+  maxres_count: number;
+  sd_count: number;
+  hq_count: number;
+  mq_count: number;
+}
+
 export interface CoverageReport {
   generated_at: string;
   total_episodes: number;
@@ -206,6 +287,7 @@ export interface CoverageReport {
   excluded_live_or_invalid_count: number;
   unmatched_episode_ids: string[];
   ko_source_counts: Record<KoSource, number>;
+  thumbnail_probe_stats?: ThumbnailProbeStats;
 }
 
 export interface ArchiveDataset {
@@ -251,6 +333,9 @@ export interface TasteRecommendation {
   matched_tags: string[];
   special?: Special;
   episodes: Episode[];
+  specialEpisodes?: Episode[];
+  entryEpisode?: Episode;
+  resumeEpisode?: Episode;
 }
 
 export type YouTubeUrlMode = 'https' | 'android_intent';

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none">
+  <rect width="320" height="180" rx="12" fill="#1B2E59"/>
+  <rect x="8" y="8" width="304" height="164" rx="8" fill="#142244" stroke="#F4B400" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- City radar grid -->
+  <circle cx="218" cy="90" r="64" stroke="#F6F5F0" stroke-opacity="0.14" stroke-width="1.5"/>
+  <circle cx="218" cy="90" r="42" stroke="#F4B400" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <circle cx="218" cy="90" r="18" stroke="#F4B400" stroke-width="2.5"/>
+  <line x1="146" y1="90" x2="290" y2="90" stroke="#F6F5F0" stroke-opacity="0.15" stroke-width="1"/>
+  <line x1="218" y1="18" x2="218" y2="162" stroke="#F6F5F0" stroke-opacity="0.15" stroke-width="1"/>
+  <!-- Pursuit route -->
+  <path d="M44 134L98 106L134 122L184 74L218 90" stroke="#F4B400" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="44" cy="134" r="5" fill="#F6F5F0"/>
+  <circle cx="134" cy="122" r="4.5" fill="#F6F5F0"/>
+  <circle cx="218" cy="90" r="7" fill="#F4B400"/>
+  <!-- Tag pill motif -->
+  <rect x="24" y="24" width="68" height="16" rx="8" fill="#F4B400"/>
+  <rect x="33" y="30" width="50" height="4" rx="2" fill="#141519"/>
+  <rect x="24" y="52" width="96" height="8" rx="4" fill="#F6F5F0" fill-opacity="0.85"/>
+  <rect x="24" y="66" width="68" height="6" rx="3" fill="#F6F5F0" fill-opacity="0.4"/>
+</svg>

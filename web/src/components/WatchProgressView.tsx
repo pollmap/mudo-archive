@@ -334,6 +334,8 @@ export default function WatchProgressView({
                         alt={`${ep.title_ko} 썸네일`}
                         badge={`${ep.global_number}화`}
                         placeholderTitle={ep.title_ko}
+                        formatId={ep.ontology.format[0]}
+                        eraId={ep.era_id}
                         compact
                         className="w-20 shrink-0 rounded-lg border border-[#E4E1D8]"
                       />
@@ -388,6 +390,8 @@ export default function WatchProgressView({
                     alt={`${ep.title_ko} 썸네일`}
                     badge={`${ep.global_number}화`}
                     placeholderTitle={ep.title_ko}
+                    formatId={ep.ontology.format[0]}
+                    eraId={ep.era_id}
                     compact
                     className="w-20 shrink-0 rounded-lg border border-[#E4E1D8]"
                   />

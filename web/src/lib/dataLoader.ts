@@ -13,6 +13,7 @@ interface DatasetIndex {
   episodesById: Map<string, Episode>;
   specialsById: Map<string, Special>;
   episodesBySpecialId: Map<string, Episode[]>;
+  episodesByYear: Map<number, Episode[]>;
   playlistsById: Map<string, PlaylistEntry>;
   erasById: Map<string, Era>;
   catalogByVideoId: Map<string, YouTubeCatalogItem>;
@@ -26,6 +27,7 @@ function buildIndex(dataset: ArchiveDataset): DatasetIndex {
   const episodesById = new Map<string, Episode>();
   const specialsById = new Map<string, Special>();
   const episodesBySpecialId = new Map<string, Episode[]>();
+  const episodesByYear = new Map<number, Episode[]>();
   const playlistsById = new Map<string, PlaylistEntry>();
   const erasById = new Map<string, Era>();
   const catalogByVideoId = new Map<string, YouTubeCatalogItem>();
@@ -36,6 +38,15 @@ function buildIndex(dataset: ArchiveDataset): DatasetIndex {
 
   for (const ep of dataset.episodes) {
     episodesById.set(ep.episode_id, ep);
+    const year = Number(ep.air_date.slice(0, 4));
+    if (Number.isFinite(year) && year > 0) {
+      const yearList = episodesByYear.get(year);
+      if (yearList) {
+        yearList.push(ep);
+      } else {
+        episodesByYear.set(year, [ep]);
+      }
+    }
     if (ep.special_id) {
       const list = episodesBySpecialId.get(ep.special_id);
       if (list) {
@@ -63,6 +74,9 @@ function buildIndex(dataset: ArchiveDataset): DatasetIndex {
   for (const list of episodesBySpecialId.values()) {
     list.sort((a, b) => a.global_number - b.global_number);
   }
+  for (const list of episodesByYear.values()) {
+    list.sort((a, b) => a.global_number - b.global_number);
+  }
 
   for (const pl of dataset.playlists) {
     playlistsById.set(pl.playlist_id, pl);
@@ -76,6 +90,7 @@ function buildIndex(dataset: ArchiveDataset): DatasetIndex {
     episodesById,
     specialsById,
     episodesBySpecialId,
+    episodesByYear,
     playlistsById,
     erasById,
     catalogByVideoId,
@@ -211,4 +226,21 @@ export function getYouTubeCatalogItem(
   dataset?: ArchiveDataset
 ): YouTubeCatalogItem | undefined {
   return getIndex(dataset)?.catalogByVideoId.get(videoId);
+}
+
+export function getEpisodesByYear(year: number, dataset?: ArchiveDataset): Episode[] {
+  const found = getIndex(dataset)?.episodesByYear.get(year);
+  return found ? [...found] : [];
+}
+
+export function getEntryEpisodeForSpecial(
+  special: Special,
+  dataset?: ArchiveDataset
+): Episode | undefined {
+  if (special.entry_episode_id) {
+    const entry = getEpisodeById(special.entry_episode_id, dataset);
+    if (entry) return entry;
+  }
+  const eps = getEpisodesForSpecial(special.special_id, dataset);
+  return eps[0];
 }

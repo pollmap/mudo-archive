@@ -3,9 +3,14 @@ import path from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArchiveDataset, Episode } from '../types/archive';
+import { setDatasetForTest, clearDatasetCache } from '../lib/dataLoader';
 import { buildEpisodeLinkPlan } from '../lib/youtubeLinker';
 import { createEmptyWatchState, toggleEpisodeWatched } from '../lib/watchStore';
 import { recommendByTaste } from '../lib/tasteEngine';
+import ArchiveStructureViz from '../components/ArchiveStructureViz';
+import DetailDrawer from '../components/DetailDrawer';
+import OntologyGraphView from '../components/OntologyGraphView';
+import QuickLaunchCard from '../components/QuickLaunchCard';
 import TastePicker from '../components/TastePicker';
 import EpisodeCard from '../components/EpisodeCard';
 
@@ -25,6 +30,7 @@ function loadRealDataset(): ArchiveDataset {
 describe('adversarial regressions', () => {
   afterEach(() => {
     cleanup();
+    clearDatasetCache();
   });
 
   it('uses 1-based playlist position rather than raw part_index when segmented playlist has missing clips', () => {
@@ -131,5 +137,107 @@ describe('adversarial regressions', () => {
     );
     const epLaunch = screen.getByTestId(`yt-launch-${ep1.episode_id}`);
     expect(epLaunch.className).toContain('min-w-0');
+  });
+
+  it('caps OntologyGraphView visible SVG nodes at <= 22 on large clusters and renders 2005-2018 ArchiveStructureViz on real data', () => {
+    const dataset = loadRealDataset();
+    setDatasetForTest(dataset);
+
+    const { container } = render(
+      <OntologyGraphView
+        dataset={dataset}
+        urlMode="https"
+        onOpenEpisode={vi.fn()}
+      />
+    );
+    // Switch to 'talk' cluster (49 nodes in data/ontology.json) -> MUST cap SVG nodes <= 22
+    fireEvent.click(screen.getByTestId('graph-cluster-btn-talk'));
+    const svgNodes = container.querySelectorAll('[data-graph-node="true"]');
+    expect(svgNodes.length).toBeGreaterThan(0);
+    expect(svgNodes.length).toBeLessThanOrEqual(22);
+
+    // ArchiveStructureViz renders all 14 years (2005..2018)
+    cleanup();
+    render(
+      <ArchiveStructureViz
+        dataset={dataset}
+        watchState={createEmptyWatchState()}
+        onFilterByEra={vi.fn()}
+        onFilterByFormat={vi.fn()}
+        onFilterByYear={vi.fn()}
+        onFilterByPlayableFull={vi.fn()}
+        onOpenEpisode={vi.fn()}
+      />
+    );
+    for (let yr = 2005; yr <= 2018; yr += 1) {
+      expect(screen.getByTestId(`year-matrix-row-${yr}`)).toBeDefined();
+    }
+  });
+
+  it('renders single chronological CTA for reverse-order sp-s01-reckless-challenge and QuickLaunchCard never cold-starts on Part 2+', () => {
+    const dataset = loadRealDataset();
+    setDatasetForTest(dataset);
+
+    const s01Special = dataset.specials.find((s) => s.special_id === 'sp-s01-reckless-challenge')!;
+    const s01Eps = dataset.episodes.filter((e) => e.special_id === 'sp-s01-reckless-challenge');
+    const s01Pl = dataset.playlists.find((p) => p.playlist_id === s01Special.playlist_id)!;
+
+    const { container } = render(
+      <DetailDrawer
+        episode={s01Eps[0]}
+        dataset={dataset}
+        era={dataset.eras.find((e) => e.era_id === s01Special.era_id)}
+        special={s01Special}
+        specialEpisodes={s01Eps}
+        specialPlaylist={s01Pl}
+        relatedSpecials={[]}
+        ontology={dataset.ontology}
+        watchState={createEmptyWatchState()}
+        urlMode="https"
+        onClose={vi.fn()}
+        onSelectEpisode={vi.fn()}
+        onSelectSpecial={vi.fn()}
+        onToggleWatched={vi.fn()}
+        onTogglePartWatched={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSelectOntologyTag={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('detail-reverse-order-warning')).toBeDefined();
+    expect(screen.getByTestId('special-sub-chapters-sp-s01-reckless-challenge')).toBeDefined();
+    expect(container.querySelectorAll('[data-testid="detail-special-full-link"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-testid^="detail-special-chronological-queue-"]')).toHaveLength(1);
+
+    // QuickLaunchCard cold-start checks across multiple "다른 화" picks
+    cleanup();
+    render(
+      <QuickLaunchCard
+        dataset={dataset}
+        watchState={createEmptyWatchState()}
+        urlMode="https"
+        onOpenDetail={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+        onOpenYouTubeGuide={vi.fn()}
+        onGoExploreSpecials={vi.fn()}
+        onGoExploreBeginner={vi.fn()}
+        onGoTaste={vi.fn()}
+      />
+    );
+    for (let step = 0; step < 5; step += 1) {
+      const cardText = screen.getByTestId('today-mudo-card').textContent ?? '';
+      const m = cardText.match(/통산\s*(\d+)화/);
+      expect(m).not.toBeNull();
+      const pickedEp = dataset.episodes.find((e) => e.global_number === Number(m![1]))!;
+      expect(['full_available', 'segmented_only']).toContain(pickedEp.youtube.availability_status);
+      if (pickedEp.special_id) {
+        const sp = dataset.specials.find((s) => s.special_id === pickedEp.special_id)!;
+        if (sp.episode_count >= 2) {
+          const expectedEntryId = sp.entry_episode_id ?? sp.episode_ids[0];
+          expect(pickedEp.episode_id).toBe(expectedEntryId);
+        }
+      }
+      fireEvent.click(screen.getByTestId('refresh-today-pick-btn'));
+    }
   });
 });

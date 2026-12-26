@@ -46,6 +46,8 @@ jobs:
           test -s web/dist/icons/icon-192.png
           test -s web/dist/icons/icon-512.png
           test -s web/dist/icons/apple-touch-icon-180.png
+          test -s web/dist/brand/mudo-emblem.svg
+          test -s web/dist/brand/mudo-masthead.svg
           touch web/dist/.nojekyll
 
       - name: Setup Pages

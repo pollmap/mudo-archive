@@ -9,7 +9,7 @@ import type {
   YouTubeLinkPlan,
 } from '../types/archive';
 import { clearDatasetCache, setDatasetForTest } from '../lib/dataLoader';
-import { createEmptyWatchState, toggleBookmark, togglePartWatched } from '../lib/watchStore';
+import { createEmptyWatchState, toggleBookmark, toggleEpisodeWatched, togglePartWatched } from '../lib/watchStore';
 import { buildEpisodeQueuePlan } from '../lib/youtubeLinker';
 import DetailDrawer from '../components/DetailDrawer';
 import EpisodeCard from '../components/EpisodeCard';
@@ -85,8 +85,8 @@ function makeEp(
       tier: tier as Episode['youtube']['parts'][number]['tier'],
       match_confidence: 0.99,
       match_reason: 'exact',
-      thumbnail_url: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`,
-      hq_thumbnail_url: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+      thumbnail_url: `https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`,
+      hq_thumbnail_url: `https://i.ytimg.com/vi/${vid}/sddefault.jpg`,
     };
   });
 
@@ -123,8 +123,8 @@ function makeEp(
       sequel_ids: [],
       related_special_ids: [],
     },
-    thumbnail_url: withThumbs && parts[0] ? `https://i.ytimg.com/vi/${parts[0].video_id}/mqdefault.jpg` : null,
-    hq_thumbnail_url: withThumbs && parts[0] ? `https://i.ytimg.com/vi/${parts[0].video_id}/hqdefault.jpg` : null,
+    thumbnail_url: withThumbs && parts[0] ? `https://i.ytimg.com/vi/${parts[0].video_id}/maxresdefault.jpg` : null,
+    hq_thumbnail_url: withThumbs && parts[0] ? `https://i.ytimg.com/vi/${parts[0].video_id}/sddefault.jpg` : null,
     youtube: {
       availability_status: status,
       canonical_tier:
@@ -156,9 +156,9 @@ function makeSpecial(
   const previewThumbs =
     opts.previewThumbs ??
     episodes
-      .flatMap((ep) => (ep.youtube.parts[0] ? [`https://i.ytimg.com/vi/${ep.youtube.parts[0].video_id}/mqdefault.jpg`] : []))
+      .flatMap((ep) => (ep.youtube.parts[0] ? [`https://i.ytimg.com/vi/${ep.youtube.parts[0].video_id}/maxresdefault.jpg`] : []))
       .slice(0, 4);
-  const previewHqThumbs = previewThumbs.map((u) => u.replace('/mqdefault.jpg', '/hqdefault.jpg'));
+  const previewHqThumbs = previewThumbs.map((u) => u.replace('/maxresdefault.jpg', '/sddefault.jpg'));
 
   return {
     special_id: id,
@@ -190,7 +190,7 @@ describe('M2 SPEC acceptance & regression suite', () => {
     clearDatasetCache();
   });
 
-  it('renders EpisodeCard thumbnail with mqdefault -> hqdefault -> placeholder fallback and 0 broken imgs', () => {
+  it('renders EpisodeCard thumbnail with maxresdefault -> sddefault -> hqdefault -> mqdefault -> archival cover cascade and 0 broken imgs', () => {
     const ep = makeEp(123, { titleKo: 'PD 특공대 (1)' });
     const { container, rerender } = render(
       <EpisodeCard
@@ -207,21 +207,33 @@ describe('M2 SPEC acceptance & regression suite', () => {
 
     const img = container.querySelector('img') as HTMLImageElement | null;
     expect(img).not.toBeNull();
-    expect(img!.src).toContain('/mqdefault.jpg');
+    expect(img!.src).toContain('/maxresdefault.jpg');
     expect(img!.getAttribute('loading')).toBe('lazy');
 
-    // 1st error -> falls back to hqdefault.jpg
+    // 1st error -> falls back to sddefault.jpg
     fireEvent.error(img!);
     const imgAfterFirstErr = container.querySelector('img') as HTMLImageElement | null;
     expect(imgAfterFirstErr).not.toBeNull();
-    expect(imgAfterFirstErr!.src).toContain('/hqdefault.jpg');
+    expect(imgAfterFirstErr!.src).toContain('/sddefault.jpg');
 
-    // 2nd error -> falls back to archival placeholder with 0 broken <img> left in DOM
+    // 2nd error -> falls back to hqdefault.jpg
     fireEvent.error(imgAfterFirstErr!);
+    const imgAfterSecondErr = container.querySelector('img') as HTMLImageElement | null;
+    expect(imgAfterSecondErr).not.toBeNull();
+    expect(imgAfterSecondErr!.src).toContain('/hqdefault.jpg');
+
+    // 3rd error -> falls back to mqdefault.jpg
+    fireEvent.error(imgAfterSecondErr!);
+    const imgAfterThirdErr = container.querySelector('img') as HTMLImageElement | null;
+    expect(imgAfterThirdErr).not.toBeNull();
+    expect(imgAfterThirdErr!.src).toContain('/mqdefault.jpg');
+
+    // 4th error -> falls back to MudoArchivalCover with 0 broken <img> left in DOM
+    fireEvent.error(imgAfterThirdErr!);
     expect(container.querySelectorAll('img')).toHaveLength(0);
     expect(container.textContent).toContain('PD 특공대 (1)');
 
-    // Null thumbnail renders archival placeholder directly with 0 <img> elements
+    // Null thumbnail renders MudoArchivalCover directly with 0 <img> elements
     const noThumbEp = makeEp(124, { status: 'unavailable_on_youtube', withThumbs: false, titleKo: '미등록 회차' });
     rerender(
       <EpisodeCard
@@ -236,6 +248,7 @@ describe('M2 SPEC acceptance & regression suite', () => {
       />
     );
     expect(container.querySelectorAll('img')).toHaveLength(0);
+    expect(container.textContent).toContain('미등록 회차');
   });
 
   it('renders SpecialThumbnailCollage 0/1/2/3/4 tile layouts, extended search, sort, and segmented_only filter', () => {
@@ -342,10 +355,15 @@ describe('M2 SPEC acceptance & regression suite', () => {
     expect(screen.getByTestId('special-card-sp-3').querySelectorAll('img')).toHaveLength(3);
     expect(screen.getByTestId('special-card-sp-4').querySelectorAll('img')).toHaveLength(4);
 
-    // Fallback chain on collage tile img: mqdefault -> hqdefault -> removed
+    // Fallback chain on collage tile img: maxresdefault -> sddefault -> hqdefault -> mqdefault -> removed
     const sp1Img = screen.getByTestId('special-card-sp-1').querySelector('img')!;
+    expect(sp1Img.src).toContain('/maxresdefault.jpg');
     fireEvent.error(sp1Img);
+    expect(screen.getByTestId('special-card-sp-1').querySelector('img')!.src).toContain('/sddefault.jpg');
+    fireEvent.error(screen.getByTestId('special-card-sp-1').querySelector('img')!);
     expect(screen.getByTestId('special-card-sp-1').querySelector('img')!.src).toContain('/hqdefault.jpg');
+    fireEvent.error(screen.getByTestId('special-card-sp-1').querySelector('img')!);
+    expect(screen.getByTestId('special-card-sp-1').querySelector('img')!.src).toContain('/mqdefault.jpg');
     fireEvent.error(screen.getByTestId('special-card-sp-1').querySelector('img')!);
     expect(screen.getByTestId('special-card-sp-1').querySelectorAll('img')).toHaveLength(0);
 
@@ -765,5 +783,257 @@ describe('M2 SPEC acceptance & regression suite', () => {
       />
     );
     expect(progressContainer.querySelectorAll('img').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('enforces M3 Part 1 cold-start, normalized part ordinals, single reverse-order CTA, TastePicker dual actions, and M3 visualizations', () => {
+    const ep1 = makeEp(201, { specialId: 'sp-arc-m3', titleKo: '연작 특집 (1)', airDate: '2011-05-07' });
+    const ep2 = makeEp(202, { specialId: 'sp-arc-m3', titleKo: '연작 특집 (2)', airDate: '2011-05-14' });
+    // ep3 has raw part_index [4, 5, 6] to verify ordinal normalization (1..3, never 4/3편)
+    const ep3 = makeEp(203, { specialId: 'sp-arc-m3', titleKo: '연작 특집 (3)', airDate: '2011-05-21', partsCount: 3 });
+    ep3.youtube.parts = ep3.youtube.parts.map((p, i) => ({
+      ...p,
+      part_index: i + 4,
+      special_playlist_index: i + 4,
+    }));
+
+    const spArc: Special = {
+      ...makeSpecial('sp-arc-m3', 'M3 연작 특집', [ep1, ep2, ep3], {
+        playlistId: 'PL_REV_M3',
+      }),
+      special_type: 'multi_arc',
+      entry_episode_id: ep1.episode_id,
+      sub_arc_chapters: [
+        {
+          chapter_id: 'ch-1',
+          title_ko: '전반부 (1~2화)',
+          episode_ids: [ep1.episode_id, ep2.episode_id],
+          summary_ko: '전반부 요약',
+        },
+        {
+          chapter_id: 'ch-2',
+          title_ko: '후반부 (3화)',
+          episode_ids: [ep3.episode_id],
+          summary_ko: '후반부 요약',
+        },
+      ],
+    };
+
+    const revPl: PlaylistEntry = {
+      playlist_id: 'PL_REV_M3',
+      title: '역순 특집 목록',
+      channel_id: 'UCG5bAssl2H0wjLG4BEv5ScQ',
+      channel_name: '옛드',
+      kind: 'curated_official_special',
+      verified_official_only: true,
+      special_id: 'sp-arc-m3',
+      episode_id: null,
+      video_ids: [ep3.youtube.parts[0].video_id, ep1.youtube.parts[0].video_id],
+      item_count: 2,
+      total_duration_sec: 3600,
+      is_reverse_order: true,
+    };
+
+    const dataset: ArchiveDataset = {
+      eras: [
+        {
+          era_id: 'era-4-golden-6',
+          name_ko: '황금기',
+          short_label: '황금기',
+          start_date: '2008-06-07',
+          end_date: '2012-07-21',
+          episode_count: 3,
+          summary_ko: '전성기',
+          core_cast: ['유재석', '박명수'],
+        },
+      ],
+      ontology: {
+        ...makeOntology(),
+        years: [
+          {
+            year: 2011,
+            episode_count: 3,
+            era_ids: ['era-4-golden-6'],
+            key_cast: ['유재석', '박명수'],
+            availability_counts: { full_available: 3, partial_available: 0, segmented_only: 0, unavailable_on_youtube: 0 },
+            highlight_special_ids: ['sp-arc-m3'],
+          },
+        ],
+        graph_nodes: [
+          { id: 'group:chase', kind: 'series_group', label_ko: '추격전 계보', short_label_ko: '추격전 계보', cluster_id: 'chase' },
+          { id: 'sp-arc-m3', kind: 'special', label_ko: 'M3 연작 특집', short_label_ko: 'M3 연작', cluster_id: 'chase', special_id: 'sp-arc-m3', era_id: 'era-4-golden-6', year: 2011, episode_count: 3, availability_status: 'full_available' },
+        ],
+        graph_edges: [
+          { id: 'e1', source: 'group:chase', target: 'sp-arc-m3', kind: 'same_format', weight: 2 },
+        ],
+      },
+      specials: [spArc],
+      episodes: [ep1, ep2, ep3],
+      youtubeCatalog: [],
+      playlists: [revPl],
+      coverageReport: {
+        generated_at: '2026-12-26T00:00:00Z',
+        total_episodes: 3,
+        status_counts: { full_available: 3, partial_available: 0, segmented_only: 0, unavailable_on_youtube: 0 },
+        tier_counts: { original_full_part: 3, original_single_full: 0, original_segmented_playlist: 0, edited_highlight: 0, edited_compilation: 0, unavailable: 0 },
+        total_youtube_videos_scanned: 7,
+        unique_catalog_videos: 7,
+        dedup_removed_total: 0,
+        excluded_edited_count: 0,
+        excluded_live_or_invalid_count: 0,
+        unmatched_episode_ids: [],
+        ko_source_counts: { youtube_official: 0, kowiki: 0, curated_ko: 3, enwiki_localized: 0 },
+      },
+    };
+    setDatasetForTest(dataset);
+
+    // 1. QuickLaunchCard: cold-start MUST land on ep1 (Part 1), and Continue Watching normalizes [4,5,6] -> 1/3번째 영상
+    let watchState = createEmptyWatchState();
+    watchState = togglePartWatched(watchState, ep3, 4, true, '2026-12-26T10:00:00Z');
+    render(
+      <QuickLaunchCard
+        dataset={dataset}
+        watchState={watchState}
+        urlMode="https"
+        onOpenDetail={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+        onOpenYouTubeGuide={vi.fn()}
+        onGoExploreSpecials={vi.fn()}
+        onGoExploreBeginner={vi.fn()}
+        onGoTaste={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('today-mudo-card').textContent).toContain('연작 특집 (1)');
+    expect(screen.getByTestId('today-series-entry-badge').textContent).toContain('특집 1화부터 · 총 3화 연작');
+    const continueText = screen.getByTestId(`continue-item-${ep3.episode_id}`).textContent ?? '';
+    expect(continueText).toContain('다음 2/3번째 영상');
+    expect(continueText).not.toContain('4/3편');
+    expect(continueText).not.toContain('5/3편');
+
+    // 2. DetailDrawer: normalized 1편/2편/3편 ordinals + single chronological reverse-order button + SpecialArcVisualizer + sub_arc_chapters
+    cleanup();
+    const { container: drawerContainer } = render(
+      <DetailDrawer
+        episode={ep3}
+        dataset={dataset}
+        era={dataset.eras[0]}
+        special={spArc}
+        specialEpisodes={[ep1, ep2, ep3]}
+        specialPlaylist={revPl}
+        relatedSpecials={[]}
+        ontology={dataset.ontology}
+        watchState={watchState}
+        urlMode="https"
+        onClose={vi.fn()}
+        onSelectEpisode={vi.fn()}
+        onSelectSpecial={vi.fn()}
+        onToggleWatched={vi.fn()}
+        onTogglePartWatched={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSelectOntologyTag={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('part-ordinal-label-4').textContent).toBe('1편');
+    expect(screen.getByTestId('part-ordinal-label-5').textContent).toBe('2편');
+    expect(screen.getByTestId('part-ordinal-label-6').textContent).toBe('3편');
+    expect(screen.getByTestId(`special-arc-viz-${spArc.special_id}`)).toBeDefined();
+    expect(screen.getByTestId(`special-sub-chapters-${spArc.special_id}`)).toBeDefined();
+    // Single chronological watch_videos CTA for reverse-order (no duplicate detail-special-full-link!)
+    expect(drawerContainer.querySelectorAll('[data-testid="detail-special-full-link"]')).toHaveLength(0);
+    expect(drawerContainer.querySelectorAll('[data-testid="detail-special-chronological-queue-link"]')).toHaveLength(1);
+
+    // 3. TastePicker: cold-start shows "1화부터 YouTube 바로 재생"; partially watched shows BOTH 이어보기 & 1화부터 다시 보기
+    cleanup();
+    render(
+      <TastePicker
+        dataset={dataset}
+        watchState={createEmptyWatchState()}
+        urlMode="https"
+        onOpenDetail={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByTestId('taste-option-opt_chase'));
+    fireEvent.click(screen.getByTestId('taste-submit-btn'));
+    expect(screen.getByTestId('taste-rec-launch-1').textContent).toContain('1화부터');
+    expect(screen.queryByTestId('taste-rec-restart-1')).toBeNull();
+
+    cleanup();
+    const partialWatch = toggleEpisodeWatched(createEmptyWatchState(), ep1, true);
+    render(
+      <TastePicker
+        dataset={dataset}
+        watchState={partialWatch}
+        urlMode="https"
+        onOpenDetail={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByTestId('taste-option-opt_chase'));
+    fireEvent.click(screen.getByTestId('taste-submit-btn'));
+    expect(screen.getByTestId('taste-rec-launch-1').textContent).toContain('이어보기 (2화부터)');
+    expect(screen.getByTestId('taste-rec-restart-1').textContent).toContain('1화부터 다시 보기');
+
+    // 4. OntologyExplorer 4 tabs + ArchiveStructureViz + OntologyGraphView node inspector
+    cleanup();
+    let curFilters = { ...DEFAULT_EXPLORE_FILTERS };
+    const { rerender: rerenderExplore } = render(
+      <OntologyExplorer
+        dataset={dataset}
+        watchState={partialWatch}
+        urlMode="https"
+        filters={curFilters}
+        onFiltersChange={(next) => {
+          curFilters = next;
+        }}
+        onOpenDetail={vi.fn()}
+        onToggleWatched={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('explore-mode-specials')).toBeDefined();
+    expect(screen.getByTestId('explore-mode-episodes')).toBeDefined();
+    expect(screen.getByTestId('explore-mode-structure')).toBeDefined();
+    expect(screen.getByTestId('explore-mode-ontology')).toBeDefined();
+
+    curFilters = { ...DEFAULT_EXPLORE_FILTERS, viewMode: 'structure' };
+    rerenderExplore(
+      <OntologyExplorer
+        dataset={dataset}
+        watchState={partialWatch}
+        urlMode="https"
+        filters={curFilters}
+        onFiltersChange={(next) => {
+          curFilters = next;
+        }}
+        onOpenDetail={vi.fn()}
+        onToggleWatched={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('archive-structure-viz')).toBeDefined();
+    expect(screen.getByTestId('year-matrix-row-2011')).toBeDefined();
+
+    curFilters = { ...DEFAULT_EXPLORE_FILTERS, viewMode: 'ontology' };
+    rerenderExplore(
+      <OntologyExplorer
+        dataset={dataset}
+        watchState={partialWatch}
+        urlMode="https"
+        filters={curFilters}
+        onFiltersChange={(next) => {
+          curFilters = next;
+        }}
+        onOpenDetail={vi.fn()}
+        onToggleWatched={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onOpenQueueSheet={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('ontology-graph-view')).toBeDefined();
+    fireEvent.click(screen.getByTestId('graph-node-sp-arc-m3'));
+    expect(screen.getByTestId('graph-node-inspector').textContent).toContain('M3 연작 특집');
   });
 });

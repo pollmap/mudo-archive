@@ -741,4 +741,98 @@ describe('dataLoader + tasteEngine', () => {
     expect(withoutStandalone.some((r) => r.id === 'ic-s03-e410')).toBe(false);
     expect(withoutStandalone.some((r) => r.id === 'sp-totoga')).toBe(false);
   });
+
+  it('populates specialEpisodes, entryEpisode (Part 1), and resumeEpisode across cold-start and resume states', () => {
+    const watchState = createEmptyWatchState();
+    const coldRecs = recommendByTaste(
+      dataset,
+      {
+        answers: { q1_mood: ['opt_chase'] },
+        excludeWatched: true,
+        onlyOriginalFull: true,
+      },
+      watchState
+    );
+    const tailCold = coldRecs.find((r) => r.id === 'sp-tail-chase')!;
+    expect(tailCold).toBeDefined();
+    expect(tailCold.entryEpisode?.episode_id).toBe('ic-s03-e169');
+    expect(tailCold.specialEpisodes?.map((e) => e.episode_id)).toEqual([
+      'ic-s03-e169',
+      'ic-s03-e170',
+    ]);
+    expect(tailCold.resumeEpisode).toBeUndefined();
+    expect(tailCold.episodes[0].episode_id).toBe('ic-s03-e169');
+
+    // After watching Part 1, resumeEpisode points to Part 2 while entryEpisode stays Part 1
+    const afterEp1 = toggleEpisodeWatched(watchState, dataset.episodes[0], true);
+    const resumeRecs = recommendByTaste(
+      dataset,
+      {
+        answers: { q1_mood: ['opt_chase'] },
+        excludeWatched: true,
+        onlyOriginalFull: true,
+      },
+      afterEp1
+    );
+    const tailResume = resumeRecs.find((r) => r.id === 'sp-tail-chase')!;
+    expect(tailResume.entryEpisode?.episode_id).toBe('ic-s03-e169');
+    expect(tailResume.resumeEpisode?.episode_id).toBe('ic-s03-e170');
+    expect(tailResume.specialEpisodes?.map((e) => e.episode_id)).toEqual([
+      'ic-s03-e169',
+      'ic-s03-e170',
+    ]);
+    expect(tailResume.episodes.map((e) => e.episode_id)).toEqual(['ic-s03-e170']);
+  });
+
+  it('rejects multi-part specials whose entryEpisode (Part 1) is not original-full when onlyOriginalFull is true', () => {
+    const unplayableEp1: Episode = {
+      ...dataset.episodes[0],
+      episode_id: 'ic-s03-e501',
+      global_number: 554,
+      episode_number: 501,
+      special_id: 'sp-broken-part1',
+      youtube: {
+        ...dataset.episodes[0].youtube,
+        availability_status: 'partial_available',
+      },
+    };
+    const playableEp2: Episode = {
+      ...dataset.episodes[1],
+      episode_id: 'ic-s03-e502',
+      global_number: 555,
+      episode_number: 502,
+      special_id: 'sp-broken-part1',
+      youtube: {
+        ...dataset.episodes[1].youtube,
+        availability_status: 'full_available',
+      },
+    };
+    const brokenSp: Special = {
+      ...dataset.specials[0],
+      special_id: 'sp-broken-part1',
+      title_ko: '1화 부분 특집',
+      episode_ids: ['ic-s03-e501', 'ic-s03-e502'],
+      episode_count: 2,
+      availability_status: 'full_available',
+    };
+
+    const customDataset: ArchiveDataset = {
+      ...dataset,
+      episodes: [...dataset.episodes, unplayableEp1, playableEp2],
+      specials: [...dataset.specials, brokenSp],
+    };
+    setDatasetForTest(customDataset);
+
+    const recs = recommendByTaste(
+      customDataset,
+      {
+        answers: { q1_mood: ['opt_chase'] },
+        excludeWatched: false,
+        onlyOriginalFull: true,
+      },
+      createEmptyWatchState(),
+      { limit: 10 }
+    );
+    expect(recs.some((r) => r.id === 'sp-broken-part1')).toBe(false);
+  });
 });

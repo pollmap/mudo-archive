@@ -394,3 +394,265 @@ def test_cross_month_monthly_mudo_rescue_and_guest_narrative_cleanup() -> None:
     matched_count = sum(1 for e in eps if e.youtube.parts)
     assert matched_count >= 2, f"Expected cross-month 여드름 브레이크 rescue, got {matched_count} matched eps"
     assert any(c.matched_episode_id is not None for c in catalog)
+
+
+def test_probe_thumbnails_rejects_placeholder_and_offline_fallback(tmp_path) -> None:
+    from unittest.mock import patch
+    from pipeline.probe_thumbnails import probe_single_video, resolve_thumbnails_for_ids
+
+    class _Resp:
+        def __init__(self, status: int, content_length: int) -> None:
+            self.status = status
+            self.headers = {"Content-Length": str(content_length)}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout: float = 5.0):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if "maxresdefault.jpg" in url:
+            return _Resp(404, 0)
+        if "sddefault.jpg" in url:
+            # Tiny YouTube gray placeholder (< 4000 bytes) must be rejected
+            return _Resp(200, 1097)
+        if "hqdefault.jpg" in url:
+            return _Resp(200, 18500)
+        return _Resp(200, 9000)
+
+    with patch("pipeline.probe_thumbnails.urllib.request.urlopen", side_effect=_fake_urlopen):
+        res = probe_single_video("test1234567")
+        assert res is not None
+        assert res["tier"] == "hq"
+        assert res["thumbnail_url"].endswith("/hqdefault.jpg")
+        assert res["hq_thumbnail_url"].endswith("/hqdefault.jpg")
+
+    cache_file = tmp_path / "probe_cache.json"
+    out, stats = resolve_thumbnails_for_ids(
+        ["vid_offline_1", "vid_offline_2"],
+        allow_network=False,
+        cache_path=cache_file,
+    )
+    assert stats.verified_live_count == 0
+    assert stats.optimistic_fallback_count == 2
+    assert out["vid_offline_1"]["thumbnail_url"].endswith("/maxresdefault.jpg")
+    assert out["vid_offline_1"]["hq_thumbnail_url"].endswith("/sddefault.jpg")
+
+
+def test_playlist_eval_rejects_compilation_and_co_broadcast_mismatch() -> None:
+    raw = [
+        RawEpisode(
+            episode_id="ic-s03-e308",
+            global_number=361,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=308,
+            air_date="2012-12-15",
+            title_en="Infinite Express 1",
+            synopsis_en="Express delivery 1.",
+        ),
+        RawEpisode(
+            episode_id="ic-s03-e309",
+            global_number=362,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=309,
+            air_date="2012-12-22",
+            title_en="Infinite Express 2",
+            synopsis_en="Express delivery 2.",
+        ),
+        RawEpisode(
+            episode_id="ic-s03-e310",
+            global_number=363,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=310,
+            air_date="2012-12-29",
+            title_en="How About This 1",
+            synopsis_en="Park Myung-soo song festival 1.",
+        ),
+        RawEpisode(
+            episode_id="ic-s03-e311",
+            global_number=364,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=311,
+            air_date="2013-01-05",
+            title_en="How About This 2",
+            synopsis_en="Park Myung-soo song festival 2.",
+        ),
+    ]
+    episodes, specials = enrich_episodes(raw)
+    crawl_data = {
+        "ollkeul_upload_entries": [
+            {
+                "id": "v_310_part1",
+                "title": "[무도] 박명수의 어떤가요 1편 MBC121229방송",
+                "duration": 950,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+            {
+                "id": "v_311_part1",
+                "title": "[무도] 박명수의 어떤가요 2편 MBC130105방송",
+                "duration": 950,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+            {
+                "id": "v_2007_other",
+                "title": "[무도] 거성 박명수 레전드 MBC070106방송",
+                "duration": 950,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+        ],
+        "ollkeul_playlists": [],
+        "mbc_episode_playlists": [],
+        "obunsunsak_videos": [],
+        "curated_playlists": [
+            {
+                "id": "PL_COMP_TEST",
+                "title": "박명수 특집 모음",
+                "channel_id": "UC_curated",
+                "channel": "curated",
+                "entries": [
+                    {
+                        "id": "v_2007_other",
+                        "title": "[무도] 거성 박명수 레전드 MBC070106방송",
+                        "duration": 950,
+                        "channel_id": OLLKEUL_CHANNEL_ID,
+                    },
+                    {
+                        "id": "v_310_part1",
+                        "title": "[무도] 박명수의 어떤가요 1편 MBC121229방송",
+                        "duration": 950,
+                        "channel_id": OLLKEUL_CHANNEL_ID,
+                    },
+                    {
+                        "id": "v_311_part1",
+                        "title": "[무도] 박명수의 어떤가요 2편 MBC130105방송",
+                        "duration": 950,
+                        "channel_id": OLLKEUL_CHANNEL_ID,
+                    },
+                ],
+            },
+            {
+                "id": "PL_HOW_TEST",
+                "title": "[무한도전] 박명수의 어떤가요",
+                "channel_id": "UC_curated",
+                "channel": "curated",
+                "entries": [
+                    {
+                        "id": "v_310_part1",
+                        "title": "[무도] 박명수의 어떤가요 1편 MBC121229방송",
+                        "duration": 950,
+                        "channel_id": OLLKEUL_CHANNEL_ID,
+                    },
+                    {
+                        "id": "v_311_part1",
+                        "title": "[무도] 박명수의 어떤가요 2편 MBC130105방송",
+                        "duration": 950,
+                        "channel_id": OLLKEUL_CHANNEL_ID,
+                    },
+                ],
+            },
+        ],
+    }
+
+    _, out_specials, _, out_playlists, _ = match_and_dedup(episodes, specials, crawl_data)
+    sp_map = {sp.special_id: sp for sp in out_specials}
+    pl_map = {pl.playlist_id: pl for pl in out_playlists}
+    assert pl_map["PL_COMP_TEST"].special_id is None
+    assert sp_map["sp-how-about-this-2013"].playlist_id == "PL_HOW_TEST"
+    assert sp_map["sp-express-2012"].playlist_id is None
+
+
+def test_select_channel_parts_and_date_typo_rescue() -> None:
+    raw = [
+        RawEpisode(
+            episode_id="ic-s03-e076",
+            global_number=129,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=76,
+            air_date="2007-10-20",
+            title_en="New Recruit Special",
+            synopsis_en="New recruit special.",
+        ),
+        RawEpisode(
+            episode_id="ic-s03-e301",
+            global_number=354,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=301,
+            air_date="2012-10-27",
+            title_en="Comma Special",
+            synopsis_en="Comma special.",
+        ),
+        RawEpisode(
+            episode_id="ic-s03-e310",
+            global_number=363,
+            season_number=3,
+            season_label="무한도전 본편",
+            episode_number=310,
+            air_date="2012-12-29",
+            title_en="How About This 1",
+            synopsis_en="Park Myung-soo song festival 1.",
+        ),
+    ]
+    episodes, specials = enrich_episodes(raw)
+    crawl_data = {
+        "ollkeul_upload_entries": [
+            # Unnumbered clip + 2편 + 1편 for ic-s03-e076: 1편 MUST precede 2편 and unnumbered must NOT jump to slot 1
+            {
+                "id": "ovj0R8xY7Pg",
+                "title": "[무한도전] 유반장 VS 박반장 [76회 20071020]",
+                "duration": 900,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+            {
+                "id": "ivbhMc8Z9NU",
+                "title": "[무한도전] 신입사원 특집 2편 [76회 20071020]",
+                "duration": 900,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+            {
+                "id": "-aX-i2rsda4",
+                "title": "[무한도전] 신입사원 특집 1편 [76회 20071020]",
+                "duration": 900,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+            # Date-typo video for e310 (title says MBC 20121027 instead of 20121229) paired with Part 3 on 20121229:
+            # must rescue Part 1 onto e310 and remain excluded from e301
+            {
+                "id": "cs1qOjUVq50",
+                "title": "[10月의 무도] “어떤 가요” 1편 (MBC 20121027 방송)",
+                "duration": 953,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+            {
+                "id": "bxGebtof9bA",
+                "title": "[12月의 무도] “어떤 가요” 3편 (MBC 20121229 방송)",
+                "duration": 950,
+                "channel_id": OLLKEUL_CHANNEL_ID,
+                "channel": "올끌",
+            },
+        ],
+        "ollkeul_playlists": [],
+        "mbc_episode_playlists": [],
+        "obunsunsak_videos": [],
+        "curated_playlists": [],
+    }
+    eps_out, _, _, _, _ = match_and_dedup(episodes, specials, crawl_data)
+    by_id = {e.episode_id: e for e in eps_out}
+    e076_vids = [p.video_id for p in by_id["ic-s03-e076"].youtube.parts]
+    assert e076_vids[:2] == ["-aX-i2rsda4", "ivbhMc8Z9NU"], f"e076 ordering regression: {e076_vids}"
+    assert [p.video_id for p in by_id["ic-s03-e310"].youtube.parts] == ["cs1qOjUVq50", "bxGebtof9bA"]
+    assert by_id["ic-s03-e301"].youtube.parts == []

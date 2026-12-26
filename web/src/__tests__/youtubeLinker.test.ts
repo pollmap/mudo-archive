@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import type { Episode, Special } from '../types/archive';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ArchiveDataset, Episode, OntologyConfig, PlaylistEntry, Special } from '../types/archive';
+import { clearDatasetCache, setDatasetForTest } from '../lib/dataLoader';
 import {
   applyYouTubeUrlMode,
   buildEpisodeLinkPlan,
@@ -7,6 +8,7 @@ import {
   buildPartWatchUrl,
   buildSpecialLinkPlan,
   formatYouTubeExport,
+  getPartOrdinalInfo,
   MAX_WATCH_VIDEOS_BATCH,
 } from '../lib/youtubeLinker';
 
@@ -443,5 +445,353 @@ describe('youtubeLinker', () => {
     expect(plan.level).toBeNull();
     expect(plan.primaryUrl).toBeNull();
     expect(plan.totalVideos).toBe(0);
+  });
+
+  afterEach(() => {
+    clearDatasetCache();
+  });
+
+  it('auto-detects isReverseOrder playlists via getPlaylistById and builds chronological watch_videos queue', () => {
+    const ep1 = makeEpisode({
+      episode_id: 'ic-s01-e001',
+      global_number: 1,
+      title_ko: '무모한 도전 1화',
+      youtube: {
+        availability_status: 'full_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: 'PL_REV_AUTO',
+        parts: [
+          {
+            video_id: 'rev_ep1',
+            part_index: 1,
+            special_playlist_index: 2,
+            title: '1화',
+            channel_id: 'UCG5bAssl2H0wjLG4BEv5ScQ',
+            channel_name: '옛드',
+            duration_sec: 1200,
+            tier: 'original_full_part',
+            match_confidence: 0.99,
+            match_reason: 'exact',
+          },
+        ],
+        dedup_removed_count: 0,
+      },
+    });
+    const ep2 = makeEpisode({
+      episode_id: 'ic-s01-e002',
+      global_number: 2,
+      title_ko: '무모한 도전 2화',
+      youtube: {
+        availability_status: 'full_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: 'PL_REV_AUTO',
+        parts: [
+          {
+            video_id: 'rev_ep2',
+            part_index: 1,
+            special_playlist_index: 1,
+            title: '2화',
+            channel_id: 'UCG5bAssl2H0wjLG4BEv5ScQ',
+            channel_name: '옛드',
+            duration_sec: 1200,
+            tier: 'original_full_part',
+            match_confidence: 0.99,
+            match_reason: 'exact',
+          },
+        ],
+        dedup_removed_count: 0,
+      },
+    });
+
+    const special: Special = {
+      special_id: 'sp-rev-auto',
+      title_ko: '무모한 도전',
+      summary_ko: '역순 재생목록 테스트',
+      era_id: 'era-1-reckless',
+      episode_ids: ['ic-s01-e001', 'ic-s01-e002'],
+      episode_count: 2,
+      start_date: '2005-04-23',
+      end_date: '2005-04-30',
+      ontology: ep1.ontology,
+      playlist_id: 'PL_REV_AUTO',
+      availability_status: 'full_available',
+      total_original_parts: 2,
+      total_duration_sec: 2400,
+    };
+
+    const playlist: PlaylistEntry = {
+      playlist_id: 'PL_REV_AUTO',
+      title: '무모한 도전 역순 목록',
+      channel_id: 'UCG5bAssl2H0wjLG4BEv5ScQ',
+      channel_name: '옛드',
+      kind: 'curated_official_special',
+      verified_official_only: true,
+      special_id: 'sp-rev-auto',
+      episode_id: null,
+      video_ids: ['rev_ep2', 'rev_ep1'],
+      item_count: 2,
+      total_duration_sec: 2400,
+      is_reverse_order: true,
+    };
+
+    const ontology: OntologyConfig = {
+      axes: {
+        format: [{ id: 'sitcom_skit', label_ko: '상황극', description_ko: '상황극' }],
+        themes: [{ id: 'character_chemistry', label_ko: '관계성', description_ko: '관계성' }],
+        members_focus: [{ id: 'group_all', label_ko: '단체', description_ko: '단체' }],
+        mood: [{ id: 'chaotic_absurd', label_ko: '병맛', description_ko: '병맛' }],
+        viewing_context: [{ id: 'binge_arc', label_ko: '몰아보기', description_ko: '몰아보기' }],
+        intensity: [{ id: 'medium_engage', label_ko: '보통', description_ko: '보통' }],
+      },
+      taste_questions: [
+        {
+          question_id: 'q1',
+          step_order: 1,
+          prompt_ko: '분위기',
+          multi_select: false,
+          options: [{ option_id: 'o1', label_ko: '상황극', hint_ko: '상황극', tag_weights: {} }],
+        },
+      ],
+    };
+
+    const dataset: ArchiveDataset = {
+      eras: [
+        {
+          era_id: 'era-1-reckless',
+          name_ko: '무모한 도전',
+          short_label: '1기',
+          start_date: '2005-04-23',
+          end_date: '2005-10-22',
+          episode_count: 2,
+          summary_ko: '1기',
+          core_cast: ['유재석'],
+        },
+      ],
+      ontology,
+      specials: [special],
+      episodes: [ep1, ep2],
+      youtubeCatalog: [],
+      playlists: [playlist],
+      coverageReport: {
+        generated_at: '2026-12-26T00:00:00Z',
+        total_episodes: 2,
+        status_counts: {
+          full_available: 2,
+          partial_available: 0,
+          segmented_only: 0,
+          unavailable_on_youtube: 0,
+        },
+        tier_counts: {
+          original_full_part: 2,
+          original_single_full: 0,
+          original_segmented_playlist: 0,
+          edited_highlight: 0,
+          edited_compilation: 0,
+          unavailable: 0,
+        },
+        total_youtube_videos_scanned: 2,
+        unique_catalog_videos: 2,
+        dedup_removed_total: 0,
+        excluded_edited_count: 0,
+        excluded_live_or_invalid_count: 0,
+        unmatched_episode_ids: [],
+        ko_source_counts: { youtube_official: 0, kowiki: 0, curated_ko: 2, enwiki_localized: 0 },
+      },
+    };
+    setDatasetForTest(dataset);
+
+    // Even without options.isReverseOrder, auto-lookup avoids playlist?list=PL...
+    const autoPlan = buildSpecialLinkPlan(special, [ep2, ep1]);
+    expect(autoPlan.level).toBe(2);
+    expect(autoPlan.playlistId).toBeNull();
+    expect(autoPlan.primaryUrl).toBe('https://www.youtube.com/watch_videos?video_ids=rev_ep1,rev_ep2');
+
+    const startEp2Plan = buildSpecialLinkPlan(special, [ep1, ep2], {
+      startFromEpisodeId: 'ic-s01-e002',
+    });
+    expect(startEp2Plan.level).toBe(2);
+    expect(startEp2Plan.primaryUrl).toBe('https://www.youtube.com/watch_videos?video_ids=rev_ep2');
+  });
+
+  it('falls back to watch_videos queue when startFromEpisodeId > Ep1 on overlap=0 playlist without special_playlist_index', () => {
+    const ep1 = makeEpisode({
+      episode_id: 'ic-s03-e169',
+      global_number: 222,
+      youtube: {
+        availability_status: 'full_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: 'PL_OVERLAP_ZERO',
+        parts: [
+          {
+            video_id: 'tail_1',
+            part_index: 1,
+            special_playlist_index: null,
+            title: '꼬리잡기 1화',
+            channel_id: 'UChY4PXxJI0aJYsGT1X6INWA',
+            channel_name: '올끌',
+            duration_sec: 1200,
+            tier: 'original_full_part',
+            match_confidence: 0.99,
+            match_reason: 'exact',
+          },
+        ],
+        dedup_removed_count: 0,
+      },
+    });
+    const ep2 = makeEpisode({
+      episode_id: 'ic-s03-e170',
+      global_number: 223,
+      youtube: {
+        availability_status: 'full_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: 'PL_OVERLAP_ZERO',
+        parts: [
+          {
+            video_id: 'tail_2',
+            part_index: 1,
+            special_playlist_index: null,
+            title: '꼬리잡기 2화',
+            channel_id: 'UChY4PXxJI0aJYsGT1X6INWA',
+            channel_name: '올끌',
+            duration_sec: 1200,
+            tier: 'original_full_part',
+            match_confidence: 0.99,
+            match_reason: 'exact',
+          },
+        ],
+        dedup_removed_count: 0,
+      },
+    });
+    const special: Special = {
+      special_id: 'sp-tail-overlap0',
+      title_ko: '꼬리잡기 특집',
+      summary_ko: 'overlap=0 curated playlist',
+      era_id: 'era-4-golden-6',
+      episode_ids: ['ic-s03-e169', 'ic-s03-e170'],
+      episode_count: 2,
+      start_date: '2009-09-05',
+      end_date: '2009-09-12',
+      ontology: ep1.ontology,
+      playlist_id: 'PL_OVERLAP_ZERO',
+      availability_status: 'full_available',
+      total_original_parts: 2,
+      total_duration_sec: 2400,
+    };
+
+    // Starting at Ep1 uses Level 1 playlist?list=PL...
+    const fromEp1 = buildSpecialLinkPlan(special, [ep1, ep2], {
+      startFromEpisodeId: 'ic-s03-e169',
+    });
+    expect(fromEp1.level).toBe(1);
+    expect(fromEp1.primaryUrl).toBe('https://www.youtube.com/playlist?list=PL_OVERLAP_ZERO');
+
+    // Starting at Ep2 (after Ep1) with no special_playlist_index MUST fall back to Level 2 watch_videos starting at ep2!
+    const fromEp2 = buildSpecialLinkPlan(special, [ep1, ep2], {
+      startFromEpisodeId: 'ic-s03-e170',
+    });
+    expect(fromEp2.level).toBe(2);
+    expect(fromEp2.primaryUrl).toBe('https://www.youtube.com/watch_videos?video_ids=tail_2');
+  });
+
+  it('computes 1-based ordinal info for sparse/non-1-based part_index lists', () => {
+    const ep = makeEpisode({
+      youtube: {
+        availability_status: 'partial_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: null,
+        parts: [4, 5, 6].map((partIndex) => ({
+          video_id: `v_p${partIndex}`,
+          part_index: partIndex,
+          title: `${partIndex}편`,
+          channel_id: 'UChY4PXxJI0aJYsGT1X6INWA',
+          channel_name: '올끌',
+          duration_sec: 900,
+          tier: 'original_full_part',
+          match_confidence: 0.99,
+          match_reason: 'exact',
+        })),
+        dedup_removed_count: 0,
+      },
+    });
+    expect(getPartOrdinalInfo(ep, 4)).toEqual({ ordinal: 1, total: 3, rawPartIndex: 4 });
+    expect(getPartOrdinalInfo(ep, 6)).toEqual({ ordinal: 3, total: 3, rawPartIndex: 6 });
+  });
+
+  it('falls back to buildEpisodeQueuePlan when PL playlist skips playable Part 1 while indexing later episodes', () => {
+    const ep1 = makeEpisode({
+      episode_id: 'ic-s03-e268',
+      global_number: 321,
+      youtube: {
+        availability_status: 'full_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: 'PL_SKIPS_PART1',
+        parts: [
+          {
+            video_id: 'part1_vid',
+            part_index: 1,
+            special_playlist_index: null,
+            title: '1화 1편',
+            channel_id: 'UChY4PXxJI0aJYsGT1X6INWA',
+            channel_name: '올끌',
+            duration_sec: 900,
+            tier: 'original_full_part',
+            match_confidence: 0.99,
+            match_reason: 'exact',
+          },
+        ],
+        dedup_removed_count: 0,
+      },
+    });
+    const ep2 = makeEpisode({
+      episode_id: 'ic-s03-e269',
+      global_number: 322,
+      youtube: {
+        availability_status: 'full_available',
+        canonical_tier: 'original_full_part',
+        episode_playlist_id: null,
+        special_playlist_id: 'PL_SKIPS_PART1',
+        parts: [
+          {
+            video_id: 'part2_vid',
+            part_index: 1,
+            special_playlist_index: 1,
+            title: '2화 1편',
+            channel_id: 'UChY4PXxJI0aJYsGT1X6INWA',
+            channel_name: '올끌',
+            duration_sec: 900,
+            tier: 'original_full_part',
+            match_confidence: 0.99,
+            match_reason: 'exact',
+          },
+        ],
+        dedup_removed_count: 0,
+      },
+    });
+    const special: Special = {
+      special_id: 'sp-skip-p1',
+      title_ko: '1화 누락 플레이리스트 특집',
+      summary_ko: '방어선 테스트',
+      era_id: 'era-4-golden-6',
+      episode_ids: ['ic-s03-e268', 'ic-s03-e269'],
+      episode_count: 2,
+      start_date: '2011-09-24',
+      end_date: '2011-10-01',
+      ontology: ep1.ontology,
+      playlist_id: 'PL_SKIPS_PART1',
+      availability_status: 'full_available',
+      total_original_parts: 2,
+      total_duration_sec: 1800,
+    };
+
+    const plan = buildSpecialLinkPlan(special, [ep1, ep2]);
+    expect(plan.level).toBe(2);
+    expect(plan.playlistId).toBeNull();
+    expect(plan.primaryUrl).toBe('https://www.youtube.com/watch_videos?video_ids=part1_vid,part2_vid');
   });
 });

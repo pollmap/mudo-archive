@@ -15,12 +15,22 @@ from pipeline.models import (
     Episode,
     EpisodeRelations,
     EpisodeYouTubeInfo,
+    GraphEdgeKind,
+    GraphNodeKind,
     KoSource,
+    OntologyConfig,
+    OntologyGraphEdge,
+    OntologyGraphNode,
     OntologyTags,
     PlaylistEntry,
     PlaylistKind,
     RawEpisode,
     Special,
+    SpecialType,
+    SubArcChapter,
+    SubThemeItem,
+    ThumbnailProbeStats,
+    YearSummary,
     YouTubeCatalogItem,
     YouTubePart,
 )
@@ -407,3 +417,86 @@ def test_eras_ontology_config_and_enrichment_sources(monkeypatch: pytest.MonkeyP
     assert episodes[3].ko_source == KoSource.KOWIKI
     assert all(re.search(r"[가-힣]", ep.title_ko) and re.search(r"[가-힣]", ep.synopsis_ko) for ep in episodes)
     assert len(specials) == 4
+
+
+def test_ontology_graph_and_m1_schema_contracts() -> None:
+    # Self-loop edge must fail
+    with pytest.raises(ValidationError):
+        OntologyGraphEdge(
+            id="e-self",
+            source="sp-money-bag",
+            target="sp-money-bag",
+            kind=GraphEdgeKind.SEQUEL_OF,
+            weight=3,
+        )
+
+    # short_label_ko > 12 chars must fail
+    with pytest.raises(ValidationError):
+        OntologyGraphNode(
+            id="sp-long",
+            kind=GraphNodeKind.SPECIAL,
+            label_ko="아주 긴 특집 제목입니다",
+            short_label_ko="열두글자를넘기는아주긴라벨입니다",
+            cluster_id="hub",
+        )
+
+    # Dangling edge target in OntologyConfig must fail
+    base_ont = build_ontology_config()
+    with pytest.raises(ValidationError):
+        OntologyConfig(
+            axes=base_ont.axes,
+            taste_questions=base_ont.taste_questions,
+            graph_nodes=[
+                OntologyGraphNode(
+                    id="sp-a",
+                    kind=GraphNodeKind.SPECIAL,
+                    label_ko="특집 에이",
+                    short_label_ko="특집 에이",
+                    cluster_id="hub",
+                )
+            ],
+            graph_edges=[
+                OntologyGraphEdge(
+                    id="edge-bad",
+                    source="sp-a",
+                    target="sp-missing",
+                    kind=GraphEdgeKind.SEQUEL_OF,
+                    weight=2,
+                )
+            ],
+        )
+
+    # Valid SubArcChapter, SubThemeItem, YearSummary, ThumbnailProbeStats, SpecialType
+    ch = SubArcChapter(
+        chapter_id="ch-1",
+        title_ko="1부 챕터",
+        episode_ids=["ic-s01-e001"],
+        summary_ko="요약입니다.",
+    )
+    assert ch.chapter_id == "ch-1"
+    st = SubThemeItem(
+        id="sub:test",
+        parent_theme_id="betrayal_mindgame",
+        label_ko="심리전",
+        description_ko="설명입니다.",
+    )
+    assert st.id == "sub:test"
+    ys = YearSummary(
+        year=2005,
+        episode_count=10,
+        era_ids=["era-1-reckless"],
+        key_cast=["유재석"],
+        availability_counts={s: 0 for s in AvailabilityStatus},
+        highlight_special_ids=["sp-s01-reckless-challenge"],
+    )
+    assert ys.year == 2005
+    stats = ThumbnailProbeStats(
+        verified_live_count=550,
+        optimistic_fallback_count=10,
+        maxres_count=540,
+        sd_count=15,
+        hq_count=5,
+        mq_count=0,
+    )
+    assert stats.verified_live_count == 550
+    assert SpecialType.MULTI_ARC.value == "multi_arc"

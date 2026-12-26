@@ -19,7 +19,9 @@ import type {
   YouTubeLinkPlan,
   YouTubeUrlMode,
 } from '../types/archive';
+import { getPlaylistById } from '../lib/dataLoader';
 import { buildTasteRecommendationQueue, recommendByTaste } from '../lib/tasteEngine';
+import { resolveSpecialEntry } from '../lib/seriesEntry';
 import {
   getEpisodeWatchStatus,
   getNextUnwatchedPartIndex,
@@ -281,17 +283,55 @@ export default function TastePicker({
 
         {/* Ranked Recommendations */}
         {recommendations.map((rec, idx) => {
+          const isMultiSpecial = rec.kind === 'special' && Boolean(rec.special);
+          const orderedArc =
+            isMultiSpecial && rec.special
+              ? rec.specialEpisodes ?? rec.episodes
+              : rec.episodes;
+          const resolution =
+            isMultiSpecial && rec.special
+              ? resolveSpecialEntry(rec.special, orderedArc, watchState, dataset)
+              : null;
+
+          const entryEpisode = rec.entryEpisode ?? resolution?.entryEpisode ?? orderedArc[0];
+          const resumeEpisode = rec.resumeEpisode ?? resolution?.resumeEpisode;
+          const resumeOrdinal = resolution?.resumeOrdinal ?? null;
+          const hasStartedSpecial = Boolean(
+            resolution ? resolution.hasStarted : resumeEpisode !== undefined
+          );
+
           const watchedInSpecial =
             selection.excludeWatched && rec.special
-              ? rec.special.episode_ids.filter((epId) => watchedEpisodeIdSet.has(epId))
+              ? orderedArc
+                  .filter((ep) => watchedEpisodeIdSet.has(ep.episode_id))
+                  .map((ep) => ep.episode_id)
               : [];
-          const primaryEpisode = rec.episodes[0];
-          const isPrimaryInProgress =
-            primaryEpisode &&
-            getEpisodeWatchStatus(watchState, primaryEpisode.episode_id) === 'in_progress';
-          const plan =
-            rec.kind === 'special' && rec.special
-              ? buildSpecialLinkPlan(rec.special, rec.episodes, {
+
+          const isStandaloneInProgress =
+            !isMultiSpecial &&
+            entryEpisode &&
+            getEpisodeWatchStatus(watchState, entryEpisode.episode_id) === 'in_progress';
+
+          const specialPlaylist =
+            isMultiSpecial && rec.special?.playlist_id
+              ? getPlaylistById(rec.special.playlist_id, dataset)
+              : undefined;
+          const isReverseOrder = Boolean(specialPlaylist?.is_reverse_order);
+
+          // Cold-start multi-part special ALWAYS launches from Part 1 (entryEpisode)
+          const part1Plan =
+            isMultiSpecial && rec.special
+              ? buildSpecialLinkPlan(rec.special, orderedArc, {
+                  startFromEpisodeId: entryEpisode?.episode_id,
+                  urlMode,
+                  isReverseOrder,
+                })
+              : buildEpisodeLinkPlan(entryEpisode, { urlMode });
+
+          const resumePlan =
+            isMultiSpecial && rec.special && hasStartedSpecial
+              ? buildSpecialLinkPlan(rec.special, orderedArc, {
+                  startFromEpisodeId: resumeEpisode?.episode_id ?? entryEpisode?.episode_id,
                   excludeWatchedIds:
                     watchedInSpecial.length > 0 ? new Set(watchedInSpecial) : undefined,
                   skipPartKeys:
@@ -299,16 +339,21 @@ export default function TastePicker({
                       ? watchedPartKeySet
                       : undefined,
                   urlMode,
+                  isReverseOrder,
                 })
-              : buildEpisodeLinkPlan(primaryEpisode, {
-                  startPartIndex:
-                    selection.excludeWatched && isPrimaryInProgress
-                      ? getNextUnwatchedPartIndex(watchState, primaryEpisode)
+              : !isMultiSpecial && isStandaloneInProgress && entryEpisode
+                ? buildEpisodeLinkPlan(entryEpisode, {
+                    startPartIndex: selection.excludeWatched
+                      ? getNextUnwatchedPartIndex(watchState, entryEpisode)
                       : undefined,
-                  urlMode,
-                });
+                    urlMode,
+                  })
+                : null;
 
-          const primaryThumb = primaryEpisode ? getEpisodeThumbnailUrls(primaryEpisode) : null;
+          const primaryPlan = resumePlan ?? part1Plan;
+          const primaryThumb = entryEpisode ? getEpisodeThumbnailUrls(entryEpisode) : null;
+          const detailTargetEp =
+            hasStartedSpecial && resumeEpisode ? resumeEpisode : entryEpisode;
 
           return (
             <article
@@ -316,16 +361,16 @@ export default function TastePicker({
               data-testid={`taste-rec-card-${idx + 1}`}
               className="bg-white rounded-2xl border border-[#E4E1D8] p-4 space-y-3"
             >
-              {rec.kind === 'special' && rec.special ? (
+              {isMultiSpecial && rec.special ? (
                 <SpecialThumbnailCollage
                   special={rec.special}
-                  episodes={rec.episodes}
+                  episodes={orderedArc}
                   testId={`taste-rec-thumb-${idx + 1}`}
                 />
-              ) : primaryEpisode ? (
+              ) : entryEpisode ? (
                 <button
                   type="button"
-                  onClick={() => onOpenDetail(primaryEpisode)}
+                  onClick={() => onOpenDetail(entryEpisode)}
                   className="w-full block rounded-lg overflow-hidden border border-[#E4E1D8]"
                   aria-label={`${rec.title_ko} 상세 보기`}
                 >
@@ -333,9 +378,11 @@ export default function TastePicker({
                     thumbnailUrl={primaryThumb?.thumbnailUrl}
                     hqThumbnailUrl={primaryThumb?.hqThumbnailUrl}
                     alt={`${rec.title_ko} 썸네일`}
-                    badge={`통산 ${primaryEpisode.global_number}화`}
+                    badge={`통산 ${entryEpisode.global_number}화`}
                     placeholderTitle={rec.title_ko}
-                    placeholderSubtitle={primaryEpisode.air_date}
+                    placeholderSubtitle={entryEpisode.air_date}
+                    formatId={entryEpisode.ontology.format[0]}
+                    eraId={entryEpisode.era_id}
                     testId={`taste-rec-thumb-${idx + 1}`}
                   />
                 </button>
@@ -354,7 +401,9 @@ export default function TastePicker({
                       {idx + 1}순위 추천
                     </span>
                     <span className="text-[11px] font-semibold text-[#5A5D66]">
-                      {rec.kind === 'special' ? `특집 · ${rec.episodes.length}화` : '단독 에피소드'}
+                      {isMultiSpecial
+                        ? `특집 · ${orderedArc.length}화 연작 (1화부터)`
+                        : '단독 에피소드'}
                     </span>
                     <AvailabilityBadge status={rec.availability_status} />
                   </div>
@@ -391,48 +440,90 @@ export default function TastePicker({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 pt-0.5">
-                {plan.isAvailable && plan.primaryUrl ? (
-                  plan.batches.length > 1 ? (
+              <div className="space-y-2 pt-0.5">
+                <div className="flex items-center gap-2">
+                  {primaryPlan.isAvailable && primaryPlan.primaryUrl ? (
+                    primaryPlan.batches.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenQueueSheet(primaryPlan, rec.title_ko)}
+                        data-testid={`taste-rec-launch-${idx + 1}`}
+                        className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#1B2E59] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <ListVideo className="w-4 h-4 shrink-0" />
+                        <span className="truncate">
+                          {isMultiSpecial && hasStartedSpecial && resumeOrdinal
+                            ? `이어보기 (${resumeOrdinal}화부터 · ${primaryPlan.totalVideos}편)`
+                            : isMultiSpecial
+                              ? `1화부터 배치 큐 열기 (${primaryPlan.totalVideos}편)`
+                              : `배치 큐 열기 (${primaryPlan.totalVideos}편)`}
+                        </span>
+                      </button>
+                    ) : (
+                      <a
+                        href={primaryPlan.primaryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`taste-rec-launch-${idx + 1}`}
+                        className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#1B2E59] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                        <span className="truncate">
+                          {isMultiSpecial && hasStartedSpecial && resumeOrdinal
+                            ? `이어보기 (${resumeOrdinal}화부터)`
+                            : isMultiSpecial
+                              ? '1화부터 YouTube 바로 재생'
+                              : 'YouTube 바로 재생'}
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                      </a>
+                    )
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => onOpenQueueSheet(plan, rec.title_ko)}
-                      className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#1B2E59] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                      disabled
+                      className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F3F4F6] text-[#6B7280] text-[12px] font-semibold truncate"
                     >
-                      <ListVideo className="w-4 h-4 shrink-0" />
-                      <span className="truncate">배치 큐 열기 ({plan.totalVideos}편)</span>
+                      YouTube 원본 미등록
+                    </button>
+                  )}
+
+                  {detailTargetEp && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetail(detailTargetEp)}
+                      className="min-h-[44px] px-3.5 rounded-xl bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519] shrink-0"
+                    >
+                      상세
+                    </button>
+                  )}
+                </div>
+
+                {/* Explicit secondary Part 1 restart action when multi-part special is partially watched */}
+                {isMultiSpecial && hasStartedSpecial && part1Plan.isAvailable && part1Plan.primaryUrl && (
+                  part1Plan.batches.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenQueueSheet(part1Plan, `${rec.title_ko} · 1화부터`)}
+                      data-testid={`taste-rec-restart-${idx + 1}`}
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center justify-center gap-1.5"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                      <span>1화부터 다시 보기 (배치 큐)</span>
                     </button>
                   ) : (
                     <a
-                      href={plan.primaryUrl}
+                      href={part1Plan.primaryUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      data-testid={`taste-rec-launch-${idx + 1}`}
-                      className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#1B2E59] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                      data-testid={`taste-rec-restart-${idx + 1}`}
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#FEF6DC] border border-[#F4B400] text-[#141519] text-[12px] font-bold flex items-center justify-center gap-1.5"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                      <span className="truncate">YouTube 바로 재생</span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                      <RotateCcw className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                      <span>1화부터 다시 보기</span>
+                      <ExternalLink className="w-3.5 h-3.5 opacity-70 shrink-0" />
                     </a>
                   )
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F3F4F6] text-[#6B7280] text-[12px] font-semibold truncate"
-                  >
-                    YouTube 원본 미등록
-                  </button>
-                )}
-
-                {primaryEpisode && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDetail(primaryEpisode)}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-[#F6F5F0] border border-[#E4E1D8] text-[12px] font-semibold text-[#141519] shrink-0"
-                  >
-                    상세
-                  </button>
                 )}
               </div>
             </article>
