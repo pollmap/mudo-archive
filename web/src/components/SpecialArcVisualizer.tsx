@@ -26,10 +26,10 @@ interface SpecialArcVisualizerProps {
 }
 
 const AVAILABILITY_DOT_COLOR: Record<AvailabilityStatus, string> = {
-  full_available: '#147A4B',
-  segmented_only: '#1D4ED8',
-  partial_available: '#FFCB05',
-  unavailable_on_youtube: '#9CA3AF',
+  full_available: '#46D369',
+  segmented_only: '#60A5FA',
+  partial_available: '#F5C518',
+  unavailable_on_youtube: '#8E8E8E',
 };
 
 const AVAILABILITY_SHORT_LABEL: Record<AvailabilityStatus, string> = {
@@ -157,19 +157,19 @@ export default function SpecialArcVisualizer({
   return (
     <div
       data-testid={`special-arc-viz-${special.special_id}`}
-      className={`rounded-xl border border-[#E4DFD3] bg-[#FAF8F2] ${
+      className={`rounded-xl border border-white/10 bg-[#141414] ${
         compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'
       }`}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <GitBranch className="w-3.5 h-3.5 text-[#231F20] shrink-0" />
-          <span className="text-[12px] font-bold text-[#231F20] truncate">
+          <GitBranch className="w-3.5 h-3.5 text-[#E50914] shrink-0" />
+          <span className="text-[12px] font-bold text-white truncate">
             특집 아크 · 1~{orderedArc.length}화 타임라인
           </span>
         </div>
-        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-[#E4DFD3] text-[#231F20] tabular-nums shrink-0">
+        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#232323] border border-white/10 text-[#F5C518] tabular-nums shrink-0">
           {watchedInArc}/{orderedArc.length}화 완료
         </span>
       </div>
@@ -177,8 +177,8 @@ export default function SpecialArcVisualizer({
       {/* Optional Sub-Arc Chapters (for long seasonal specials like S1/S2) */}
       {chapters.length > 0 && (
         <div className="space-y-1.5" data-testid={`special-sub-chapters-${special.special_id}`}>
-          <div className="flex items-center gap-1 text-[11px] font-semibold text-[#665E60]">
-            <Layers className="w-3 h-3 text-[#231F20]" />
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-[#B3B3B3]">
+            <Layers className="w-3 h-3 text-[#F5C518]" />
             <span>세부 챕터 ({chapters.length}개 구간)</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -187,8 +187,8 @@ export default function SpecialArcVisualizer({
               onClick={() => setSelectedChapterId('all')}
               className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors ${
                 selectedChapterId === 'all'
-                  ? 'bg-[#231F20] border-[#231F20] text-white'
-                  : 'bg-white border-[#E4DFD3] text-[#665E60]'
+                  ? 'bg-white border-white text-[#141414]'
+                  : 'bg-[#232323] border-white/10 text-[#B3B3B3] hover:text-white'
               }`}
             >
               전체 ({orderedArc.length}화)
@@ -203,8 +203,8 @@ export default function SpecialArcVisualizer({
                   data-testid={`sub-chapter-btn-${ch.chapter_id}`}
                   className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors text-left ${
                     active
-                      ? 'bg-[#231F20] border-[#231F20] text-white'
-                      : 'bg-white border-[#E4DFD3] text-[#231F20]'
+                      ? 'bg-[#E50914] border-[#E50914] text-white'
+                      : 'bg-[#232323] border-white/10 text-white hover:border-white/30'
                   }`}
                 >
                   {ch.title_ko}
@@ -213,7 +213,7 @@ export default function SpecialArcVisualizer({
             })}
           </div>
           {activeChapter && (
-            <p className="text-[11px] text-[#665E60] bg-white rounded-lg border border-[#E4DFD3] px-2.5 py-1.5 leading-relaxed">
+            <p className="text-[11px] text-[#B3B3B3] bg-[#181818] rounded-lg border border-white/10 px-2.5 py-1.5 leading-relaxed">
               {activeChapter.summary_ko}
             </p>
           )}
@@ -238,18 +238,18 @@ export default function SpecialArcVisualizer({
               aria-label={`${ordinal}화 ${ep.title_ko} (${ep.air_date})`}
               className={`min-h-[52px] min-w-0 w-full px-2 py-1.5 rounded-lg border text-left transition-colors flex flex-col justify-between ${
                 isActive
-                  ? 'bg-[#231F20] border-[#231F20] text-white'
+                  ? 'bg-[#E50914]/20 border-[#E50914] text-white'
                   : watchStatus === 'watched'
-                    ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#231F20]'
+                    ? 'bg-[#46D369]/12 border-[#46D369]/35 text-white'
                     : watchStatus === 'in_progress'
-                      ? 'bg-[#E8ECDA] border-[#231F20]/50 text-[#231F20]'
-                      : 'bg-white border-[#E4DFD3] text-[#231F20] hover:border-[#231F20]'
+                      ? 'bg-[#F5C518]/12 border-[#F5C518]/40 text-white'
+                      : 'bg-[#181818] border-white/10 text-white hover:border-white/30'
               }`}
             >
               <div className="flex items-center justify-between gap-1 w-full">
                 <span
                   className={`text-[11px] font-extrabold tabular-nums ${
-                    isActive ? 'text-[#FFCB05]' : 'text-[#231F20]'
+                    isActive ? 'text-[#F5C518]' : 'text-white'
                   }`}
                 >
                   {ordinal}화
@@ -259,15 +259,11 @@ export default function SpecialArcVisualizer({
                   {watchStatus === 'watched' ? (
                     <CheckCircle2
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        isActive ? 'text-[#FFCB05]' : 'text-[#147A4B]'
+                        isActive ? 'text-[#F5C518]' : 'text-[#46D369]'
                       }`}
                     />
                   ) : watchStatus === 'in_progress' ? (
-                    <CircleDot
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isActive ? 'text-[#FFCB05]' : 'text-[#231F20]'
-                      }`}
-                    />
+                    <CircleDot className="w-3.5 h-3.5 shrink-0 text-[#F5C518]" />
                   ) : (
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
@@ -280,7 +276,7 @@ export default function SpecialArcVisualizer({
 
               <p
                 className={`text-[10px] font-semibold truncate w-full ${
-                  isActive ? 'text-white/95' : 'text-[#231F20]'
+                  isActive ? 'text-white' : 'text-[#B3B3B3]'
                 }`}
               >
                 {isCoAiredEntry ? '동시방영 1화' : `통산 ${ep.global_number}화`}
@@ -288,7 +284,7 @@ export default function SpecialArcVisualizer({
 
               <span
                 className={`text-[9px] tabular-nums truncate w-full ${
-                  isActive ? 'text-white/75' : 'text-[#665E60]'
+                  isActive ? 'text-white/80' : 'text-[#8E8E8E]'
                 }`}
               >
                 {ep.air_date.slice(2)} · {shortAvail}
@@ -302,9 +298,9 @@ export default function SpecialArcVisualizer({
       {hasLineage && (
         <div
           data-testid={`special-lineage-${special.special_id}`}
-          className="pt-2 border-t border-[#E4DFD3] space-y-1.5"
+          className="pt-2 border-t border-white/10 space-y-1.5"
         >
-          <p className="text-[11px] font-bold text-[#665E60]">계보 · 연관 특집 (누르면 1화로 이동)</p>
+          <p className="text-[11px] font-bold text-[#B3B3B3]">계보 · 연관 특집 (누르면 1화로 이동)</p>
           <div className="flex flex-wrap items-center gap-1.5">
             {lineage.prevList.map((prevSp) => (
               <button
@@ -312,18 +308,18 @@ export default function SpecialArcVisualizer({
                 type="button"
                 onClick={() => handleJumpToSpecial(prevSp)}
                 data-testid={`lineage-link-${prevSp.special_id}`}
-                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-white border border-[#E4DFD3] hover:border-[#231F20] text-[11px] font-semibold text-[#665E60] flex items-center gap-1 max-w-full"
+                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[#232323] border border-white/12 hover:border-white/35 text-[11px] font-semibold text-[#B3B3B3] hover:text-white flex items-center gap-1 max-w-full"
               >
-                <span className="text-[10px] font-bold text-[#231F20] shrink-0">이전</span>
+                <span className="text-[10px] font-bold text-[#F5C518] shrink-0">이전</span>
                 <span className="truncate">{prevSp.title_ko}</span>
               </button>
             ))}
 
             {lineage.prevList.length > 0 && (
-              <ArrowRight className="w-3.5 h-3.5 text-[#665E60] shrink-0" aria-hidden="true" />
+              <ArrowRight className="w-3.5 h-3.5 text-[#8E8E8E] shrink-0" aria-hidden="true" />
             )}
 
-            <span className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#231F20] text-white text-[11px] font-bold inline-flex items-center max-w-full">
+            <span className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#E50914] text-white text-[11px] font-bold inline-flex items-center max-w-full">
               <span className="truncate">[현재] {special.title_ko}</span>
             </span>
 
@@ -333,15 +329,15 @@ export default function SpecialArcVisualizer({
                 type="button"
                 onClick={() => handleJumpToSpecial(coSp)}
                 data-testid={`lineage-link-${coSp.special_id}`}
-                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[#FFF7D6] border border-[#FFCB05] text-[11px] font-semibold text-[#231F20] flex items-center gap-1 max-w-full"
+                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[#F5C518]/15 border border-[#F5C518]/40 text-[11px] font-semibold text-white flex items-center gap-1 max-w-full"
               >
-                <span className="text-[10px] font-extrabold text-[#B45309] shrink-0">동시방영</span>
+                <span className="text-[10px] font-extrabold text-[#F5C518] shrink-0">동시방영</span>
                 <span className="truncate">{coSp.title_ko}</span>
               </button>
             ))}
 
             {lineage.nextList.length > 0 && (
-              <ArrowRight className="w-3.5 h-3.5 text-[#665E60] shrink-0" aria-hidden="true" />
+              <ArrowRight className="w-3.5 h-3.5 text-[#8E8E8E] shrink-0" aria-hidden="true" />
             )}
 
             {lineage.nextList.map((nextSp) => (
@@ -350,9 +346,9 @@ export default function SpecialArcVisualizer({
                 type="button"
                 onClick={() => handleJumpToSpecial(nextSp)}
                 data-testid={`lineage-link-${nextSp.special_id}`}
-                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[#E8ECDA] border border-[#231F20]/25 hover:border-[#231F20] text-[11px] font-semibold text-[#231F20] flex items-center gap-1 max-w-full"
+                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[#232323] border border-white/15 hover:border-white/35 text-[11px] font-semibold text-white flex items-center gap-1 max-w-full"
               >
-                <span className="text-[10px] font-bold text-[#231F20] shrink-0">연관</span>
+                <span className="text-[10px] font-bold text-[#60A5FA] shrink-0">연관</span>
                 <span className="truncate">{nextSp.title_ko}</span>
               </button>
             ))}

@@ -1,4 +1,4 @@
-import type { ArchiveDataset, AvailabilityStatus, Episode, Special, WatchState } from '../types/archive';
+import type { ArchiveDataset, AvailabilityStatus, Episode, Era, Special, WatchState } from '../types/archive';
 import { getEpisodeById, getEpisodesForSpecial, getSpecialById } from './dataLoader';
 import { getEpisodeWatchStatus } from './watchStore';
 import { getPartOrdinalInfo, getSortedOriginalParts, type PartOrdinalInfo } from './youtubeLinker';
@@ -220,4 +220,66 @@ export function buildSeriesEntryUnits(
 
   units.sort((a, b) => a.entryEpisode.global_number - b.entryEpisode.global_number);
   return units;
+}
+
+export function getSpecialCastMembers(
+  special: Special,
+  datasetOrEpisodes: ArchiveDataset | Episode[]
+): string[] {
+  let orderedArc: Episode[];
+  if (Array.isArray(datasetOrEpisodes)) {
+    const idSet = new Set(special.episode_ids);
+    if (special.entry_episode_id) {
+      idSet.add(special.entry_episode_id);
+    }
+    const matching = datasetOrEpisodes.filter(
+      (ep) => ep.special_id === special.special_id || idSet.has(ep.episode_id)
+    );
+    orderedArc = buildOrderedSpecialArc(special, matching);
+  } else {
+    const spEpisodes = getEpisodesForSpecial(special.special_id, datasetOrEpisodes);
+    orderedArc = buildOrderedSpecialArc(special, spEpisodes, datasetOrEpisodes);
+  }
+
+  const seen = new Set<string>();
+  const members: string[] = [];
+  for (const ep of orderedArc) {
+    for (const rawName of ep.cast_members ?? []) {
+      const name = rawName.trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        members.push(name);
+      }
+    }
+  }
+  return members;
+}
+
+export function getEraCastMembers(era: Era, episodes: Episode[]): string[] {
+  const seen = new Set<string>();
+  const members: string[] = [];
+
+  for (const rawName of era.core_cast ?? []) {
+    const name = rawName.trim();
+    if (name && !seen.has(name)) {
+      seen.add(name);
+      members.push(name);
+    }
+  }
+
+  const eraEpisodes = episodes
+    .filter((ep) => ep.era_id === era.era_id)
+    .sort((a, b) => a.global_number - b.global_number);
+
+  for (const ep of eraEpisodes) {
+    for (const rawName of ep.cast_members ?? []) {
+      const name = rawName.trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        members.push(name);
+      }
+    }
+  }
+
+  return members;
 }

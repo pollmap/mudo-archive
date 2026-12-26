@@ -166,45 +166,45 @@ export default function WatchProgressView({
   return (
     <div className="space-y-5 max-w-[920px] mx-auto" data-testid="progress-tab-view">
       {/* 1. Overall Completion Summary */}
-      <section className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3">
+      <section className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-[11px] font-bold text-[#231F20]">내 정주행 현황</span>
+            <span className="text-[11px] font-bold text-[#B3B3B3]">내 정주행 현황</span>
             <h2
               data-testid="progress-overall-count"
-              className="text-[20px] font-extrabold text-[#231F20] tabular-nums mt-0.5"
+              className="text-[20px] font-extrabold text-white tabular-nums mt-0.5"
             >
               완료 {overall.watchedCount} / {overall.totalCount}화
             </h2>
           </div>
-          <span className="text-[15px] font-extrabold px-2.5 py-1 rounded-lg bg-[#FFF7D6] border border-[#FFCB05]/60 text-[#B45309] tabular-nums">
+          <span className="text-[15px] font-black px-2.5 py-1 rounded-lg bg-[#F5C518]/15 border border-[#F5C518]/40 text-[#F5C518] tabular-nums">
             {completionPct}%
           </span>
         </div>
 
-        <div className="w-full h-2.5 rounded-full bg-[#EDEAE1] overflow-hidden">
+        <div className="w-full h-2.5 rounded-full bg-[#2E2E2E] overflow-hidden">
           <div
-            className="h-full bg-[#231F20] rounded-full transition-all"
+            className="h-full bg-[#E50914] rounded-full transition-all"
             style={{ width: `${Math.min(100, completionPct)}%` }}
           />
         </div>
 
         <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-          <div className="rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] py-2 px-2">
-            <p className="text-[11px] text-[#665E60]">시청 중</p>
-            <p className="text-[15px] font-extrabold text-[#231F20] tabular-nums">
+          <div className="rounded-xl bg-[#232323] border border-white/10 py-2 px-2">
+            <p className="text-[11px] text-[#B3B3B3]">시청 중</p>
+            <p className="text-[15px] font-extrabold text-white tabular-nums">
               {overall.inProgressCount}화
             </p>
           </div>
-          <div className="rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] py-2 px-2">
-            <p className="text-[11px] text-[#665E60]">남은 회차</p>
-            <p className="text-[15px] font-extrabold text-[#231F20] tabular-nums">
+          <div className="rounded-xl bg-[#232323] border border-white/10 py-2 px-2">
+            <p className="text-[11px] text-[#B3B3B3]">남은 회차</p>
+            <p className="text-[15px] font-extrabold text-white tabular-nums">
               {overall.unwatchedCount}화
             </p>
           </div>
-          <div className="rounded-xl bg-[#FFF7D6] border border-[#FFCB05]/50 py-2 px-2">
-            <p className="text-[11px] text-[#B45309]">찜한 화</p>
-            <p className="text-[15px] font-extrabold text-[#B45309] tabular-nums">
+          <div className="rounded-xl bg-[#F5C518]/12 border border-[#F5C518]/35 py-2 px-2">
+            <p className="text-[11px] text-[#F5C518]">찜한 화</p>
+            <p className="text-[15px] font-extrabold text-[#F5C518] tabular-nums">
               {overall.bookmarkedCount}화
             </p>
           </div>
@@ -212,22 +212,22 @@ export default function WatchProgressView({
       </section>
 
       {/* 2. Per-Era Completion Bars */}
-      <section className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3">
-        <h3 className="text-[14px] font-bold text-[#231F20]">시대별 시청 진행률</h3>
+      <section className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3">
+        <h3 className="text-[14px] font-bold text-white">시대별 시청 진행률</h3>
         <div className="space-y-3">
           {eraStats.map((stat) => {
             const pct = Math.round(stat.completionRate * 100);
             return (
               <div key={stat.eraId} className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="font-semibold text-[#231F20] truncate">{stat.nameKo}</span>
-                  <span className="text-[#665E60] font-semibold tabular-nums shrink-0">
+                  <span className="font-semibold text-white truncate">{stat.nameKo}</span>
+                  <span className="text-[#B3B3B3] font-semibold tabular-nums shrink-0">
                     {stat.watchedCount}/{stat.totalCount}화 ({pct}%)
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-[#EDEAE1] overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[#2E2E2E] overflow-hidden">
                   <div
-                    className="h-full bg-[#147A4B] rounded-full transition-all"
+                    className="h-full bg-[#46D369] rounded-full transition-all"
                     style={{ width: `${Math.min(100, pct)}%` }}
                   />
                 </div>
@@ -240,14 +240,14 @@ export default function WatchProgressView({
       {/* 3. Bookmarked Episodes & 1-Tap Play All */}
       <section
         data-testid="progress-bookmarks-section"
-        className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3"
+        className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <Bookmark className="w-4 h-4 fill-[#FFCB05] text-[#B45309]" />
-            <h3 className="text-[14px] font-bold text-[#231F20]">찜한 에피소드 목록</h3>
+            <Bookmark className="w-4 h-4 fill-[#F5C518] text-[#F5C518]" />
+            <h3 className="text-[14px] font-bold text-white">찜한 에피소드 목록</h3>
           </div>
-          <span className="text-[11px] font-semibold text-[#665E60] tabular-nums">
+          <span className="text-[11px] font-semibold text-[#F5C518] tabular-nums">
             {bookmarkedEpisodes.length}화
           </span>
         </div>
@@ -266,7 +266,7 @@ export default function WatchProgressView({
                       )
                     }
                     data-testid="progress-play-all-bookmarks-btn"
-                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5 transition"
                   >
                     <Play className="w-4 h-4 fill-current shrink-0" />
                     <span className="truncate">
@@ -279,7 +279,7 @@ export default function WatchProgressView({
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="progress-play-all-bookmarks-link"
-                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5 transition"
                   >
                     <Play className="w-4 h-4 fill-current shrink-0" />
                     <span className="truncate">
@@ -292,7 +292,7 @@ export default function WatchProgressView({
                 <button
                   type="button"
                   disabled
-                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F3F4F6] text-[#6B7280] text-[12px] font-semibold truncate"
+                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#232323] text-[#8E8E8E] text-[12px] font-semibold truncate"
                 >
                   재생 가능한 YouTube 원본 없음
                 </button>
@@ -307,7 +307,7 @@ export default function WatchProgressView({
                       `찜한 화 전체 (${bookmarkedEpisodes.length}화)`
                     )
                   }
-                  className="min-h-[44px] px-3 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] shrink-0"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white shrink-0 transition"
                 >
                   큐 · 복사
                 </button>
@@ -321,7 +321,7 @@ export default function WatchProgressView({
                   <div
                     key={ep.episode_id}
                     data-testid={`progress-bookmark-item-${ep.episode_id}`}
-                    className="rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] p-2.5 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-[#232323] border border-white/10 p-2.5 flex items-center justify-between gap-2"
                   >
                     <button
                       type="button"
@@ -337,20 +337,20 @@ export default function WatchProgressView({
                         formatId={ep.ontology.format[0]}
                         eraId={ep.era_id}
                         compact
-                        className="w-20 shrink-0 rounded-lg border border-[#E4DFD3]"
+                        className="w-20 shrink-0 rounded-lg border border-white/10"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-bold text-[#231F20] tabular-nums truncate">
+                        <p className="text-[11px] font-bold text-[#F5C518] tabular-nums truncate">
                           {formatEpisodeNumberLabel(ep)} · {ep.air_date}
                         </p>
-                        <p className="text-[13px] font-bold text-[#231F20] truncate">{ep.title_ko}</p>
+                        <p className="text-[13px] font-bold text-white truncate">{ep.title_ko}</p>
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => onToggleBookmark(ep.episode_id)}
                       aria-label={`${ep.title_ko} 찜 해제`}
-                      className="min-h-[44px] px-2.5 rounded-lg bg-white border border-[#E4DFD3] text-[12px] font-semibold text-[#B45309] shrink-0"
+                      className="min-h-[44px] px-2.5 rounded-lg bg-[#181818] border border-white/15 hover:border-[#F5C518] text-[12px] font-semibold text-[#F5C518] shrink-0 transition"
                     >
                       해제
                     </button>
@@ -360,17 +360,17 @@ export default function WatchProgressView({
             </div>
           </>
         ) : (
-          <p className="text-[12px] text-[#665E60]">
+          <p className="text-[12px] text-[#8E8E8E]">
             찜한 에피소드가 없습니다. 탐색이나 홈에서 마음에 드는 회차를 찜해 보세요.
           </p>
         )}
       </section>
 
       {/* 4. Recent Watch History */}
-      <section className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-2.5">
+      <section className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-2.5">
         <div className="flex items-center gap-1.5">
-          <History className="w-4 h-4 text-[#231F20]" />
-          <h3 className="text-[14px] font-bold text-[#231F20]">최근 시청 기록</h3>
+          <History className="w-4 h-4 text-[#E50914]" />
+          <h3 className="text-[14px] font-bold text-white">최근 시청 기록</h3>
         </div>
 
         {recentHistory.length > 0 ? (
@@ -382,7 +382,7 @@ export default function WatchProgressView({
                   key={ep.episode_id}
                   type="button"
                   onClick={() => onOpenDetail(ep)}
-                  className="w-full min-h-[48px] rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] px-2.5 py-2 flex items-center justify-between gap-2.5 text-left"
+                  className="w-full min-h-[48px] rounded-xl bg-[#232323] border border-white/10 hover:border-white/25 px-2.5 py-2 flex items-center justify-between gap-2.5 text-left transition"
                 >
                   <ThumbnailImage
                     thumbnailUrl={thumb.thumbnailUrl}
@@ -393,20 +393,20 @@ export default function WatchProgressView({
                     formatId={ep.ontology.format[0]}
                     eraId={ep.era_id}
                     compact
-                    className="w-20 shrink-0 rounded-lg border border-[#E4DFD3]"
+                    className="w-20 shrink-0 rounded-lg border border-white/10"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] text-[#665E60] tabular-nums truncate">
+                    <p className="text-[11px] text-[#B3B3B3] tabular-nums truncate">
                       {formatEpisodeNumberLabel(ep)}
                       {ts ? ` · ${ts.slice(0, 10)}` : ''}
                     </p>
-                    <p className="text-[13px] font-bold text-[#231F20] truncate">{ep.title_ko}</p>
+                    <p className="text-[13px] font-bold text-white truncate">{ep.title_ko}</p>
                   </div>
                   <span
                     className={`text-[11px] font-bold px-2 py-0.5 rounded shrink-0 ${
                       status === 'watched'
-                        ? 'bg-[#ECFDF3] text-[#147A4B]'
-                        : 'bg-[#E8ECDA] text-[#231F20]'
+                        ? 'bg-[#46D369]/15 text-[#46D369]'
+                        : 'bg-[#E50914]/20 text-[#F5C518]'
                     }`}
                   >
                     {status === 'watched' ? '완료' : '시청 중'}
@@ -416,15 +416,15 @@ export default function WatchProgressView({
             })}
           </div>
         ) : (
-          <p className="text-[12px] text-[#665E60]">아직 기록된 시청 이력이 없습니다.</p>
+          <p className="text-[12px] text-[#8E8E8E]">아직 기록된 시청 이력이 없습니다.</p>
         )}
       </section>
 
       {/* 5. Backup / Restore & Reset */}
-      <section className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3">
+      <section className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3">
         <div>
-          <h3 className="text-[14px] font-bold text-[#231F20]">시청 기록 백업 · 복원</h3>
-          <p className="text-[11px] text-[#665E60] mt-0.5">
+          <h3 className="text-[14px] font-bold text-white">시청 기록 백업 · 복원</h3>
+          <p className="text-[11px] text-[#8E8E8E] mt-0.5">
             이 기기의 브라우저 저장소(localStorage)에 저장된 시청·찜 상태를 JSON으로 백업하거나 다른 기기로 옮깁니다.
           </p>
         </div>
@@ -434,9 +434,9 @@ export default function WatchProgressView({
             type="button"
             onClick={handleDownloadJson}
             data-testid="export-json-download-btn"
-            className="min-h-[44px] px-3 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center justify-center gap-1.5"
+            className="min-h-[44px] px-3 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white flex items-center justify-center gap-1.5 transition"
           >
-            <Download className="w-4 h-4 text-[#231F20]" />
+            <Download className="w-4 h-4 text-[#F5C518]" />
             <span>JSON 파일 저장</span>
           </button>
 
@@ -444,18 +444,18 @@ export default function WatchProgressView({
             type="button"
             onClick={handleCopyJson}
             data-testid="export-json-copy-btn"
-            className="min-h-[44px] px-3 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center justify-center gap-1.5"
+            className="min-h-[44px] px-3 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white flex items-center justify-center gap-1.5 transition"
           >
             {copiedBackup ? (
-              <Check className="w-4 h-4 text-[#147A4B]" />
+              <Check className="w-4 h-4 text-[#46D369]" />
             ) : (
-              <Copy className="w-4 h-4 text-[#231F20]" />
+              <Copy className="w-4 h-4 text-[#F5C518]" />
             )}
             <span>{copiedBackup ? '복사됨' : 'JSON 복사'}</span>
           </button>
         </div>
 
-        <div className="space-y-2 pt-1 border-t border-[#E4DFD3]/70">
+        <div className="space-y-2 pt-1 border-t border-white/10">
           <input
             ref={fileInputRef}
             type="file"
@@ -467,7 +467,7 @@ export default function WatchProgressView({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center justify-center gap-1.5"
+            className="w-full min-h-[44px] px-3 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white flex items-center justify-center gap-1.5 transition"
           >
             <Upload className="w-4 h-4" />
             <span>백업 JSON 파일 불러오기</span>
@@ -479,7 +479,7 @@ export default function WatchProgressView({
             rows={3}
             placeholder="또는 백업 JSON 문자열을 여기에 붙여넣으세요..."
             data-testid="import-json-textarea"
-            className="w-full p-2.5 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] text-[#231F20] focus:outline-none focus:border-[#231F20]"
+            className="w-full p-2.5 rounded-xl bg-[#141414] border border-white/15 text-[12px] text-white placeholder:text-[#8E8E8E] focus:outline-none focus:border-[#E50914]"
           />
 
           {importText.trim() && (
@@ -487,7 +487,7 @@ export default function WatchProgressView({
               type="button"
               onClick={() => handleApplyImport(importText)}
               data-testid="import-json-apply-btn"
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#231F20] text-white text-[12px] font-bold"
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[#E50914] hover:bg-[#F6121D] text-white text-[12px] font-bold transition"
             >
               붙여넣은 JSON으로 복원 적용
             </button>
@@ -498,8 +498,8 @@ export default function WatchProgressView({
               data-testid="import-export-feedback"
               className={`text-[12px] font-semibold p-2.5 rounded-lg border ${
                 feedback.type === 'ok'
-                  ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#147A4B]'
-                  : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                  ? 'bg-[#46D369]/12 border-[#46D369]/35 text-[#46D369]'
+                  : 'bg-[#E50914]/15 border-[#E50914]/45 text-[#F87171]'
               }`}
             >
               {feedback.message}
@@ -507,12 +507,12 @@ export default function WatchProgressView({
           )}
         </div>
 
-        <div className="pt-2 border-t border-[#E4DFD3]/70">
+        <div className="pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={() => setShowResetModal(true)}
             data-testid="open-reset-modal-btn"
-            className="w-full min-h-[44px] px-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-semibold flex items-center justify-center gap-1.5"
+            className="w-full min-h-[44px] px-3 rounded-xl bg-[#E50914]/15 border border-[#E50914]/40 hover:bg-[#E50914]/25 text-[#F87171] text-[12px] font-semibold flex items-center justify-center gap-1.5 transition"
           >
             <Trash2 className="w-4 h-4" />
             <span>시청·찜 기록 전체 초기화</span>
@@ -523,20 +523,20 @@ export default function WatchProgressView({
       {/* Reset Confirmation Modal */}
       {showResetModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#231F20]/60 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="시청 기록 초기화 확인"
           data-testid="reset-confirm-modal"
         >
-          <div className="w-full max-w-[360px] bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3">
+          <div className="w-full max-w-[360px] bg-[#181818] rounded-2xl border border-white/15 p-4 space-y-3 shadow-[0_24px_60px_rgba(0,0,0,0.8)]">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-[#E50914] shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-[15px] font-extrabold text-[#231F20]">
+                <h4 className="text-[15px] font-extrabold text-white">
                   시청 기록을 초기화할까요?
                 </h4>
-                <p className="text-[12px] text-[#665E60] mt-1 leading-relaxed">
+                <p className="text-[12px] text-[#B3B3B3] mt-1 leading-relaxed">
                   완료 표시한 회차({overall.watchedCount}화), 진행 중 기록, 찜한 에피소드(
                   {overall.bookmarkedCount}화)가 모두 삭제되며 되돌릴 수 없습니다.
                 </p>
@@ -548,7 +548,7 @@ export default function WatchProgressView({
                 type="button"
                 onClick={() => setShowResetModal(false)}
                 data-testid="reset-cancel-btn"
-                className="min-h-[44px] rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[13px] font-semibold text-[#231F20]"
+                className="min-h-[44px] rounded-xl bg-[#232323] border border-white/15 text-[13px] font-semibold text-white"
               >
                 취소
               </button>
@@ -560,7 +560,7 @@ export default function WatchProgressView({
                   setFeedback({ type: 'ok', message: '모든 시청 및 찜 기록을 초기화했습니다.' });
                 }}
                 data-testid="reset-confirm-btn"
-                className="min-h-[44px] rounded-xl bg-[#B91C1C] text-white text-[13px] font-bold"
+                className="min-h-[44px] rounded-xl bg-[#E50914] hover:bg-[#F6121D] text-white text-[13px] font-bold"
               >
                 전체 초기화
               </button>

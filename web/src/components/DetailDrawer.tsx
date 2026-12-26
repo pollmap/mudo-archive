@@ -192,29 +192,29 @@ export default function DetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-[#231F20]/60 backdrop-blur-[1px]"
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={`${episode.title_ko} 상세 정보`}
       data-testid="detail-drawer"
     >
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 w-full max-w-[680px] max-h-[90vh] bg-[#FAF8F2] rounded-t-2xl sm:rounded-2xl border border-[#E4DFD3] flex flex-col overflow-hidden">
+      <div className="relative z-10 w-full max-w-[700px] max-h-[90vh] bg-[#181818] rounded-t-2xl sm:rounded-2xl border border-white/15 flex flex-col overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
         {/* Top Sheet Header */}
-        <div className="bg-white border-b border-[#E4DFD3] px-4 py-3 flex items-start justify-between gap-2 shrink-0">
+        <div className="bg-[#181818]/95 border-b border-white/10 px-4 py-3 flex items-start justify-between gap-2 shrink-0">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              <span className="text-[11px] font-bold text-[#231F20] tabular-nums">
+              <span className="text-[11px] font-bold text-[#F5C518] tabular-nums">
                 {formatEpisodeNumberLabel(episode)}
               </span>
-              <span className="text-[11px] text-[#665E60] tabular-nums">{episode.air_date}</span>
+              <span className="text-[11px] text-[#B3B3B3] tabular-nums">{episode.air_date}</span>
               {era && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FAF8F2] border border-[#E4DFD3] text-[#665E60]">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#232323] border border-white/10 text-[#B3B3B3]">
                   {era.short_label}
                 </span>
               )}
             </div>
-            <h2 className="text-[17px] font-extrabold text-[#231F20] leading-snug break-keep">
+            <h2 className="text-[17px] font-extrabold text-white leading-snug break-keep">
               {episode.title_ko}
             </h2>
           </div>
@@ -224,30 +224,35 @@ export default function DetailDrawer({
             onClick={onClose}
             aria-label="상세 창 닫기"
             data-testid="close-detail-drawer-btn"
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] flex items-center justify-center text-[#231F20] shrink-0"
+            className="min-h-[44px] min-w-[44px] rounded-full bg-[#232323] border border-white/15 hover:border-white/35 flex items-center justify-center text-white shrink-0 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3.5 safe-bottom-sheet">
-          {/* Hero 16:9 Thumbnail */}
-          <ThumbnailImage
-            thumbnailUrl={heroThumb.thumbnailUrl}
-            hqThumbnailUrl={heroThumb.hqThumbnailUrl}
-            alt={`${episode.title_ko} 대표 썸네일`}
-            badge={`통산 ${episode.global_number}화`}
-            placeholderTitle={episode.title_ko}
-            placeholderSubtitle={episode.air_date}
-            formatId={episode.ontology.format[0]}
-            eraId={episode.era_id}
-            className="rounded-xl border border-[#E4DFD3]"
-            testId="detail-hero-thumbnail"
-          />
+        <div className="flex-1 overflow-y-auto p-4 space-y-3.5 safe-bottom-sheet bg-[#141414]">
+          {/* Hero 16:9 Thumbnail with bottom cinema fade */}
+          <div className="relative rounded-xl overflow-hidden border border-white/10">
+            <ThumbnailImage
+              thumbnailUrl={heroThumb.thumbnailUrl}
+              hqThumbnailUrl={heroThumb.hqThumbnailUrl}
+              alt={`${episode.title_ko} 대표 썸네일`}
+              badge={`통산 ${episode.global_number}화`}
+              placeholderTitle={episode.title_ko}
+              placeholderSubtitle={episode.air_date}
+              formatId={episode.ontology.format[0]}
+              eraId={episode.era_id}
+              testId="detail-hero-thumbnail"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#141414] via-[#141414]/40 to-transparent"
+            />
+          </div>
 
-          {/* Status + Quick Actions */}
-          <div className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-3">
+          {/* Status + Netflix-style CTA Bar */}
+          <div className="bg-[#181818] rounded-xl border border-white/10 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <AvailabilityBadge status={episode.youtube.availability_status} />
@@ -255,10 +260,10 @@ export default function DetailDrawer({
                   data-testid="detail-watch-status"
                   className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
                     watchStatus === 'watched'
-                      ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#147A4B]'
+                      ? 'bg-[#46D369]/15 border-[#46D369]/40 text-[#46D369]'
                       : watchStatus === 'in_progress'
-                        ? 'bg-[#E8ECDA] border-[#D4DAC0] text-[#231F20]'
-                        : 'bg-[#FAF8F2] border-[#E4DFD3] text-[#665E60]'
+                        ? 'bg-[#E50914]/20 border-[#E50914]/45 text-[#F5C518]'
+                        : 'bg-[#232323] border-white/12 text-[#B3B3B3]'
                   }`}
                 >
                   {watchStatus === 'watched'
@@ -275,14 +280,14 @@ export default function DetailDrawer({
                   onClick={() => onToggleBookmark(episode.episode_id)}
                   data-testid="detail-bookmark-btn"
                   aria-pressed={isBookmarked}
-                  className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 ${
+                  className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 transition ${
                     isBookmarked
-                      ? 'bg-[#FFF7D6] border-[#FFCB05] text-[#B45309]'
-                      : 'bg-[#FAF8F2] border-[#E4DFD3] text-[#231F20]'
+                      ? 'bg-[#F5C518]/15 border-[#F5C518] text-[#F5C518]'
+                      : 'bg-[#232323] border-white/15 text-white hover:border-white/35'
                   }`}
                 >
                   <Bookmark
-                    className={`w-4 h-4 ${isBookmarked ? 'fill-[#FFCB05] text-[#B45309]' : ''}`}
+                    className={`w-4 h-4 ${isBookmarked ? 'fill-[#F5C518] text-[#F5C518]' : ''}`}
                   />
                   <span>{isBookmarked ? '찜됨' : '찜하기'}</span>
                 </button>
@@ -292,16 +297,16 @@ export default function DetailDrawer({
                   onClick={() => onToggleWatched(episode)}
                   data-testid="detail-watch-all-btn"
                   aria-pressed={watchStatus === 'watched'}
-                  className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 ${
+                  className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 transition ${
                     watchStatus === 'watched'
-                      ? 'bg-[#ECFDF3] border-[#ABEFC6] text-[#147A4B]'
-                      : 'bg-white border-[#E4DFD3] text-[#231F20]'
+                      ? 'bg-[#46D369]/15 border-[#46D369]/45 text-[#46D369]'
+                      : 'bg-[#232323] border-white/15 text-white hover:border-white/35'
                   }`}
                 >
                   {watchStatus === 'watched' ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#147A4B]" />
+                    <CheckCircle2 className="w-4 h-4 text-[#46D369]" />
                   ) : (
-                    <Circle className="w-4 h-4 text-[#665E60]" />
+                    <Circle className="w-4 h-4 text-[#B3B3B3]" />
                   )}
                   <span>{watchStatus === 'watched' ? '회차 완료' : '전체 완료'}</span>
                 </button>
@@ -309,9 +314,9 @@ export default function DetailDrawer({
             </div>
 
             {/* Single-Episode Primary YouTube Launch */}
-            <div className="pt-2 border-t border-[#E4DFD3]/70 space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-[#665E60]">
-                <span className="font-semibold text-[#231F20]">
+            <div className="pt-2 border-t border-white/10 space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-[#B3B3B3]">
+                <span className="font-semibold text-white">
                   이 회차만 바로 보기 ({episodePlan.strategyLabel})
                 </span>
                 <span>
@@ -326,7 +331,7 @@ export default function DetailDrawer({
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="detail-youtube-launch-link"
-                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-lg bg-white hover:bg-white/90 text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5 transition"
                   >
                     <Play className="w-4 h-4 fill-current shrink-0" />
                     <span className="truncate">
@@ -343,20 +348,20 @@ export default function DetailDrawer({
                     type="button"
                     onClick={() => onOpenQueueSheet(episodePlan, episode.title_ko)}
                     data-testid="detail-open-export-btn"
-                    className="min-h-[44px] px-3 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] shrink-0"
+                    className="min-h-[44px] px-3 rounded-lg bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white shrink-0 transition"
                   >
                     ID 복사
                   </button>
                 </div>
               ) : (
-                <div className="p-3 rounded-lg bg-[#F3F4F6] border border-[#E5E7EB] text-[12px] text-[#6B7280] flex items-center gap-2">
+                <div className="p-3 rounded-lg bg-[#232323] border border-white/10 text-[12px] text-[#B3B3B3] flex items-center gap-2">
                   <Tv className="w-4 h-4 shrink-0" />
                   <span>{episodePlan.noteKo}</span>
                 </div>
               )}
 
               {episodePlan.isAvailable && (
-                <p className="text-[11px] text-[#665E60] leading-relaxed">
+                <p className="text-[11px] text-[#8E8E8E] leading-relaxed">
                   {episodePlan.noteKo}
                 </p>
               )}
@@ -365,19 +370,19 @@ export default function DetailDrawer({
 
           {/* Per-Part Launcher & Checkboxes */}
           {sortedParts.length > 0 && (
-            <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-2.5">
+            <section className="bg-[#181818] rounded-xl border border-white/10 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[13px] font-bold text-[#231F20]">
+                <h3 className="text-[13px] font-bold text-white">
                   원본 파트별 실행 &amp; 시청 체크
                 </h3>
                 <span
                   data-testid="detail-part-progress-label"
-                  className="text-[11px] font-semibold text-[#231F20] tabular-nums"
+                  className="text-[11px] font-bold text-[#F5C518] tabular-nums"
                 >
                   {watchedPartCount} / {sortedParts.length}편 완료
                 </span>
               </div>
-              <p className="text-[11px] text-[#665E60]">
+              <p className="text-[11px] text-[#8E8E8E]">
                 파트를 모두 체크하면 이 회차가 자동으로 시청 완료 처리됩니다.
               </p>
 
@@ -396,8 +401,8 @@ export default function DetailDrawer({
                       data-testid={`detail-part-row-${part.part_index}`}
                       className={`rounded-lg border p-2.5 space-y-2 transition-colors ${
                         checked
-                          ? 'bg-[#ECFDF3] border-[#ABEFC6]'
-                          : 'bg-[#FAF8F2] border-[#E4DFD3]'
+                          ? 'bg-[#46D369]/12 border-[#46D369]/40'
+                          : 'bg-[#232323] border-white/10'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -410,7 +415,7 @@ export default function DetailDrawer({
                           formatId={episode.ontology.format[0]}
                           eraId={episode.era_id}
                           compact
-                          className="w-24 shrink-0 rounded-md border border-[#E4DFD3]"
+                          className="w-24 shrink-0 rounded-md border border-white/10"
                           testId={`detail-part-thumb-${part.part_index}`}
                         />
 
@@ -418,21 +423,21 @@ export default function DetailDrawer({
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span
                               data-testid={`part-ordinal-label-${part.part_index}`}
-                              className="text-[12px] font-bold text-[#231F20] tabular-nums shrink-0"
+                              className="text-[12px] font-bold text-[#F5C518] tabular-nums shrink-0"
                             >
                               {ordinalInfo.ordinal}편
                             </span>
                             {hasNonZeroOffset && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-[#E4DFD3] text-[#665E60] tabular-nums shrink-0">
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#181818] border border-white/10 text-[#B3B3B3] tabular-nums shrink-0">
                                 원본 #{ordinalInfo.rawPartIndex}
                               </span>
                             )}
-                            <span className="text-[11px] text-[#665E60] truncate">
+                            <span className="text-[11px] text-[#B3B3B3] truncate">
                               {part.channel_name}
                               {dur ? ` · ${dur}` : ''}
                             </span>
                           </div>
-                          <p className="text-[12px] text-[#231F20] font-medium line-clamp-2 leading-snug mt-0.5">
+                          <p className="text-[12px] text-white font-medium line-clamp-2 leading-snug mt-0.5">
                             {part.title}
                           </p>
                         </div>
@@ -445,14 +450,14 @@ export default function DetailDrawer({
                           data-testid={`part-checkbox-${part.part_index}`}
                           aria-pressed={checked}
                           aria-label={`${ordinalInfo.ordinal}편 시청 완료 체크`}
-                          className={`flex-1 min-w-0 min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center justify-center gap-1.5 ${
+                          className={`flex-1 min-w-0 min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center justify-center gap-1.5 transition ${
                             checked
-                              ? 'bg-white border-[#147A4B] text-[#147A4B]'
-                              : 'bg-white border-[#E4DFD3] text-[#665E60]'
+                              ? 'bg-[#46D369]/15 border-[#46D369] text-[#46D369]'
+                              : 'bg-[#181818] border-white/15 text-[#B3B3B3] hover:text-white'
                           }`}
                         >
                           {checked ? (
-                            <CheckCircle2 className="w-4 h-4 text-[#147A4B] shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-[#46D369] shrink-0" />
                           ) : (
                             <Circle className="w-4 h-4 shrink-0" />
                           )}
@@ -466,7 +471,7 @@ export default function DetailDrawer({
                           target="_blank"
                           rel="noopener noreferrer"
                           data-testid={`part-launch-${part.part_index}`}
-                          className="min-h-[44px] px-3.5 rounded-lg bg-white border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center gap-1 shrink-0 hover:border-[#231F20]"
+                          className="min-h-[44px] px-3.5 rounded-lg bg-white hover:bg-white/90 text-[12px] font-black text-[#141414] flex items-center gap-1 shrink-0 transition"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>재생</span>
@@ -481,17 +486,17 @@ export default function DetailDrawer({
 
           {/* Special Playlist Separation Section */}
           {showSpecialSection && special && (
-            <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-2.5">
+            <section className="bg-[#181818] rounded-xl border border-white/10 p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-bold text-[#B45309]">소속 특집 묶음</span>
-                  <h3 className="text-[14px] font-bold text-[#231F20]">{special.title_ko}</h3>
+                  <span className="text-[11px] font-bold text-[#F5C518]">소속 특집 묶음</span>
+                  <h3 className="text-[14px] font-bold text-white">{special.title_ko}</h3>
                 </div>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FFF7D6] text-[#B45309] tabular-nums">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#E50914] text-white tabular-nums">
                   총 {special.episode_count}화
                 </span>
               </div>
-              <p className="text-[12px] text-[#665E60] leading-relaxed">{special.summary_ko}</p>
+              <p className="text-[12px] text-[#B3B3B3] leading-relaxed">{special.summary_ko}</p>
 
               {orderedSpecialEpisodes.length >= 2 && (
                 <SpecialArcVisualizer
@@ -508,7 +513,7 @@ export default function DetailDrawer({
               {isReverseOrder && (
                 <div
                   data-testid="detail-reverse-order-warning"
-                  className="rounded-lg bg-[#FFFBEB] border border-[#FDE68A] p-2.5 flex items-start gap-2 text-[11px] text-[#B45309] leading-relaxed"
+                  className="rounded-lg bg-[#F5C518]/12 border border-[#F5C518]/35 p-2.5 flex items-start gap-2 text-[11px] text-[#F5C518] leading-relaxed"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
@@ -527,7 +532,7 @@ export default function DetailDrawer({
                           onOpenQueueSheet(specialFullPlan, `${special.title_ko} · 방영순 큐`)
                         }
                         data-testid="detail-special-chronological-queue-btn"
-                        className="min-h-[44px] px-3 rounded-lg bg-[#231F20] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
+                        className="min-h-[44px] px-3 rounded-lg bg-[#E50914] hover:bg-[#F6121D] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
                         <span>
@@ -540,7 +545,7 @@ export default function DetailDrawer({
                         target="_blank"
                         rel="noopener noreferrer"
                         data-testid="detail-special-chronological-queue-link"
-                        className="min-h-[44px] px-3 rounded-lg bg-[#231F20] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
+                        className="min-h-[44px] px-3 rounded-lg bg-[#E50914] hover:bg-[#F6121D] text-white text-[12px] font-bold flex items-center justify-center gap-1.5"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
                         <span>
@@ -554,9 +559,9 @@ export default function DetailDrawer({
                       type="button"
                       onClick={() => onOpenQueueSheet(specialFullPlan, special.title_ko)}
                       data-testid="detail-special-full-queue-btn"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#FFF7D6] border border-[#FFCB05] text-[#231F20] text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#F5C518] text-[#141414] text-[12px] font-black flex items-center justify-center gap-1.5"
                     >
-                      <ListVideo className="w-4 h-4 text-[#B45309]" />
+                      <ListVideo className="w-4 h-4" />
                       <span>이 특집 전체 배치 큐 ({special.episode_count}화)</span>
                     </button>
                   ) : (
@@ -565,9 +570,9 @@ export default function DetailDrawer({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="detail-special-full-link"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#FFF7D6] border border-[#FFCB05] text-[#231F20] text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#F5C518] text-[#141414] text-[12px] font-black flex items-center justify-center gap-1.5"
                     >
-                      <ListVideo className="w-4 h-4 text-[#B45309]" />
+                      <ListVideo className="w-4 h-4" />
                       <span>이 특집 전체 보기 ({special.episode_count}화)</span>
                       <ExternalLink className="w-3.5 h-3.5 opacity-70" />
                     </a>
@@ -582,7 +587,7 @@ export default function DetailDrawer({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="detail-special-from-here-link"
-                      className="min-h-[44px] px-3 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] text-[#231F20] text-[12px] font-semibold flex items-center justify-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg bg-[#232323] border border-white/15 hover:border-white/35 text-white text-[12px] font-semibold flex items-center justify-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span>특집 목록에서 이 화부터 이어보기</span>
@@ -592,45 +597,67 @@ export default function DetailDrawer({
             </section>
           )}
 
-          {/* Full Synopsis & Cast/Locations */}
-          <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-3">
+          {/* Full Synopsis & FULL Cast/Locations (Zero Truncation) */}
+          <section className="bg-[#181818] rounded-xl border border-white/10 p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[13px] font-bold text-[#231F20]">회차 설명 &amp; 출연 정보</h3>
-              <span className="text-[11px] text-[#665E60]">
+              <h3 className="text-[13px] font-bold text-white">회차 설명 &amp; 출연 정보</h3>
+              <span className="text-[11px] text-[#8E8E8E]">
                 {KO_SOURCE_LABEL[episode.ko_source]}
               </span>
             </div>
-            <p className="text-[13px] text-[#231F20] leading-relaxed whitespace-pre-line">
+            <p className="text-[13px] text-[#B3B3B3] leading-relaxed whitespace-pre-line">
               {episode.synopsis_ko}
             </p>
 
-            <div className="space-y-2 pt-2 border-t border-[#E4DFD3]/70 text-[12px]">
+            <div className="space-y-2.5 pt-2.5 border-t border-white/10 text-[12px]">
               {episode.cast_members.length > 0 && (
-                <div className="flex items-start gap-2">
-                  <Users className="w-4 h-4 text-[#231F20] shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-[#231F20]">고정 멤버: </span>
-                    <span className="text-[#665E60]">{episode.cast_members.join(', ')}</span>
+                <div className="flex items-start gap-2" data-testid="detail-cast-members">
+                  <Users className="w-4 h-4 text-[#F5C518] shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="font-semibold text-white block">
+                      고정 멤버 ({episode.cast_members.length}인)
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {episode.cast_members.map((member) => (
+                        <span
+                          key={member}
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#232323] border border-white/10 text-white"
+                        >
+                          {member}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
 
               {episode.guests.length > 0 && (
-                <div className="flex items-start gap-2">
-                  <Users className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-[#231F20]">게스트: </span>
-                    <span className="text-[#665E60]">{episode.guests.join(', ')}</span>
+                <div className="flex items-start gap-2" data-testid="detail-guest-members">
+                  <Users className="w-4 h-4 text-[#60A5FA] shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="font-semibold text-white block">
+                      게스트 ({episode.guests.length}인)
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {episode.guests.map((guest) => (
+                        <span
+                          key={guest}
+                          className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#232323] border border-white/10 text-[#B3B3B3]"
+                        >
+                          {guest}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
 
               {episode.filming_locations.length > 0 && (
                 <div className="flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-[#147A4B] shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-[#46D369] shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-[#231F20]">주요 장소: </span>
-                    <span className="text-[#665E60]">
+                    <span className="font-semibold text-white">주요 장소: </span>
+                    <span className="text-[#B3B3B3]">
                       {episode.filming_locations.join(' · ')}
                     </span>
                   </div>
@@ -640,10 +667,10 @@ export default function DetailDrawer({
           </section>
 
           {/* Clickable 6-Axis Ontology Tags */}
-          <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-2.5">
+          <section className="bg-[#181818] rounded-xl border border-white/10 p-3.5 space-y-2.5">
             <div>
-              <h3 className="text-[13px] font-bold text-[#231F20]">6축 온톨로지 태그</h3>
-              <p className="text-[11px] text-[#665E60]">
+              <h3 className="text-[13px] font-bold text-white">6축 온톨로지 태그</h3>
+              <p className="text-[11px] text-[#8E8E8E]">
                 태그를 누르면 탐색 탭에서 같은 성향의 에피소드로 바로 이동합니다.
               </p>
             </div>
@@ -656,7 +683,7 @@ export default function DetailDrawer({
 
                 return (
                   <div key={key} className="flex items-start gap-2">
-                    <span className="text-[11px] font-semibold text-[#665E60] w-14 shrink-0 pt-2">
+                    <span className="text-[11px] font-semibold text-[#8E8E8E] w-14 shrink-0 pt-2">
                       {label}
                     </span>
                     <div className="flex flex-wrap gap-1.5 flex-1">
@@ -666,7 +693,7 @@ export default function DetailDrawer({
                           type="button"
                           onClick={() => onSelectOntologyTag(key, tagId)}
                           data-testid={`detail-ontology-tag-${key}-${tagId}`}
-                          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-medium text-[#231F20] hover:border-[#231F20] active:bg-[#E8ECDA]"
+                          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#232323] border border-white/12 text-[12px] font-medium text-white hover:border-[#E50914] transition"
                         >
                           #{tagLabelMap.get(tagId) ?? tagId}
                         </button>
@@ -680,21 +707,21 @@ export default function DetailDrawer({
 
           {/* Continuous Watching Graph (Prev / Next / Related Specials) */}
           {(prevEpisode || nextEpisode || relatedSpecials.length > 0) && (
-            <section className="bg-white rounded-xl border border-[#E4DFD3] p-3.5 space-y-2.5">
-              <h3 className="text-[13px] font-bold text-[#231F20]">연속 시청 탐색</h3>
+            <section className="bg-[#181818] rounded-xl border border-white/10 p-3.5 space-y-2.5">
+              <h3 className="text-[13px] font-bold text-white">연속 시청 탐색</h3>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={!prevEpisode}
                   onClick={() => prevEpisode && onSelectEpisode(prevEpisode)}
                   data-testid="detail-prev-ep-btn"
-                  className="min-h-[44px] px-3 py-2 rounded-lg border border-[#E4DFD3] bg-[#FAF8F2] text-left disabled:opacity-40"
+                  className="min-h-[44px] px-3 py-2 rounded-lg border border-white/12 bg-[#232323] hover:border-white/30 text-left disabled:opacity-40 transition"
                 >
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-[#665E60]">
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-[#B3B3B3]">
                     <ArrowLeft className="w-3.5 h-3.5" />
                     이전 화
                   </span>
-                  <span className="block text-[12px] font-bold text-[#231F20] truncate mt-0.5">
+                  <span className="block text-[12px] font-bold text-white truncate mt-0.5">
                     {prevEpisode ? prevEpisode.title_ko : '첫 회차'}
                   </span>
                 </button>
@@ -704,28 +731,28 @@ export default function DetailDrawer({
                   disabled={!nextEpisode}
                   onClick={() => nextEpisode && onSelectEpisode(nextEpisode)}
                   data-testid="detail-next-ep-btn"
-                  className="min-h-[44px] px-3 py-2 rounded-lg border border-[#E4DFD3] bg-[#FAF8F2] text-right disabled:opacity-40"
+                  className="min-h-[44px] px-3 py-2 rounded-lg border border-white/12 bg-[#232323] hover:border-white/30 text-right disabled:opacity-40 transition"
                 >
-                  <span className="flex items-center justify-end gap-1 text-[11px] font-semibold text-[#665E60]">
+                  <span className="flex items-center justify-end gap-1 text-[11px] font-semibold text-[#B3B3B3]">
                     다음 화
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
-                  <span className="block text-[12px] font-bold text-[#231F20] truncate mt-0.5">
+                  <span className="block text-[12px] font-bold text-white truncate mt-0.5">
                     {nextEpisode ? nextEpisode.title_ko : '마지막 회차'}
                   </span>
                 </button>
               </div>
 
               {relatedSpecials.length > 0 && (
-                <div className="pt-2 border-t border-[#E4DFD3]/70 space-y-1.5">
-                  <span className="text-[11px] font-semibold text-[#665E60]">연관 · 후속 특집</span>
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <span className="text-[11px] font-semibold text-[#B3B3B3]">연관 · 후속 특집</span>
                   <div className="flex flex-wrap gap-1.5">
                     {relatedSpecials.map((rel) => (
                       <button
                         key={rel.special_id}
                         type="button"
                         onClick={() => onSelectSpecial(rel)}
-                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#E8ECDA] text-[#231F20] text-[12px] font-semibold"
+                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#232323] border border-white/15 hover:border-[#F5C518] text-white text-[12px] font-semibold transition"
                       >
                         {rel.title_ko} ({rel.episode_count}화)
                       </button>

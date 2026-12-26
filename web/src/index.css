@@ -1,22 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #FAF8F2;
-  --bg-surface: #FFFFFF;
-  --bg-olive: #E8ECDA;
-  --bg-subtle: #F1EDE3;
-  --ink-primary: #231F20;
-  --ink-brown: #4A3F42;
-  --ink-muted: #665E60;
-  --mudo-yellow: #FFCB05;
-  --mudo-yellow-soft: #FFF7D6;
-  --mudo-yellow-deep: #9A6E00;
-  --border-hairline: #E4DFD3;
-  --border-strong: #CEC7B8;
-  --status-full: #147A4B;
-  --status-segmented: #1D4ED8;
-  --status-partial: #B45309;
-  --status-unavailable: #6B7280;
+  --ott-bg: #141414;
+  --ott-surface: #181818;
+  --ott-surface-2: #232323;
+  --ott-surface-3: #2E2E2E;
+  --ott-red: #E50914;
+  --ott-red-hover: #F6121D;
+  --ott-gold: #F5C518;
+  --ott-ink: #FFFFFF;
+  --ott-ink-secondary: #B3B3B3;
+  --ott-ink-muted: #8E8E8E;
+  --ott-hairline: rgba(255, 255, 255, 0.11);
+
+  /* Backward-compatible semantic aliases */
+  --bg-canvas: #141414;
+  --bg-surface: #181818;
+  --bg-olive: #232323;
+  --bg-subtle: #232323;
+  --ink-primary: #FFFFFF;
+  --ink-brown: #B3B3B3;
+  --ink-muted: #8E8E8E;
+  --mudo-yellow: #F5C518;
+  --mudo-yellow-soft: rgba(245, 197, 24, 0.14);
+  --mudo-yellow-deep: #F5C518;
+  --border-hairline: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --status-full: #46D369;
+  --status-segmented: #60A5FA;
+  --status-partial: #F5C518;
+  --status-unavailable: #9CA3AF;
 }
 
 @layer base {
@@ -24,8 +37,9 @@
   body {
     margin: 0;
     padding: 0;
-    background-color: var(--bg-canvas);
-    color: var(--ink-primary);
+    background-color: var(--ott-bg);
+    color: var(--ott-ink);
+    color-scheme: dark;
     font-family:
       "Pretendard Variable",
       "Pretendard",
@@ -78,32 +92,39 @@
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
-/* Broadcast Masthead Top Accent */
+/* Official Mudo Logo sticker glow for crisp contrast on dark #141414/#181818 surfaces */
+.mudo-logo-sticker {
+  filter:
+    drop-shadow(0 0 1.5px rgba(250, 248, 242, 0.96))
+    drop-shadow(0 0 5px rgba(250, 248, 242, 0.45));
+}
+
+/* MUDOFLIX Crimson-to-Gold Masthead Top Accent */
 .mudo-masthead-rule {
   background-image: linear-gradient(
     90deg,
-    #231F20 0%,
-    #231F20 72%,
-    #FFCB05 72%,
-    #FFCB05 100%
+    #E50914 0%,
+    #E50914 68%,
+    #F5C518 88%,
+    #F5C518 100%
   );
 }
 
-/* Subtle horizontal scrollbar for panoramic timeline on desktop */
+/* Dark OTT horizontal scrollbar for panoramic timeline */
 .timeline-scroll::-webkit-scrollbar {
   height: 7px;
 }
 
 .timeline-scroll::-webkit-scrollbar-track {
-  background: #EFECE3;
+  background: #1B1B1B;
   border-radius: 999px;
 }
 
 .timeline-scroll::-webkit-scrollbar-thumb {
-  background: #BDB6A7;
+  background: #3F3F46;
   border-radius: 999px;
 }
 
 .timeline-scroll::-webkit-scrollbar-thumb:hover {
-  background: #4A3F42;
+  background: #E50914;
 }

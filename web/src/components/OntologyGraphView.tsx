@@ -25,15 +25,17 @@ import {
   getSpecialById,
 } from '../lib/dataLoader';
 import {
+  EARLY_GUEST_MEMBERS,
   ERA_BANDS,
   MEMBER_TENURES,
   TIMELINE_END_YEAR,
   TIMELINE_START_YEAR,
   TIMELINE_YEARS,
   dateToDecimalYear,
+  getDarkFormatColor,
 } from '../lib/mudoTimeline';
+import { getSpecialCastMembers } from '../lib/seriesEntry';
 import { buildEpisodeLinkPlan } from '../lib/youtubeLinker';
-import { FORMAT_META } from './BrandAssets';
 import { ThumbnailImage, getEpisodeThumbnailUrls } from './ThumbnailImage';
 
 interface OntologyGraphViewProps {
@@ -47,17 +49,18 @@ interface OntologyGraphViewProps {
 }
 
 const MAX_VISIBLE_NODES = 22;
+const MAX_HUB_NODES = 12;
 
 const CLUSTER_META: Array<{ id: string; label: string; accent: string }> = [
-  { id: 'chase', label: '추격전 계보', accent: '#B91C1C' },
-  { id: 'music', label: '가요제 계보', accent: '#A16207' },
-  { id: 'company', label: '무한상사 계보', accent: '#0F766E' },
-  { id: 'sports', label: '장기 스포츠', accent: '#1D4ED8' },
-  { id: 'travel', label: '해외·여행', accent: '#0369A1' },
-  { id: 'talk', label: '토크·콩트', accent: '#4A3F42' },
-  { id: 'calendar', label: '달력·연말', accent: '#6D28D9' },
-  { id: 'hub', label: '시대·테마 허브', accent: '#9A3412' },
-  { id: 'archive_ext', label: '레전드 특선', accent: '#15803D' },
+  { id: 'chase', label: '추격전 계보', accent: '#E50914' },
+  { id: 'music', label: '가요제 계보', accent: '#F5C518' },
+  { id: 'company', label: '무한상사 계보', accent: '#FB923C' },
+  { id: 'sports', label: '장기 스포츠', accent: '#46D369' },
+  { id: 'travel', label: '해외·여행', accent: '#2DD4BF' },
+  { id: 'talk', label: '토크·콩트', accent: '#60A5FA' },
+  { id: 'calendar', label: '달력·연말', accent: '#F472B6' },
+  { id: 'hub', label: '시대·테마 허브', accent: '#A78BFA' },
+  { id: 'archive_ext', label: '레전드 특선', accent: '#38BDF8' },
 ];
 
 const NODE_KIND_LABEL: Record<OntologyGraphNode['kind'], string> = {
@@ -225,16 +228,27 @@ function computeChronologicalLayout(
 
   // Place Hubs: in timeline mode, pin neatly in upper rail or exact era band; in lineage mode, left anchor / top spine
   const nonEraHubs = hubs.filter((h) => h.kind !== 'era');
-  const eraHubs = hubs.filter((h) => h.kind === 'era');
+  const eraHubs = [...hubs.filter((h) => h.kind === 'era')].sort(
+    (a, b) => (nodeYear.get(a.id) ?? 2011) - (nodeYear.get(b.id) ?? 2011)
+  );
+
+  const eraBaseY = nonEraHubs.length > 0 && mode === 'timeline' ? PLOT_TOP + 44 : PLOT_TOP + 34;
+  const eraRowLastX: [number, number] = [-Infinity, -Infinity];
+  let hasStaggeredEraHub = false;
 
   eraHubs.forEach((h) => {
     const decYear = nodeYear.get(h.id) ?? 2011;
+    const x = yearToX(decYear);
+    const useRow0 = x - eraRowLastX[0] >= 78;
+    const rowIdx = useRow0 ? 0 : 1;
+    if (!useRow0) hasStaggeredEraHub = true;
+    eraRowLastX[rowIdx] = x;
     positioned.push({
       node: h,
-      x: yearToX(decYear),
-      y: PLOT_TOP + 34,
+      x,
+      y: eraBaseY + rowIdx * 32,
       decimalYear: decYear,
-      laneIndex: 0,
+      laneIndex: rowIdx,
     });
   });
 
@@ -262,7 +276,7 @@ function computeChronologicalLayout(
       positioned.push({
         node: h,
         x: xPos,
-        y: PLOT_TOP + 28,
+        y: eraHubs.length > 0 ? PLOT_TOP + 12 : PLOT_TOP + 28,
         decimalYear: decYear,
         laneIndex: 0,
       });
@@ -270,7 +284,11 @@ function computeChronologicalLayout(
   });
 
   // Place Specials chronologically along X = air_date!
-  const specialTop = hubs.length > 0 && mode === 'timeline' ? PLOT_TOP + 82 : PLOT_TOP + 36;
+  const specialTop = hasStaggeredEraHub
+    ? PLOT_TOP + 112
+    : hubs.length > 0 && mode === 'timeline'
+      ? PLOT_TOP + 82
+      : PLOT_TOP + 36;
   const specialBottom = PLOT_BOTTOM - 46;
   const specialSpanY = Math.max(120, specialBottom - specialTop);
 
@@ -423,10 +441,18 @@ export default function OntologyGraphView({
     originX: number;
     originY: number;
   } | null>(null);
+  const pendingJumpRef = useRef<{ nodeId: string; sliceIndex: number } | null>(null);
 
   useEffect(() => {
-    setSliceIndex(0);
-    setSelectedNodeId(null);
+    if (pendingJumpRef.current) {
+      const pending = pendingJumpRef.current;
+      pendingJumpRef.current = null;
+      setSliceIndex(pending.sliceIndex);
+      setSelectedNodeId(pending.nodeId);
+    } else {
+      setSliceIndex(0);
+      setSelectedNodeId(null);
+    }
     setZoom(1);
     setPan({ x: 0, y: 0 });
   }, [activeCluster, layoutMode]);
@@ -442,7 +468,8 @@ export default function OntologyGraphView({
   );
 
   const { visibleNodes, totalSlices, safeSliceIndex } = useMemo(() => {
-    const hubs = clusterAllNodes.filter((n) => n.kind !== 'special').slice(0, 4);
+    const allHubs = clusterAllNodes.filter((n) => n.kind !== 'special');
+    const hubs = allHubs.slice(0, MAX_HUB_NODES);
     const specials = clusterAllNodes
       .filter((n) => n.kind === 'special')
       .sort((a, b) => {
@@ -560,12 +587,7 @@ export default function OntologyGraphView({
 
   const selectedCastList = useMemo(() => {
     if (!selectedSpecial) return [];
-    const eps = getEpisodesForSpecial(selectedSpecial.special_id, dataset);
-    const castSet = new Set<string>();
-    for (const ep of eps) {
-      for (const name of ep.cast_members) castSet.add(name);
-    }
-    return Array.from(castSet);
+    return getSpecialCastMembers(selectedSpecial, dataset);
   }, [selectedSpecial, dataset]);
 
   const selectedThumb = selectedEntryEpisode
@@ -621,10 +643,27 @@ export default function OntologyGraphView({
   };
 
   const handleJumpToNeighbor = (peer: OntologyGraphNode) => {
-    if (peer.cluster_id !== activeCluster) {
-      setActiveCluster(peer.cluster_id);
+    const targetCluster = peer.cluster_id;
+    const targetNodes = rawNodes.filter((n) => n.cluster_id === targetCluster);
+    const targetHubs = targetNodes.filter((n) => n.kind !== 'special').slice(0, MAX_HUB_NODES);
+    const targetSpecials = targetNodes
+      .filter((n) => n.kind === 'special')
+      .sort((a, b) => {
+        const diffEp = (b.episode_count ?? 1) - (a.episode_count ?? 1);
+        if (diffEp !== 0) return diffEp;
+        return (a.year ?? 2010) - (b.year ?? 2010);
+      });
+    const maxSpecialsPerSlice = Math.max(1, MAX_VISIBLE_NODES - targetHubs.length);
+    const spIndex = targetSpecials.findIndex((n) => n.id === peer.id);
+    const targetSlice = spIndex >= 0 ? Math.floor(spIndex / maxSpecialsPerSlice) : 0;
+
+    if (targetCluster !== activeCluster) {
+      pendingJumpRef.current = { nodeId: peer.id, sliceIndex: targetSlice };
+      setActiveCluster(targetCluster);
+    } else {
+      setSliceIndex(targetSlice);
+      setSelectedNodeId(peer.id);
     }
-    setSelectedNodeId(peer.id);
   };
 
   const activeMemberInfo = highlightedMemberId
@@ -635,19 +674,19 @@ export default function OntologyGraphView({
     <section
       data-testid="ontology-graph-view"
       aria-label="시간축 무한도전 온톨로지 계보 그래프"
-      className="space-y-4"
+      className="rounded-2xl bg-[#181818] border border-white/10 p-3.5 sm:p-5 space-y-4 text-white shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
     >
-      {/* Editorial Section Header + Mode Switch */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-3 border-b border-[#E4DFD3]">
+      {/* OTT Cinema Section Header + Mode Switch */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-3 border-b border-white/10">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#665E60]">
-            <CalendarRange className="w-3.5 h-3.5 text-[#231F20]" />
-            <span>X축 시간 연대기 · 2005 → 2018</span>
+          <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#F5C518]">
+            <CalendarRange className="w-3.5 h-3.5 text-[#E50914]" />
+            <span>LINEAGE X-AXIS MAP · 2005 → 2018</span>
           </div>
-          <h2 className="text-[19px] md:text-[22px] font-black tracking-tight text-[#231F20] mt-0.5">
-            무한도전 시간축 온톨로지 &amp; 계보 맵
+          <h2 className="text-[19px] md:text-[22px] font-black tracking-tight text-white mt-0.5">
+            무한도전 계보 네트워크 X축 맵
           </h2>
-          <p className="text-[12px] md:text-[13px] text-[#665E60] mt-0.5">
+          <p className="text-[12px] md:text-[13px] text-[#B3B3B3] mt-0.5">
             가로축(X축)은 방영 연도(2005–2018), 곡선은 후속·파생 계보, 하단 바는 출연진 활동 기간을 나타냅니다.
           </p>
         </div>
@@ -657,7 +696,7 @@ export default function OntologyGraphView({
           <div
             role="group"
             aria-label="그래프 배치 방식"
-            className="inline-flex rounded-lg bg-[#EFECE3] p-0.5"
+            className="inline-flex rounded-lg bg-[#232323] border border-white/10 p-0.5"
           >
             <button
               type="button"
@@ -665,8 +704,8 @@ export default function OntologyGraphView({
               data-testid="graph-mode-timeline-btn"
               className={`min-h-[36px] px-3 rounded-md text-[12px] font-bold flex items-center gap-1 transition-colors ${
                 layoutMode === 'timeline'
-                  ? 'bg-[#231F20] text-[#FFCB05]'
-                  : 'text-[#665E60] hover:text-[#231F20]'
+                  ? 'bg-[#E50914] text-white'
+                  : 'text-[#B3B3B3] hover:text-white'
               }`}
             >
               <CalendarRange className="w-3.5 h-3.5" />
@@ -678,8 +717,8 @@ export default function OntologyGraphView({
               data-testid="graph-mode-lineage-btn"
               className={`min-h-[36px] px-3 rounded-md text-[12px] font-bold flex items-center gap-1 transition-colors ${
                 layoutMode === 'lineage'
-                  ? 'bg-[#231F20] text-[#FFCB05]'
-                  : 'text-[#665E60] hover:text-[#231F20]'
+                  ? 'bg-[#E50914] text-white'
+                  : 'text-[#B3B3B3] hover:text-white'
               }`}
             >
               <Network className="w-3.5 h-3.5" />
@@ -693,7 +732,7 @@ export default function OntologyGraphView({
               onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
               data-testid="graph-zoom-out-btn"
               aria-label="그래프 축소"
-              className="min-h-[36px] min-w-[36px] rounded-lg bg-white border border-[#E4DFD3] text-[#231F20] flex items-center justify-center hover:border-[#231F20]"
+              className="min-h-[36px] min-w-[36px] rounded-lg bg-[#232323] border border-white/10 text-white flex items-center justify-center hover:bg-[#2E2E2E]"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -702,7 +741,7 @@ export default function OntologyGraphView({
               onClick={() => setZoom((z) => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
               data-testid="graph-zoom-in-btn"
               aria-label="그래프 확대"
-              className="min-h-[36px] min-w-[36px] rounded-lg bg-white border border-[#E4DFD3] text-[#231F20] flex items-center justify-center hover:border-[#231F20]"
+              className="min-h-[36px] min-w-[36px] rounded-lg bg-[#232323] border border-white/10 text-white flex items-center justify-center hover:bg-[#2E2E2E]"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -715,7 +754,7 @@ export default function OntologyGraphView({
               }}
               data-testid="graph-zoom-reset-btn"
               aria-label="그래프 보기 초기화"
-              className="min-h-[36px] min-w-[36px] rounded-lg bg-white border border-[#E4DFD3] text-[#231F20] flex items-center justify-center hover:border-[#231F20]"
+              className="min-h-[36px] min-w-[36px] rounded-lg bg-[#232323] border border-white/10 text-white flex items-center justify-center hover:bg-[#2E2E2E]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -723,7 +762,7 @@ export default function OntologyGraphView({
         </div>
       </div>
 
-      {/* Cluster Selector Strip (Wrapped so every lineage is visible at a glance with zero clipping) */}
+      {/* Cluster Selector Strip */}
       <div className="flex flex-wrap items-center gap-1.5">
         {availableClusters.map((cluster) => {
           const isActive = cluster.id === activeCluster;
@@ -734,15 +773,15 @@ export default function OntologyGraphView({
               onClick={() => setActiveCluster(cluster.id)}
               data-testid={`graph-cluster-btn-${cluster.id}`}
               aria-pressed={isActive}
-              className={`min-h-[40px] px-3 rounded-full text-[12px] font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
+              className={`min-h-[38px] px-3 rounded-full text-[12px] font-bold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
                 isActive
-                  ? 'bg-[#231F20] text-[#FFCB05]'
-                  : 'bg-[#EFECE3] text-[#4A3F42] hover:bg-[#E4DFD3]'
+                  ? 'bg-[#F5C518] text-[#141414] font-black'
+                  : 'bg-[#232323] text-[#B3B3B3] border border-white/10 hover:bg-[#2E2E2E] hover:text-white'
               }`}
             >
               <span
                 className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: isActive ? '#FFCB05' : cluster.accent }}
+                style={{ backgroundColor: isActive ? '#141414' : cluster.accent }}
                 aria-hidden="true"
               />
               <span>{cluster.label}</span>
@@ -753,31 +792,31 @@ export default function OntologyGraphView({
       </div>
 
       {/* Active Slice / Member Highlight Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#665E60]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#B3B3B3]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1 font-semibold">
-            <span className="w-4 h-[2.5px] bg-[#C68A00] inline-block rounded" />
+            <span className="w-4 h-[2.5px] bg-[#F5C518] inline-block rounded" />
             후속 계보
           </span>
           <span className="inline-flex items-center gap-1 font-semibold">
-            <span className="w-4 h-[2px] border-t-2 border-dashed border-[#0F766E] inline-block" />
+            <span className="w-4 h-[2px] border-t-2 border-dashed border-[#E50914] inline-block" />
             파생·동시방영
           </span>
           <span className="inline-flex items-center gap-1 font-semibold">
-            <Users className="w-3 h-3 text-[#4A3F42]" />
+            <Users className="w-3 h-3 text-[#F5C518]" />
             하단 멤버 바 클릭 시 출연 특집 강조
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           {activeMemberInfo && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFF7D6] text-[#231F20] font-bold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F5C518]/15 border border-[#F5C518]/40 text-[#F5C518] font-bold">
               <span>{activeMemberInfo.nameKo} 출연 강조 ({memberMatchingNodeIds?.size ?? 0}건)</span>
               {onFilterByMember && (
                 <button
                   type="button"
                   onClick={() => onFilterByMember(activeMemberInfo.id)}
-                  className="underline text-[#9A6E00]"
+                  className="underline text-white"
                 >
                   목록 보기
                 </button>
@@ -786,7 +825,7 @@ export default function OntologyGraphView({
                 type="button"
                 onClick={() => setHighlightedMemberId(null)}
                 aria-label="멤버 강조 해제"
-                className="font-black px-0.5"
+                className="font-black px-0.5 text-white"
               >
                 ×
               </button>
@@ -795,14 +834,14 @@ export default function OntologyGraphView({
 
           {totalSlices > 1 && (
             <div className="flex items-center gap-1.5">
-              <span className="tabular-nums font-bold text-[#231F20]">
+              <span className="tabular-nums font-bold text-white">
                 {safeSliceIndex + 1}/{totalSlices} 구간 ({visibleNodes.length}개)
               </span>
               <button
                 type="button"
                 onClick={() => setSliceIndex((prev) => (prev + 1) % totalSlices)}
                 data-testid="graph-next-slice-btn"
-                className="min-h-[32px] px-2.5 rounded-full bg-[#231F20] text-[#FAF8F2] text-[11px] font-bold"
+                className="min-h-[32px] px-2.5 rounded-full bg-[#E50914] hover:bg-[#F6121D] text-white text-[11px] font-bold"
               >
                 다음 구간 →
               </button>
@@ -812,429 +851,448 @@ export default function OntologyGraphView({
       </div>
 
       {/* Main Panoramic Chronological X-Axis SVG Canvas */}
-      <div className="w-full rounded-2xl bg-[#FFFEFA] border border-[#DED8CA] overflow-hidden shadow-[0_2px_16px_rgba(35,31,32,0.04)]">
+      <div className="w-full rounded-xl bg-[#141414] border border-white/10 overflow-hidden shadow-inner">
         <svg
           data-testid="ontology-graph-svg"
           viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
           className="w-full aspect-[980/540] select-none block cursor-grab active:cursor-grabbing"
-              style={{ touchAction: 'none' }}
-              role="img"
-              aria-label={`무한도전 2005–2018 시간축 온톨로지 그래프 (${activeClusterMeta?.label ?? activeCluster})`}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
+          style={{ touchAction: 'none' }}
+          role="img"
+          aria-label={`무한도전 2005–2018 시간축 온톨로지 그래프 (${activeClusterMeta?.label ?? activeCluster})`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+        >
+          <defs>
+            <marker
+              id="arrow-sequel"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
             >
-              <defs>
-                <marker
-                  id="arrow-sequel"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#C68A00" />
-                </marker>
-                <marker
-                  id="arrow-spinoff"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="5.5"
-                  markerHeight="5.5"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 2 L 9 5 L 0 8 z" fill="#0F766E" />
-                </marker>
-              </defs>
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#F5C518" />
+            </marker>
+            <marker
+              id="arrow-spinoff"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="5.5"
+              markerHeight="5.5"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 2 L 9 5 L 0 8 z" fill="#E50914" />
+            </marker>
+          </defs>
 
-              {/* Pan + Zoom Root Group (MUST remain first <g> for scale() transform contract) */}
-              <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
-                {/* 1. 6-Era Background Columns aligned to X-axis */}
-                {ERA_BANDS.map((band) => {
-                  const x1 = yearToX(band.startYear);
-                  const x2 = yearToX(band.endYear);
-                  const w = Math.max(2, x2 - x1);
-                  return (
-                    <g key={band.eraId}>
-                      <rect
-                        x={x1}
-                        y={28}
-                        width={w}
-                        height={PLOT_BOTTOM - 28}
-                        fill={band.tint}
-                      />
-                      <rect x={x1} y={28} width={w} height={4} fill={band.accent} opacity={0.85} />
-                      {w >= 48 && (
-                        <text
-                          x={x1 + w / 2}
-                          y={46}
-                          textAnchor="middle"
-                          fontSize="10"
-                          fontWeight="800"
-                          fill={band.accent}
-                        >
-                          {band.shortLabel}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {/* 2. Vertical Year Gridlines & X-Axis Year Labels (2005 -> 2018) */}
-                {TIMELINE_YEARS.map((yr) => {
-                  const x = yearToX(yr);
-                  return (
-                    <g key={yr}>
-                      <line
-                        x1={x}
-                        y1={54}
-                        x2={x}
-                        y2={MEMBER_STRIP_TOP + MEMBER_TENURES.length * MEMBER_ROW_H}
-                        stroke="#E4DFD3"
-                        strokeWidth={yr % 2 === 0 ? 1.1 : 0.7}
-                        strokeDasharray={yr % 2 === 0 ? undefined : '3 3'}
-                      />
-                      <text
-                        x={x}
-                        y={20}
-                        textAnchor="middle"
-                        fontSize="11"
-                        fontWeight="800"
-                        fill="#4A3F42"
-                      >
-                        {yr}
-                      </text>
-                      <text
-                        x={x}
-                        y={PLOT_BOTTOM + 18}
-                        textAnchor="middle"
-                        fontSize="10.5"
-                        fontWeight="700"
-                        fill="#665E60"
-                      >
-                        {yr}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Plot Baseline Divider */}
-                <line
-                  x1={PLOT_LEFT}
-                  y1={PLOT_BOTTOM}
-                  x2={PLOT_RIGHT}
-                  y2={PLOT_BOTTOM}
-                  stroke="#4A3F42"
-                  strokeOpacity={0.28}
-                  strokeWidth={1.2}
-                />
-
-                {/* Left Y-Axis Labels */}
-                <text
-                  x={14}
-                  y={PLOT_TOP + 16}
-                  fontSize="10"
-                  fontWeight="800"
-                  fill="#665E60"
-                >
-                  특집·계보
-                </text>
-                <text
-                  x={14}
-                  y={MEMBER_STRIP_TOP + 6}
-                  fontSize="10"
-                  fontWeight="800"
-                  fill="#231F20"
-                >
-                  출연진 연대기
-                </text>
-
-                {/* 3. Chronological Bezier Edges */}
-                {visibleEdges.map((edge, idx) => {
-                  const src = posMap.get(edge.source);
-                  const tgt = posMap.get(edge.target);
-                  if (!src || !tgt) return null;
-
-                  const isIncident =
-                    selectedNode &&
-                    (edge.source === selectedNode.id || edge.target === selectedNode.id);
-                  const isSequel = edge.kind === 'sequel_of';
-                  const isSpinOff = edge.kind === 'spin_off' || edge.kind === 'co_aired_bridge';
-
-                  const strokeColor = isIncident
-                    ? isSequel
-                      ? '#C68A00'
-                      : '#0F766E'
-                    : isSequel
-                      ? '#D4A017'
-                      : isSpinOff
-                        ? '#5E9C94'
-                        : '#C8C0B0';
-
-                  const opacity = selectedNode
-                    ? isIncident
-                      ? 0.96
-                      : isSequel
-                        ? 0.35
-                        : 0.14
-                    : isSequel
-                      ? 0.8
-                      : 0.36;
-
-                  // Smooth arched bezier curve sweeping gracefully between chronological points
-                  const midX = (src.x + tgt.x) / 2;
-                  const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y);
-                  const archLift = Math.min(72, Math.max(22, dist * 0.18));
-                  const ctrlY = Math.min(src.y, tgt.y) - archLift;
-
-                  const d = `M ${src.x} ${src.y} Q ${midX} ${ctrlY} ${tgt.x} ${tgt.y}`;
-
-                  return (
-                    <path
-                      key={`${edge.source}-${edge.target}-${edge.kind}-${idx}`}
-                      d={d}
-                      fill="none"
-                      stroke={strokeColor}
-                      strokeWidth={isIncident ? 2.6 : isSequel ? 1.9 : 1.1}
-                      strokeDasharray={isSpinOff ? '5 4' : undefined}
-                      strokeOpacity={opacity}
-                      markerEnd={
-                        isSequel
-                          ? 'url(#arrow-sequel)'
-                          : isIncident && isSpinOff
-                            ? 'url(#arrow-spinoff)'
-                            : undefined
-                      }
-                    />
-                  );
-                })}
-
-                {/* 4. Nodes Positioned Along X-Axis */}
-                {positionedNodes.map(({ node, x, y }) => {
-                  const isSelected = selectedNode?.id === node.id;
-                  const isNeighbor = selectedNeighborInfo.neighborIds.has(node.id);
-                  const matchesMember =
-                    !memberMatchingNodeIds ||
-                    node.kind !== 'special' ||
-                    memberMatchingNodeIds.has(node.id);
-
-                  const isDimmed =
-                    (selectedNode && !isSelected && !isNeighbor) ||
-                    (memberMatchingNodeIds !== null && !matchesMember);
-
-                  const isHub = node.kind !== 'special';
-                  const sp =
-                    node.kind === 'special'
-                      ? getSpecialById(node.special_id ?? node.id, dataset)
-                      : undefined;
-                  const fmtId = sp?.ontology.format[0];
-                  const fmtColor =
-                    (fmtId && FORMAT_META[fmtId]?.color) ||
-                    activeClusterMeta?.accent ||
-                    '#4A3F42';
-
-                  const radius = isHub
-                    ? 20
-                    : Math.min(20, Math.max(11, 9 + (sp?.episode_count ?? node.episode_count ?? 1) * 1.4));
-
-                  const [line1, line2] = wrapShortLabel(node.short_label_ko || node.label_ko);
-
-                  return (
-                    <g
-                      key={node.id}
-                      data-graph-node="true"
-                      data-testid={`graph-node-${node.id}`}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`${node.label_ko} (${NODE_KIND_LABEL[node.kind]})`}
-                      onClick={() => setSelectedNodeId(node.id)}
-                      onKeyDown={(e) => handleNodeKeyDown(e, node.id)}
-                      style={{ cursor: 'pointer', opacity: isDimmed ? 0.28 : 1 }}
-                    >
-                      {/* Active Focus Halo */}
-                      {isSelected && (
-                        <circle
-                          cx={x}
-                          cy={y}
-                          r={radius + 7}
-                          fill="#FFCB05"
-                          fillOpacity={0.28}
-                          stroke="#FFCB05"
-                          strokeWidth={2}
-                        />
-                      )}
-
-                      {/* Node Shape */}
-                      {isHub ? (
-                        <rect
-                          x={x - 36}
-                          y={y - 14}
-                          width={72}
-                          height={28}
-                          rx={14}
-                          fill={isSelected ? '#FFCB05' : '#231F20'}
-                          stroke={isSelected ? '#231F20' : '#FFCB05'}
-                          strokeWidth={2}
-                        />
-                      ) : (
-                        <circle
-                          cx={x}
-                          cy={y}
-                          r={radius}
-                          fill={isSelected ? '#FFCB05' : '#FFFFFF'}
-                          stroke={isSelected ? '#231F20' : isNeighbor ? '#C68A00' : fmtColor}
-                          strokeWidth={isSelected ? 3 : isNeighbor ? 2.5 : 2.2}
-                        />
-                      )}
-
-                      {/* Episode Count Inside Special Node */}
-                      {!isHub && (
-                        <text
-                          x={x}
-                          y={y + 3.5}
-                          textAnchor="middle"
-                          fontSize="9.5"
-                          fontWeight="900"
-                          fill={isSelected ? '#231F20' : fmtColor}
-                        >
-                          {sp ? `${sp.episode_count}화` : node.year ? String(node.year).slice(2) : ''}
-                        </text>
-                      )}
-
-                      {/* Hub Label Inside Pill */}
-                      {isHub && (
-                        <text
-                          x={x}
-                          y={y + 3.5}
-                          textAnchor="middle"
-                          fontSize="10"
-                          fontWeight="800"
-                          fill={isSelected ? '#231F20' : '#FAF8F2'}
-                        >
-                          {line1.slice(0, 7)}
-                        </text>
-                      )}
-
-                      {/* Crisp Readable Label Below Special Node */}
-                      {!isHub && (
-                        <g>
-                          <rect
-                            x={x - 42}
-                            y={y + radius + 3}
-                            width={84}
-                            height={line2 ? 25 : 14}
-                            rx={4}
-                            fill="#FFFEFA"
-                            fillOpacity={0.92}
-                          />
-                          <text
-                            x={x}
-                            y={y + radius + 13}
-                            textAnchor="middle"
-                            fontSize="9.5"
-                            fontWeight={isSelected || isNeighbor ? '800' : '700'}
-                            fill="#231F20"
-                          >
-                            {line1}
-                          </text>
-                          {line2 && (
-                            <text
-                              x={x}
-                              y={y + radius + 24}
-                              textAnchor="middle"
-                              fontSize="9"
-                              fontWeight="600"
-                              fill="#665E60"
-                            >
-                              {line2}
-                            </text>
-                          )}
-                        </g>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {/* 5. Synced Bottom X-Axis Member Tenure Ribbon (All 11 Core Members!) */}
-                <g aria-label="2005–2018 고정 멤버 활동 기간">
+          {/* Pan + Zoom Root Group (MUST remain first <g> for scale() transform contract) */}
+          <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+            {/* 1. 6-Era Background Columns aligned to X-axis */}
+            {ERA_BANDS.map((band) => {
+              const x1 = yearToX(band.startYear);
+              const x2 = yearToX(band.endYear);
+              const w = Math.max(2, x2 - x1);
+              return (
+                <g key={band.eraId}>
                   <rect
-                    x={PLOT_LEFT - 76}
-                    y={MEMBER_STRIP_TOP - 4}
-                    width={PLOT_RIGHT - PLOT_LEFT + 84}
-                    height={MEMBER_TENURES.length * MEMBER_ROW_H + 10}
-                    rx={8}
-                    fill="#F5F2E9"
-                    stroke="#E4DFD3"
-                    strokeWidth={1}
+                    x={x1}
+                    y={28}
+                    width={w}
+                    height={PLOT_BOTTOM - 28}
+                    fill={band.tint}
                   />
-                  {MEMBER_TENURES.map((member, mIdx) => {
-                    const rowY = MEMBER_STRIP_TOP + 3 + mIdx * MEMBER_ROW_H;
-                    const isActiveMember = highlightedMemberId === member.id;
-                    return (
-                      <g
-                        key={member.id}
-                        data-member-row="true"
-                        data-testid={`graph-member-tenure-${member.id}`}
-                        onClick={() =>
-                          setHighlightedMemberId((prev) => (prev === member.id ? null : member.id))
-                        }
-                        style={{ cursor: 'pointer' }}
-                      >
-                        {isActiveMember && (
-                          <rect
-                            x={PLOT_LEFT - 72}
-                            y={rowY - 1}
-                            width={PLOT_RIGHT - PLOT_LEFT + 76}
-                            height={MEMBER_ROW_H}
-                            rx={3}
-                            fill="#FFCB05"
-                            fillOpacity={0.28}
-                          />
-                        )}
-                        <text
-                          x={PLOT_LEFT - 8}
-                          y={rowY + 7.5}
-                          textAnchor="end"
-                          fontSize="9"
-                          fontWeight={isActiveMember ? '900' : '700'}
-                          fill={isActiveMember ? '#231F20' : '#4A3F42'}
-                        >
-                          {member.nameKo}
-                        </text>
-                        {member.spans.map(([sY, eY], spanIdx) => {
-                          const sx = yearToX(sY);
-                          const ex = yearToX(eY);
-                          return (
-                            <rect
-                              key={spanIdx}
-                              x={sx}
-                              y={rowY + 1.5}
-                              width={Math.max(5, ex - sx)}
-                              height={6.2}
-                              rx={3.1}
-                              fill={isActiveMember ? '#231F20' : member.color}
-                              fillOpacity={
-                                highlightedMemberId && !isActiveMember ? 0.22 : 0.84
-                              }
-                            />
-                          );
-                        })}
-                      </g>
-                    );
-                  })}
+                  <rect x={x1} y={28} width={w} height={3.5} fill={band.accent} opacity={0.9} />
+                  {w >= 48 && (
+                    <text
+                      x={x1 + w / 2}
+                      y={46}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="800"
+                      fill={band.accent}
+                    >
+                      {band.shortLabel}
+                    </text>
+                  )}
                 </g>
-              </g>
-            </svg>
+              );
+            })}
+
+            {/* 2. Vertical Year Gridlines & X-Axis Year Labels (2005 -> 2018) */}
+            {TIMELINE_YEARS.map((yr) => {
+              const x = yearToX(yr);
+              return (
+                <g key={yr}>
+                  <line
+                    x1={x}
+                    y1={54}
+                    x2={x}
+                    y2={MEMBER_STRIP_TOP + MEMBER_TENURES.length * MEMBER_ROW_H}
+                    stroke="rgba(255,255,255,0.09)"
+                    strokeWidth={yr % 2 === 0 ? 1.1 : 0.7}
+                    strokeDasharray={yr % 2 === 0 ? undefined : '3 3'}
+                  />
+                  <text
+                    x={x}
+                    y={20}
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight="800"
+                    fill="#E5E5E5"
+                  >
+                    {yr}
+                  </text>
+                  <text
+                    x={x}
+                    y={PLOT_BOTTOM + 18}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight="700"
+                    fill="#8E8E8E"
+                  >
+                    {yr}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Plot Baseline Divider */}
+            <line
+              x1={PLOT_LEFT}
+              y1={PLOT_BOTTOM}
+              x2={PLOT_RIGHT}
+              y2={PLOT_BOTTOM}
+              stroke="#FFFFFF"
+              strokeOpacity={0.16}
+              strokeWidth={1.2}
+            />
+
+            {/* Left Y-Axis Labels */}
+            <text
+              x={14}
+              y={PLOT_TOP + 16}
+              fontSize="10"
+              fontWeight="800"
+              fill="#B3B3B3"
+            >
+              특집·계보
+            </text>
+            <text
+              x={14}
+              y={MEMBER_STRIP_TOP + 6}
+              fontSize="10"
+              fontWeight="800"
+              fill="#F5C518"
+            >
+              출연진 연대기
+            </text>
+
+            {/* 3. Chronological Bezier Edges */}
+            {visibleEdges.map((edge, idx) => {
+              const src = posMap.get(edge.source);
+              const tgt = posMap.get(edge.target);
+              if (!src || !tgt) return null;
+
+              const isIncident =
+                selectedNode &&
+                (edge.source === selectedNode.id || edge.target === selectedNode.id);
+              const isSequel = edge.kind === 'sequel_of';
+              const isSpinOff = edge.kind === 'spin_off' || edge.kind === 'co_aired_bridge';
+
+              const strokeColor = isIncident
+                ? isSequel
+                  ? '#F5C518'
+                  : '#E50914'
+                : isSequel
+                  ? '#F5C518'
+                  : isSpinOff
+                    ? '#F87171'
+                    : '#6B7280';
+
+              const opacity = selectedNode
+                ? isIncident
+                  ? 0.98
+                  : isSequel
+                    ? 0.35
+                    : 0.16
+                : isSequel
+                  ? 0.78
+                  : 0.38;
+
+              const midX = (src.x + tgt.x) / 2;
+              const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y);
+              const archLift = Math.min(72, Math.max(22, dist * 0.18));
+              const ctrlY = Math.min(src.y, tgt.y) - archLift;
+
+              const d = `M ${src.x} ${src.y} Q ${midX} ${ctrlY} ${tgt.x} ${tgt.y}`;
+
+              return (
+                <path
+                  key={`${edge.source}-${edge.target}-${edge.kind}-${idx}`}
+                  d={d}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={isIncident ? 2.6 : isSequel ? 1.9 : 1.1}
+                  strokeDasharray={isSpinOff ? '5 4' : undefined}
+                  strokeOpacity={opacity}
+                  markerEnd={
+                    isSequel
+                      ? 'url(#arrow-sequel)'
+                      : isIncident && isSpinOff
+                        ? 'url(#arrow-spinoff)'
+                        : undefined
+                  }
+                />
+              );
+            })}
+
+            {/* 4. Nodes Positioned Along X-Axis */}
+            {positionedNodes.map(({ node, x, y }) => {
+              const isSelected = selectedNode?.id === node.id;
+              const isNeighbor = selectedNeighborInfo.neighborIds.has(node.id);
+              const matchesMember =
+                !memberMatchingNodeIds ||
+                node.kind !== 'special' ||
+                memberMatchingNodeIds.has(node.id);
+
+              const isDimmed =
+                (selectedNode && !isSelected && !isNeighbor) ||
+                (memberMatchingNodeIds !== null && !matchesMember);
+
+              const isHub = node.kind !== 'special';
+              const sp =
+                node.kind === 'special'
+                  ? getSpecialById(node.special_id ?? node.id, dataset)
+                  : undefined;
+              const fmtId = sp?.ontology.format[0];
+              const fmtColor =
+                (fmtId && getDarkFormatColor(fmtId).accent) ||
+                activeClusterMeta?.accent ||
+                '#F5C518';
+
+              const radius = isHub
+                ? 20
+                : Math.min(20, Math.max(11, 9 + (sp?.episode_count ?? node.episode_count ?? 1) * 1.4));
+
+              const [line1, line2] = wrapShortLabel(node.short_label_ko || node.label_ko);
+
+              return (
+                <g
+                  key={node.id}
+                  data-graph-node="true"
+                  data-testid={`graph-node-${node.id}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${node.label_ko} (${NODE_KIND_LABEL[node.kind]})`}
+                  onClick={() => setSelectedNodeId(node.id)}
+                  onKeyDown={(e) => handleNodeKeyDown(e, node.id)}
+                  style={{ cursor: 'pointer', opacity: isDimmed ? 0.25 : 1 }}
+                >
+                  {/* Active Focus Halo */}
+                  {isSelected && (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={radius + 7}
+                      fill="#E50914"
+                      fillOpacity={0.28}
+                      stroke="#F5C518"
+                      strokeWidth={2}
+                    />
+                  )}
+
+                  {/* Node Shape */}
+                  {isHub ? (
+                    <rect
+                      x={x - 36}
+                      y={y - 14}
+                      width={72}
+                      height={28}
+                      rx={14}
+                      fill={isSelected ? '#E50914' : '#232323'}
+                      stroke={isSelected ? '#FFFFFF' : '#F5C518'}
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={radius}
+                      fill={isSelected ? '#F5C518' : '#232323'}
+                      stroke={isSelected ? '#FFFFFF' : isNeighbor ? '#F5C518' : fmtColor}
+                      strokeWidth={isSelected ? 3 : isNeighbor ? 2.5 : 2.2}
+                    />
+                  )}
+
+                  {/* Episode Count Inside Special Node */}
+                  {!isHub && (
+                    <text
+                      x={x}
+                      y={y + 3.5}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight="900"
+                      fill={isSelected ? '#141414' : '#FFFFFF'}
+                    >
+                      {sp ? `${sp.episode_count}화` : node.year ? String(node.year).slice(2) : ''}
+                    </text>
+                  )}
+
+                  {/* Hub Label Inside Pill */}
+                  {isHub && (
+                    <text
+                      x={x}
+                      y={y + 3.5}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="800"
+                      fill="#FFFFFF"
+                    >
+                      {line1.slice(0, 7)}
+                    </text>
+                  )}
+
+                  {/* Crisp Readable Dark-Mode Label Below Special Node */}
+                  {!isHub && (
+                    <g>
+                      <rect
+                        x={x - 44}
+                        y={y + radius + 3}
+                        width={88}
+                        height={line2 ? 25 : 14}
+                        rx={4}
+                        fill="#141414"
+                        fillOpacity={0.92}
+                      />
+                      <text
+                        x={x}
+                        y={y + radius + 13}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontWeight={isSelected || isNeighbor ? '800' : '700'}
+                        fill={isSelected ? '#F5C518' : '#FFFFFF'}
+                      >
+                        {line1}
+                      </text>
+                      {line2 && (
+                        <text
+                          x={x}
+                          y={y + radius + 24}
+                          textAnchor="middle"
+                          fontSize="9"
+                          fontWeight="600"
+                          fill="#B3B3B3"
+                        >
+                          {line2}
+                        </text>
+                      )}
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* 5. Synced Bottom X-Axis Member Tenure Ribbon (All 11 Core Members!) */}
+            <g aria-label="2005–2018 고정 멤버 활동 기간">
+              <rect
+                x={PLOT_LEFT - 76}
+                y={MEMBER_STRIP_TOP - 4}
+                width={PLOT_RIGHT - PLOT_LEFT + 84}
+                height={MEMBER_TENURES.length * MEMBER_ROW_H + 10}
+                rx={8}
+                fill="#1C1C1C"
+                stroke="rgba(255,255,255,0.10)"
+                strokeWidth={1}
+              />
+              {MEMBER_TENURES.map((member, mIdx) => {
+                const rowY = MEMBER_STRIP_TOP + 3 + mIdx * MEMBER_ROW_H;
+                const isActiveMember = highlightedMemberId === member.id;
+                return (
+                  <g
+                    key={member.id}
+                    data-member-row="true"
+                    data-testid={`graph-member-tenure-${member.id}`}
+                    onClick={() =>
+                      setHighlightedMemberId((prev) => (prev === member.id ? null : member.id))
+                    }
+                    style={{ cursor: 'pointer' }}
+                  >
+                    {isActiveMember && (
+                      <rect
+                        x={PLOT_LEFT - 72}
+                        y={rowY - 1}
+                        width={PLOT_RIGHT - PLOT_LEFT + 76}
+                        height={MEMBER_ROW_H}
+                        rx={3}
+                        fill="#F5C518"
+                        fillOpacity={0.22}
+                      />
+                    )}
+                    <text
+                      x={PLOT_LEFT - 8}
+                      y={rowY + 7.5}
+                      textAnchor="end"
+                      fontSize="9"
+                      fontWeight={isActiveMember ? '900' : '700'}
+                      fill={isActiveMember ? '#F5C518' : '#D4D4D4'}
+                    >
+                      {member.nameKo}
+                    </text>
+                    {member.spans.map(([sY, eY], spanIdx) => {
+                      const sx = yearToX(sY);
+                      const ex = yearToX(eY);
+                      return (
+                        <rect
+                          key={spanIdx}
+                          x={sx}
+                          y={rowY + 1.5}
+                          width={Math.max(5, ex - sx)}
+                          height={6.2}
+                          rx={3.1}
+                          fill={isActiveMember ? '#F5C518' : member.color}
+                          fillOpacity={
+                            highlightedMemberId && !isActiveMember ? 0.22 : 0.88
+                          }
+                        />
+                      );
+                    })}
+                  </g>
+                );
+              })}
+            </g>
+          </g>
+        </svg>
       </div>
 
-      {/* Selected Node Rich Inspector Panel (Editorial Horizontal Split on Desktop) */}
+      {/* 2005 원년·초창기 멤버 안내 스트립 (11인 고정 계약 보존 + 초창기 4인 명시) */}
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-[#232323] border border-white/10 text-[11px] text-[#B3B3B3]">
+        <span className="font-extrabold text-[#F5C518] shrink-0">2005 원년·초창기 멤버</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {EARLY_GUEST_MEMBERS.map((em) => (
+            <span
+              key={em.id}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181818] border border-white/10 text-[#E5E5E5] font-semibold"
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: em.color }}
+              />
+              <span>{em.nameKo}</span>
+              <span className="text-[10px] text-[#8E8E8E]">{em.roleHint}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Selected Node Rich OTT Inspector Panel */}
       {selectedNode && (
         <div
           data-testid="graph-node-inspector"
-          className="rounded-2xl bg-white border border-[#E4DFD3] p-4 md:p-5"
+          className="rounded-xl bg-[#232323] border border-white/10 p-4 md:p-5"
         >
           <div className="flex flex-col md:flex-row gap-4">
             {/* HD Poster Thumbnail for Special Node */}
@@ -1257,16 +1315,16 @@ export default function OntologyGraphView({
             <div className="min-w-0 flex-1 flex flex-col justify-between gap-3">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#231F20] text-[#FFCB05]">
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#E50914] text-white">
                     {NODE_KIND_LABEL[selectedNode.kind]}
                   </span>
                   {selectedNode.year && (
-                    <span className="text-[11px] font-extrabold text-[#4A3F42] tabular-nums">
+                    <span className="text-[11px] font-extrabold text-[#F5C518] tabular-nums">
                       {selectedNode.year}년
                     </span>
                   )}
                   {selectedSpecial && (
-                    <span className="text-[11px] font-bold text-[#665E60] tabular-nums">
+                    <span className="text-[11px] font-bold text-[#B3B3B3] tabular-nums">
                       {selectedSpecial.start_date}
                       {selectedSpecial.end_date !== selectedSpecial.start_date
                         ? ` ~ ${selectedSpecial.end_date}`
@@ -1275,26 +1333,29 @@ export default function OntologyGraphView({
                     </span>
                   )}
                   {selectedNode.era_id && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#E8ECDA] text-[#3E4532]">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 text-[#E5E5E5]">
                       {getEraById(selectedNode.era_id, dataset)?.short_label ?? selectedNode.era_id}
                     </span>
                   )}
                 </div>
 
-                <h3 className="text-[17px] md:text-[19px] font-black text-[#231F20] leading-snug break-keep">
+                <h3 className="text-[17px] md:text-[19px] font-black text-white leading-snug break-keep">
                   {selectedSpecial ? selectedSpecial.title_ko : selectedNode.label_ko}
                 </h3>
 
                 {selectedSpecial && (
-                  <p className="text-[13px] text-[#665E60] leading-relaxed line-clamp-2">
+                  <p className="text-[13px] text-[#B3B3B3] leading-relaxed line-clamp-2">
                     {selectedSpecial.summary_ko}
                   </p>
                 )}
 
                 {/* Full Cast List (Never Truncated!) */}
                 {selectedCastList.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1 text-[11px] text-[#4A3F42]">
-                    <span className="font-extrabold text-[#231F20] mr-0.5">출연:</span>
+                  <div
+                    data-testid="graph-inspector-cast"
+                    className="flex flex-wrap items-center gap-1 text-[11.5px] text-[#E5E5E5]"
+                  >
+                    <span className="font-extrabold text-[#F5C518] mr-0.5">출연:</span>
                     <span>{selectedCastList.join(' · ')}</span>
                   </div>
                 )}
@@ -1302,7 +1363,7 @@ export default function OntologyGraphView({
                 {/* Connected Lineage Neighbor Jumps */}
                 {selectedNeighborInfo.neighbors.length > 0 && (
                   <div className="pt-1 space-y-1.5">
-                    <p className="text-[11px] font-extrabold text-[#665E60]">
+                    <p className="text-[11px] font-extrabold text-[#8E8E8E]">
                       연결된 계보·노드 ({selectedNeighborInfo.neighbors.length})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -1311,14 +1372,14 @@ export default function OntologyGraphView({
                           key={`${node.id}-${edge.kind}`}
                           type="button"
                           onClick={() => handleJumpToNeighbor(node)}
-                          className="min-h-[34px] px-2.5 py-1 rounded-full bg-[#FAF8F2] border border-[#DED8CA] hover:border-[#231F20] text-[11px] font-bold text-[#231F20] inline-flex items-center gap-1 transition-colors"
+                          className="min-h-[34px] px-2.5 py-1 rounded-full bg-[#181818] border border-white/15 hover:border-[#F5C518] text-[11px] font-bold text-white inline-flex items-center gap-1 transition-colors"
                         >
-                          <span className="text-[10px] text-[#9A6E00] font-extrabold">
+                          <span className="text-[10px] text-[#F5C518] font-extrabold">
                             {EDGE_KIND_LABEL[edge.kind]}
                           </span>
                           <span>{node.short_label_ko || node.label_ko}</span>
                           {node.year && (
-                            <span className="text-[10px] text-[#665E60] tabular-nums">
+                            <span className="text-[10px] text-[#8E8E8E] tabular-nums">
                               ({node.year})
                             </span>
                           )}
@@ -1330,7 +1391,7 @@ export default function OntologyGraphView({
               </div>
 
               {/* Action Row */}
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EFECE3]">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
                 {selectedSpecial && selectedEntryEpisode && (
                   <>
                     {selectedEntryPlan?.isAvailable && selectedEntryPlan.primaryUrl && (
@@ -1339,7 +1400,7 @@ export default function OntologyGraphView({
                         target="_blank"
                         rel="noopener noreferrer"
                         data-testid="graph-inspector-launch-link"
-                        className="min-h-[42px] px-4 rounded-xl bg-[#FFCB05] text-[#231F20] text-[13px] font-black inline-flex items-center justify-center gap-1.5 hover:brightness-95"
+                        className="min-h-[42px] px-4 rounded-xl bg-white hover:bg-[#F5C518] text-[#141414] text-[13px] font-black inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                         <span>1화부터 바로 보기</span>
@@ -1350,7 +1411,7 @@ export default function OntologyGraphView({
                       type="button"
                       onClick={() => onOpenEpisode(selectedEntryEpisode)}
                       data-testid="graph-inspector-detail-btn"
-                      className="min-h-[42px] px-4 rounded-xl bg-[#231F20] text-[#FAF8F2] text-[13px] font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#3A3335]"
+                      className="min-h-[42px] px-4 rounded-xl bg-[#E50914] hover:bg-[#F6121D] text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <span>상세 · 아크 보기</span>
                     </button>
@@ -1361,7 +1422,7 @@ export default function OntologyGraphView({
                   <button
                     type="button"
                     onClick={() => onFilterByEra(selectedNode.id.replace(/^era:/, ''))}
-                    className="min-h-[42px] px-4 rounded-xl bg-[#231F20] text-[#FFCB05] text-[13px] font-bold"
+                    className="min-h-[42px] px-4 rounded-xl bg-[#E50914] text-white text-[13px] font-bold"
                   >
                     이 시대 특집 모두 보기
                   </button>
@@ -1371,7 +1432,7 @@ export default function OntologyGraphView({
                   <button
                     type="button"
                     onClick={() => onFilterByFormat(selectedNode.id.replace(/^format:/, ''))}
-                    className="min-h-[42px] px-4 rounded-xl bg-[#231F20] text-[#FFCB05] text-[13px] font-bold"
+                    className="min-h-[42px] px-4 rounded-xl bg-[#E50914] text-white text-[13px] font-bold"
                   >
                     이 포맷 특집 모두 보기
                   </button>
@@ -1381,7 +1442,7 @@ export default function OntologyGraphView({
                   <button
                     type="button"
                     onClick={() => onFilterByTheme(selectedNode.id.replace(/^theme:/, ''))}
-                    className="min-h-[42px] px-4 rounded-xl bg-[#231F20] text-[#FFCB05] text-[13px] font-bold"
+                    className="min-h-[42px] px-4 rounded-xl bg-[#E50914] text-white text-[13px] font-bold"
                   >
                     이 테마 에피소드 보기
                   </button>

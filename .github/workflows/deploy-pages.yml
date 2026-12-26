@@ -43,11 +43,14 @@ jobs:
             test -s "web/dist/data/$f" || { echo "Missing web/dist/data/$f"; exit 1; }
           done
           test -s web/dist/manifest.webmanifest
+          test -s web/dist/favicon.ico
+          test -s web/dist/og-image.png
+          test -s web/dist/icons/favicon-16x16.png
+          test -s web/dist/icons/favicon-32x32.png
           test -s web/dist/icons/icon-192.png
           test -s web/dist/icons/icon-512.png
           test -s web/dist/icons/apple-touch-icon-180.png
-          test -s web/dist/brand/mudo-emblem.svg
-          test -s web/dist/brand/mudo-masthead.svg
+          test -s web/dist/brand/mudo-logo.png
           touch web/dist/.nojekyll
 
       - name: Setup Pages

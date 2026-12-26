@@ -13,23 +13,43 @@ export interface MudoEmblemProps {
   size?: number;
   className?: string;
   title?: string;
+  withBacking?: boolean;
 }
 
 export function MudoEmblem({
   size = 44,
   className = '',
   title = '무한도전 공식 로고',
+  withBacking = false,
 }: MudoEmblemProps) {
   const src = resolveBrandAssetUrl('brand/mudo-logo.png');
-  return (
+  const imgEl = (
     <img
       src={src}
       alt={title}
       width={Math.round(size * 1.5)}
       height={size}
       decoding="async"
-      className={`object-contain select-none shrink-0 ${className}`}
+      className={`object-contain select-none shrink-0 ${withBacking ? '' : 'mudo-logo-sticker'} ${className}`}
+      style={
+        withBacking
+          ? undefined
+          : {
+              filter:
+                'drop-shadow(0 0 1.5px rgba(250,248,242,0.96)) drop-shadow(0 0 5px rgba(250,248,242,0.45))',
+            }
+      }
     />
+  );
+
+  if (!withBacking) {
+    return imgEl;
+  }
+
+  return (
+    <span className="inline-flex items-center justify-center rounded-xl bg-[#FAF8F2]/95 px-2 py-1 shadow-[0_0_16px_rgba(255,255,255,0.2)] shrink-0">
+      {imgEl}
+    </span>
   );
 }
 
@@ -41,64 +61,64 @@ export const FORMAT_META: Record<
     labelKo: '추격전·심리전',
     shortKo: '추격전',
     code: 'CHS',
-    color: '#B91C1C',
-    softBg: '#FEF2F2',
+    color: '#F87171',
+    softBg: 'rgba(229, 9, 20, 0.18)',
   },
   music_festival: {
     labelKo: '가요제·음악',
     shortKo: '가요제',
     code: 'MUS',
-    color: '#A16207',
-    softBg: '#FEFCE8',
+    color: '#F5C518',
+    softBg: 'rgba(245, 197, 24, 0.16)',
   },
   sitcom_skit: {
     labelKo: '무한상사·콩트',
     shortKo: '상황극',
     code: 'SKT',
-    color: '#0F766E',
-    softBg: '#F0FDFA',
+    color: '#FB923C',
+    softBg: 'rgba(251, 146, 60, 0.16)',
   },
   long_project: {
     labelKo: '장기 프로젝트',
     shortKo: '장기기획',
     code: 'PRJ',
-    color: '#1D4ED8',
-    softBg: '#EFF6FF',
+    color: '#46D369',
+    softBg: 'rgba(70, 211, 105, 0.16)',
   },
   travel_variety: {
     labelKo: '해외·여행',
     shortKo: '여행',
     code: 'TRV',
-    color: '#0369A1',
-    softBg: '#F0F9FF',
+    color: '#2DD4BF',
+    softBg: 'rgba(45, 212, 191, 0.16)',
   },
   talk_studio: {
     labelKo: '토크·스튜디오',
     shortKo: '토크',
     code: 'STD',
-    color: '#4A3F42',
-    softBg: '#F4F1EC',
+    color: '#60A5FA',
+    softBg: 'rgba(96, 165, 250, 0.16)',
   },
   physical_challenge: {
     labelKo: '도전·극한알바',
     shortKo: '도전',
     code: 'CHL',
-    color: '#15803D',
-    softBg: '#F0FDF4',
+    color: '#A78BFA',
+    softBg: 'rgba(167, 139, 250, 0.16)',
   },
   calendar_annual: {
     labelKo: '달력·연말',
     shortKo: '달력',
     code: 'CAL',
-    color: '#6D28D9',
-    softBg: '#F5F3FF',
+    color: '#F472B6',
+    softBg: 'rgba(244, 114, 182, 0.16)',
   },
   documentary_empathy: {
     labelKo: '배달·역사·감동',
     shortKo: '역사·감동',
     code: 'DOC',
-    color: '#9A3412',
-    softBg: '#FFF7ED',
+    color: '#38BDF8',
+    softBg: 'rgba(56, 189, 248, 0.16)',
   },
 };
 
@@ -106,12 +126,12 @@ export const ERA_META: Record<
   string,
   { shortCode: string; labelKo: string; years: string; color: string }
 > = {
-  'era-1-reckless': { shortCode: '1기', labelKo: '무모한 도전', years: '05', color: '#6E6359' },
-  'era-2-unreasonable': { shortCode: '2기', labelKo: '무리한·퀴즈', years: '05~06', color: '#5D6A54' },
-  'era-3-early-classic': { shortCode: '3기', labelKo: '초기 도약', years: '06~08', color: '#2F6F5E' },
-  'era-4-golden-6': { shortCode: '4기', labelKo: '황금기', years: '08~12', color: '#C68A00' },
-  'era-5-10th-anniv': { shortCode: '5기', labelKo: '10주년·대형', years: '12~15', color: '#9E3B33' },
-  'era-6-late-finale': { shortCode: '6기', labelKo: '후기·종영', years: '16~18', color: '#4A3F42' },
+  'era-1-reckless': { shortCode: '1기', labelKo: '무모한 도전', years: '05', color: '#A3A3A3' },
+  'era-2-unreasonable': { shortCode: '2기', labelKo: '무리한·퀴즈', years: '05~06', color: '#A78BFA' },
+  'era-3-early-classic': { shortCode: '3기', labelKo: '초기 도약', years: '06~08', color: '#2DD4BF' },
+  'era-4-golden-6': { shortCode: '4기', labelKo: '황금기', years: '08~12', color: '#F5C518' },
+  'era-5-10th-anniv': { shortCode: '5기', labelKo: '10주년·대형', years: '12~15', color: '#F87171' },
+  'era-6-late-finale': { shortCode: '6기', labelKo: '후기·종영', years: '16~18', color: '#60A5FA' },
 };
 
 export interface FormatIconBadgeProps {
@@ -131,14 +151,14 @@ export function FormatIconBadge({
     labelKo: '무도 아카이브',
     shortKo: '아카이브',
     code: 'ARC',
-    color: '#4A3F42',
-    softBg: '#F4F1EC',
+    color: '#B3B3B3',
+    softBg: 'rgba(255, 255, 255, 0.08)',
   };
   const text = label ?? meta.shortKo;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md font-bold tracking-tight ${
+      className={`inline-flex items-center gap-1.5 rounded-md font-bold tracking-tight border border-white/10 ${
         size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[12px]'
       } ${className}`}
       style={{
@@ -173,15 +193,19 @@ export function EraCrestBadge({
     shortCode: 'ARC',
     labelKo: '아카이브',
     years: '05~18',
-    color: '#4A3F42',
+    color: '#B3B3B3',
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded bg-[#231F20] text-[#FAF8F2] font-bold tabular-nums ${
+      className={`inline-flex items-center gap-1 rounded bg-[#232323] border border-white/12 text-white font-bold tabular-nums ${
         compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'
       } ${className}`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-[#FFCB05] shrink-0" aria-hidden="true" />
+      <span
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: meta.color }}
+        aria-hidden="true"
+      />
       <span>{label ?? `${meta.shortCode} · ${meta.years}`}</span>
     </span>
   );
@@ -216,50 +240,56 @@ export function MudoArchivalCover({
     <div
       role="img"
       aria-label={alt ?? title}
-      className={`w-full h-full bg-[#262123] text-[#FAF8F2] relative flex flex-col justify-between select-none overflow-hidden ${
+      className={`w-full h-full bg-[#181818] text-white relative flex flex-col justify-between select-none overflow-hidden ${
         compact ? 'p-1.5' : 'p-3.5'
       } ${className}`}
     >
-      {/* Subtle archival stripe & official Mudo watermark */}
+      {/* Subtle OTT cinema vignette & official Mudo watermark */}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 82% 28%, rgba(255,203,5,0.14) 0%, rgba(38,33,35,0) 60%)',
+            'radial-gradient(circle at 82% 24%, rgba(229,9,20,0.20) 0%, rgba(245,197,24,0.08) 38%, rgba(24,24,24,0.95) 75%)',
         }}
       />
       <div
         aria-hidden="true"
         className="absolute bottom-0 left-0 right-0 h-1"
-        style={{ backgroundColor: formatMeta?.color ?? '#FFCB05' }}
+        style={{ backgroundColor: formatMeta?.color ?? '#E50914' }}
       />
       {!compact && (
         <div
           aria-hidden="true"
-          className="absolute right-2 bottom-2 w-24 h-16 opacity-25 pointer-events-none select-none bg-contain bg-no-repeat bg-right-bottom"
-          style={{ backgroundImage: `url("${logoSrc}")` }}
+          className="absolute right-2.5 bottom-2.5 w-24 h-16 opacity-35 pointer-events-none select-none bg-contain bg-no-repeat bg-right-bottom"
+          style={{
+            backgroundImage: `url("${logoSrc}")`,
+            filter: 'drop-shadow(0 0 2px rgba(250,248,242,0.85))',
+          }}
         />
       )}
 
       {compact ? (
         <div className="relative z-10 w-full h-full flex flex-col items-center justify-center text-center gap-1 px-1">
-          <span className="inline-block px-1.5 py-0.5 rounded bg-[#FFCB05] text-[#231F20] text-[9px] font-extrabold leading-none tracking-tight">
+          <span className="inline-block px-1.5 py-0.5 rounded bg-[#E50914] text-white text-[9px] font-extrabold leading-none tracking-tight">
             {badge ?? formatMeta?.shortKo ?? '무도'}
           </span>
-          <span className="text-[10px] font-bold text-[#FAF8F2] leading-tight line-clamp-2 break-keep">
+          <span className="text-[10px] font-bold text-white leading-tight line-clamp-2 break-keep">
             {title}
           </span>
         </div>
       ) : (
         <>
           <div className="relative z-10 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#FFCB05] text-[#231F20] text-[10px] font-extrabold tracking-tight">
-              {badge ?? '무한도전 아카이브'}
+            <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#F5C518] text-[#141414] text-[10px] font-black tracking-tight">
+              {badge ?? 'MUDOFLIX ARCHIVE'}
             </span>
             <div className="flex items-center gap-1">
               {formatMeta && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#FAF8F2]">
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-white/10"
+                  style={{ backgroundColor: formatMeta.softBg, color: formatMeta.color }}
+                >
                   {formatMeta.shortKo}
                 </span>
               )}
@@ -268,11 +298,11 @@ export function MudoArchivalCover({
           </div>
 
           <div className="relative z-10 min-w-0 pr-16">
-            <p className="text-[14px] font-extrabold text-[#FAF8F2] leading-snug line-clamp-2 break-keep">
+            <p className="text-[14px] font-extrabold text-white leading-snug line-clamp-2 break-keep">
               {title}
             </p>
             {subtitle && (
-              <p className="text-[11px] text-[#FAF8F2]/70 mt-0.5 truncate tabular-nums">
+              <p className="text-[11px] text-[#B3B3B3] mt-0.5 truncate tabular-nums">
                 {subtitle}
               </p>
             )}

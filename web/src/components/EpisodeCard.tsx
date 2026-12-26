@@ -16,27 +16,27 @@ export const AVAILABILITY_META: Record<
 > = {
   full_available: {
     label: '원본 완편',
-    color: '#147A4B',
-    bg: '#ECFDF3',
-    border: '#B7EED1',
+    color: '#46D369',
+    bg: 'rgba(70, 211, 105, 0.14)',
+    border: 'rgba(70, 211, 105, 0.32)',
   },
   segmented_only: {
     label: '분할 재생목록',
-    color: '#1D4ED8',
-    bg: '#EFF6FF',
-    border: '#BFDBFE',
+    color: '#60A5FA',
+    bg: 'rgba(96, 165, 250, 0.14)',
+    border: 'rgba(96, 165, 250, 0.32)',
   },
   partial_available: {
     label: '부분 업로드',
-    color: '#A16207',
-    bg: '#FEFCE8',
-    border: '#FDE68A',
+    color: '#F5C518',
+    bg: 'rgba(245, 197, 24, 0.14)',
+    border: 'rgba(245, 197, 24, 0.32)',
   },
   unavailable_on_youtube: {
     label: 'YouTube 미업로드',
-    color: '#665E60',
-    bg: '#F3F1EC',
-    border: '#E4DFD3',
+    color: '#9CA3AF',
+    bg: 'rgba(255, 255, 255, 0.08)',
+    border: 'rgba(255, 255, 255, 0.16)',
   },
 };
 
@@ -126,14 +126,14 @@ export default function EpisodeCard({
   const { thumbnailUrl, hqThumbnailUrl } = getEpisodeThumbnailUrls(episode);
 
   const previewTags = [
-    ...episode.ontology.format.slice(0, 1),
-    ...episode.ontology.mood.slice(0, 1),
+    ...episode.ontology.format,
+    ...episode.ontology.mood,
   ].filter(Boolean);
 
   return (
     <article
       data-testid={`episode-card-${episode.episode_id}`}
-      className="group bg-white rounded-2xl border border-[#E4DFD3] hover:border-[#231F20]/45 overflow-hidden flex flex-col justify-between transition-colors"
+      className="group bg-[#181818] hover:bg-[#202020] rounded-2xl border border-white/10 hover:border-white/25 overflow-hidden flex flex-col justify-between transition-all shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
     >
       <div>
         {/* Edge-to-Edge 16:9 HD Thumbnail */}
@@ -141,7 +141,7 @@ export default function EpisodeCard({
           <button
             type="button"
             onClick={() => onOpenDetail(episode)}
-            className="w-full block focus:outline-none"
+            className="w-full block focus:outline-none overflow-hidden"
             aria-label={`${episode.title_ko} 상세 보기`}
           >
             <ThumbnailImage
@@ -157,13 +157,19 @@ export default function EpisodeCard({
             />
           </button>
 
-          {/* Subtle Overlay: Date + Bookmark */}
-          <div className="absolute bottom-2 left-2.5 pointer-events-none flex items-center gap-1">
-            <span className="px-2 py-0.5 rounded bg-[#231F20]/85 text-[#FAF8F2] text-[10px] font-bold tabular-nums">
+          {/* Cinema bottom fade */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#181818] via-[#181818]/45 to-transparent"
+          />
+
+          {/* Subtle Overlay: Date + Parts */}
+          <div className="absolute bottom-2.5 left-2.5 pointer-events-none flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded bg-black/75 backdrop-blur-sm text-white text-[10px] font-bold tabular-nums border border-white/10">
               {episode.air_date}
             </span>
             {linkPlan.isAvailable && (
-              <span className="px-2 py-0.5 rounded bg-[#231F20]/85 text-[#FFCB05] text-[10px] font-bold tabular-nums">
+              <span className="px-2 py-0.5 rounded bg-black/75 backdrop-blur-sm text-[#F5C518] text-[10px] font-bold tabular-nums border border-white/10">
                 {linkPlan.totalVideos}편{durationLabel ? ` · ${durationLabel}` : ''}
               </span>
             )}
@@ -175,17 +181,30 @@ export default function EpisodeCard({
             aria-label={isBookmarked ? `${episode.title_ko} 찜 해제` : `${episode.title_ko} 찜하기`}
             aria-pressed={isBookmarked}
             data-testid={`bookmark-btn-${episode.episode_id}`}
-            className={`absolute top-2 right-2 min-h-[38px] min-w-[38px] rounded-full backdrop-blur-sm flex items-center justify-center transition ${
+            className={`absolute top-2 right-2 min-h-[38px] min-w-[38px] rounded-full backdrop-blur-md flex items-center justify-center transition border ${
               isBookmarked
-                ? 'bg-[#FFCB05] text-[#231F20]'
-                : 'bg-[#231F20]/70 text-white hover:bg-[#231F20]'
+                ? 'bg-[#F5C518] border-[#F5C518] text-[#141414]'
+                : 'bg-black/65 border-white/20 text-white hover:bg-black/85'
             }`}
           >
             <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
           </button>
+
+          {/* OTT Watch Progress Bar */}
+          {watchStatus !== 'unwatched' && (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15" aria-hidden="true">
+              <div
+                className="h-full transition-all"
+                style={{
+                  width: watchStatus === 'watched' ? '100%' : '52%',
+                  backgroundColor: watchStatus === 'watched' ? '#46D369' : '#E50914',
+                }}
+              />
+            </div>
+          )}
         </div>
 
-        {/* Clean Editorial Body */}
+        {/* Clean OTT Card Body */}
         <div className="p-4 space-y-2">
           <button
             type="button"
@@ -193,20 +212,20 @@ export default function EpisodeCard({
             className="text-left w-full block space-y-1"
           >
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-extrabold text-[#4A3F42] tabular-nums">
+              <span className="text-[11px] font-extrabold text-[#F5C518] tabular-nums">
                 {formatEpisodeNumberLabel(episode)}
               </span>
               {eraLabel && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#E8ECDA] text-[#3B4230]">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#232323] border border-white/10 text-[#B3B3B3]">
                   {eraLabel}
                 </span>
               )}
             </div>
-            <h3 className="text-[15px] font-extrabold text-[#231F20] leading-snug break-keep group-hover:text-[#9A6E00] transition-colors">
+            <h3 className="text-[15px] font-extrabold text-white leading-snug break-keep group-hover:text-[#F5C518] transition-colors">
               {episode.title_ko}
             </h3>
             {specialTitle && specialTitle !== episode.title_ko && (
-              <p className="text-[11px] font-bold text-[#855C00] truncate">
+              <p className="text-[11px] font-bold text-[#B3B3B3] truncate">
                 특집 · {specialTitle}
               </p>
             )}
@@ -214,27 +233,38 @@ export default function EpisodeCard({
 
           <p
             onClick={() => onOpenDetail(episode)}
-            className="text-[12.5px] text-[#665E60] leading-relaxed line-clamp-2 cursor-pointer"
+            className="text-[12.5px] text-[#B3B3B3] leading-relaxed line-clamp-2 cursor-pointer"
           >
             {episode.synopsis_ko}
           </p>
 
+          {/* FULL Cast Display (zero truncation) */}
+          {episode.cast_members.length > 0 && (
+            <p
+              data-testid={`episode-cast-${episode.episode_id}`}
+              className="text-[11px] text-[#B3B3B3] leading-relaxed break-keep"
+            >
+              <span className="font-bold text-white/85">출연 · </span>
+              {episode.cast_members.join(' · ')}
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <AvailabilityBadge status={episode.youtube.availability_status} />
             {watchStatus === 'watched' && (
-              <span className="text-[11px] font-bold text-[#147A4B] bg-[#ECFDF3] px-2 py-0.5 rounded-md">
+              <span className="text-[11px] font-bold text-[#46D369] bg-[#46D369]/15 border border-[#46D369]/30 px-2 py-0.5 rounded-md">
                 시청 완료
               </span>
             )}
             {watchStatus === 'in_progress' && (
-              <span className="text-[11px] font-bold text-[#231F20] bg-[#FFF7D6] px-2 py-0.5 rounded-md">
+              <span className="text-[11px] font-bold text-[#F5C518] bg-[#E50914]/20 border border-[#E50914]/40 px-2 py-0.5 rounded-md">
                 시청 중
               </span>
             )}
             {previewTags.map((tagId) => (
               <span
                 key={tagId}
-                className="text-[11px] text-[#665E60] bg-[#F4F1E8] px-2 py-0.5 rounded-md font-medium"
+                className="text-[11px] text-[#B3B3B3] bg-[#232323] border border-white/10 px-2 py-0.5 rounded-md font-medium"
               >
                 #{tagLabelMap.get(tagId) ?? tagId}
               </span>
@@ -244,13 +274,13 @@ export default function EpisodeCard({
       </div>
 
       {/* Action Footer */}
-      <div className="px-4 py-3 border-t border-[#EFECE3] flex items-center gap-1.5">
+      <div className="px-4 py-3 border-t border-white/10 bg-[#141414]/40 flex items-center gap-1.5">
         {linkPlan.isAvailable && linkPlan.primaryUrl ? (
           linkPlan.batches.length > 1 && onOpenQueueSheet ? (
             <button
               type="button"
               onClick={() => onOpenQueueSheet(linkPlan, episode.title_ko)}
-              className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#231F20] text-[#FFCB05] text-[12px] font-extrabold flex items-center justify-center gap-1.5"
+              className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#141414] text-[12px] font-black flex items-center justify-center gap-1.5 transition-colors"
             >
               <Play className="w-3.5 h-3.5 fill-current shrink-0" />
               <span className="truncate">YouTube 큐 열기</span>
@@ -261,7 +291,7 @@ export default function EpisodeCard({
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`yt-launch-${episode.episode_id}`}
-              className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#231F20] hover:bg-[#3A3335] text-[#FFCB05] text-[12px] font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+              className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#141414] text-[12px] font-black flex items-center justify-center gap-1.5 transition-colors"
             >
               <Play className="w-3.5 h-3.5 fill-current shrink-0" />
               <span className="truncate">
@@ -274,7 +304,7 @@ export default function EpisodeCard({
           <button
             type="button"
             disabled
-            className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#F3F1EC] text-[#665E60] text-[12px] font-semibold flex items-center justify-center gap-1 cursor-not-allowed"
+            className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#232323] text-[#8E8E8E] text-[12px] font-semibold flex items-center justify-center gap-1 cursor-not-allowed"
           >
             <Tv className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">원본 미등록</span>
@@ -288,14 +318,14 @@ export default function EpisodeCard({
           data-testid={`watch-toggle-${episode.episode_id}`}
           className={`min-h-[42px] px-2.5 rounded-xl border text-[12px] font-bold flex items-center gap-1 shrink-0 transition-colors ${
             watchStatus === 'watched'
-              ? 'bg-[#ECFDF3] border-[#B7EED1] text-[#147A4B]'
-              : 'bg-white border-[#E4DFD3] text-[#231F20] hover:border-[#231F20]'
+              ? 'bg-[#46D369]/15 border-[#46D369]/40 text-[#46D369]'
+              : 'bg-[#232323] border-white/15 text-white hover:border-white/35'
           }`}
         >
           {watchStatus === 'watched' ? (
-            <CheckCircle2 className="w-4 h-4 text-[#147A4B] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#46D369] shrink-0" />
           ) : (
-            <Circle className="w-4 h-4 text-[#665E60] shrink-0" />
+            <Circle className="w-4 h-4 text-[#B3B3B3] shrink-0" />
           )}
           <span>{watchStatus === 'watched' ? '완료' : '봤어요'}</span>
         </button>
@@ -304,7 +334,7 @@ export default function EpisodeCard({
           type="button"
           onClick={() => onOpenDetail(episode)}
           data-testid={`detail-btn-${episode.episode_id}`}
-          className="min-h-[42px] px-2.5 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] hover:border-[#231F20] text-[12px] font-bold text-[#231F20] shrink-0"
+          className="min-h-[42px] px-2.5 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-bold text-white shrink-0 transition-colors"
         >
           상세
         </button>

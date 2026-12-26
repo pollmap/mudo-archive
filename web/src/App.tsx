@@ -214,17 +214,20 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAF8F2] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#141414] flex items-center justify-center p-6">
         <div className="w-full max-w-[360px] text-center space-y-4">
           <img
             src="./brand/mudo-logo.png"
             alt="무한도전 공식 로고"
-            className="h-20 w-auto mx-auto object-contain"
+            className="h-20 w-auto mx-auto object-contain mudo-logo-sticker"
           />
-          <p className="text-[15px] font-extrabold text-[#231F20]">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#E50914] text-white text-[10px] font-black tracking-widest">
+            MUDOFLIX
+          </div>
+          <p className="text-[15px] font-extrabold text-white">
             무한도전 616화 아카이브를 불러오는 중입니다
           </p>
-          <p className="text-[12px] text-[#665E60]">
+          <p className="text-[12px] text-[#B3B3B3]">
             2005–2018 시간축 온톨로지와 공식 YouTube 원본 인덱스를 준비하고 있습니다.
           </p>
         </div>
@@ -234,18 +237,18 @@ export default function App() {
 
   if (loadError || !dataset) {
     return (
-      <div className="min-h-screen bg-[#FAF8F2] flex items-center justify-center p-6">
-        <div className="w-full max-w-[360px] text-center space-y-3">
-          <h1 className="text-[16px] font-extrabold text-[#231F20]">
+      <div className="min-h-screen bg-[#141414] flex items-center justify-center p-6">
+        <div className="w-full max-w-[360px] rounded-2xl bg-[#181818] border border-white/10 p-6 text-center space-y-3">
+          <h1 className="text-[16px] font-extrabold text-white">
             데이터를 불러오지 못했습니다
           </h1>
-          <p className="text-[12px] text-[#665E60] leading-relaxed">
+          <p className="text-[12px] text-[#B3B3B3] leading-relaxed">
             {loadError ?? 'data/*.json 파일을 확인해 주세요.'}
           </p>
           <button
             type="button"
             onClick={() => void fetchDataset(true)}
-            className="w-full min-h-[44px] rounded-xl bg-[#231F20] text-[#FFCB05] text-[13px] font-extrabold"
+            className="w-full min-h-[44px] rounded-xl bg-[#E50914] hover:bg-[#F6121D] text-white text-[13px] font-extrabold transition-colors"
           >
             다시 불러오기
           </button>
@@ -254,11 +257,16 @@ export default function App() {
     );
   }
 
+  const isOntologyActive = activeTab === 'explore' && exploreFilters.viewMode === 'ontology';
+
   return (
     <>
       <LayoutShell
         activeTab={activeTab}
         onTabChange={(tab) => {
+          if (tab === 'explore' && exploreFilters.viewMode === 'ontology') {
+            setExploreFilters((prev) => ({ ...prev, viewMode: 'specials' }));
+          }
           setActiveTab(tab);
           window.scrollTo({ top: 0 });
         }}
@@ -267,6 +275,22 @@ export default function App() {
         watchedCount={overallStats.watchedCount}
         totalCount={overallStats.totalCount}
         bookmarkedCount={overallStats.bookmarkedCount}
+        isOntologyActive={isOntologyActive}
+        onOpenOntology={() => {
+          setExploreFilters({ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'ontology' });
+          setActiveTab('explore');
+          window.scrollTo({ top: 0 });
+        }}
+        quickSearchQuery={exploreFilters.query}
+        onQuickSearchSubmit={(query) => {
+          setExploreFilters({
+            ...DEFAULT_EXPLORE_FILTERS,
+            viewMode: 'specials',
+            query,
+          });
+          setActiveTab('explore');
+          window.scrollTo({ top: 0 });
+        }}
       >
         {activeTab === 'home' && (
           <QuickLaunchCard

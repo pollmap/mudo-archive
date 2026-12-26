@@ -21,7 +21,7 @@ import type {
 } from '../types/archive';
 import { getPlaylistById } from '../lib/dataLoader';
 import { buildTasteRecommendationQueue, recommendByTaste } from '../lib/tasteEngine';
-import { resolveSpecialEntry } from '../lib/seriesEntry';
+import { getSpecialCastMembers, resolveSpecialEntry } from '../lib/seriesEntry';
 import {
   getEpisodeWatchStatus,
   getNextUnwatchedPartIndex,
@@ -166,14 +166,14 @@ export default function TastePicker({
     return (
       <div className="space-y-4 max-w-[820px] mx-auto" data-testid="taste-results-view">
         {/* Top Summary & Filter Toggles */}
-        <section className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3">
+        <section className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="text-[11px] font-bold text-[#B45309] flex items-center gap-1">
+              <span className="text-[11px] font-bold text-[#F5C518] flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>취향 분석 완료 · 상위 {recommendations.length}선</span>
               </span>
-              <h2 className="text-[17px] font-extrabold text-[#231F20] mt-0.5">
+              <h2 className="text-[17px] font-extrabold text-white mt-0.5">
                 오늘 볼 무한도전 추천
               </h2>
             </div>
@@ -182,9 +182,9 @@ export default function TastePicker({
               type="button"
               onClick={handleReset}
               data-testid="taste-restart-btn"
-              className="min-h-[44px] px-3 rounded-lg bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] flex items-center gap-1 shrink-0"
+              className="min-h-[44px] px-3 rounded-lg bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white flex items-center gap-1 shrink-0 transition"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#F5C518]" />
               <span>다시 고르기</span>
             </button>
           </div>
@@ -198,10 +198,10 @@ export default function TastePicker({
               }
               data-testid="taste-result-exclude-watched"
               aria-pressed={selection.excludeWatched}
-              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 transition ${
                 selection.excludeWatched
-                  ? 'bg-[#231F20] border-[#231F20] text-white'
-                  : 'bg-[#FAF8F2] border-[#E4DFD3] text-[#665E60]'
+                  ? 'bg-[#E50914] border-[#E50914] text-white'
+                  : 'bg-[#232323] border-white/15 text-[#B3B3B3]'
               }`}
             >
               {selection.excludeWatched ? (
@@ -219,10 +219,10 @@ export default function TastePicker({
               }
               data-testid="taste-result-only-full"
               aria-pressed={selection.onlyOriginalFull}
-              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 transition ${
                 selection.onlyOriginalFull
-                  ? 'bg-[#ECFDF3] border-[#147A4B] text-[#147A4B]'
-                  : 'bg-[#FAF8F2] border-[#E4DFD3] text-[#665E60]'
+                  ? 'bg-[#46D369]/15 border-[#46D369] text-[#46D369]'
+                  : 'bg-[#232323] border-white/15 text-[#B3B3B3]'
               }`}
             >
               {selection.onlyOriginalFull ? (
@@ -244,7 +244,7 @@ export default function TastePicker({
                     onOpenQueueSheet(unwatchedQueuePlan, '취향 추천 안 본 화 큐')
                   }
                   data-testid="taste-queue-launch-btn"
-                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#FFCB05] text-[#231F20] text-[13px] font-extrabold flex items-center justify-center gap-1.5"
+                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F5C518] text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5"
                 >
                   <Play className="w-4 h-4 fill-current shrink-0" />
                   <span className="truncate">
@@ -257,7 +257,7 @@ export default function TastePicker({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="taste-queue-launch-link"
-                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#FFCB05] text-[#231F20] text-[13px] font-extrabold flex items-center justify-center gap-1.5"
+                  className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F5C518] text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5"
                 >
                   <Play className="w-4 h-4 fill-current shrink-0" />
                   <span className="truncate">
@@ -273,7 +273,7 @@ export default function TastePicker({
                   onOpenQueueSheet(unwatchedQueuePlan, '취향 추천 안 본 화 큐')
                 }
                 data-testid="taste-queue-sheet-btn"
-                className="min-h-[44px] px-3 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] shrink-0"
+                className="min-h-[44px] px-3 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-semibold text-white shrink-0 transition"
               >
                 큐 · 복사
               </button>
@@ -299,6 +299,11 @@ export default function TastePicker({
           const hasStartedSpecial = Boolean(
             resolution ? resolution.hasStarted : resumeEpisode !== undefined
           );
+
+          const castMembers =
+            isMultiSpecial && rec.special
+              ? getSpecialCastMembers(rec.special, dataset)
+              : entryEpisode?.cast_members ?? [];
 
           const watchedInSpecial =
             selection.excludeWatched && rec.special
@@ -359,7 +364,7 @@ export default function TastePicker({
             <article
               key={`${rec.kind}-${rec.id}`}
               data-testid={`taste-rec-card-${idx + 1}`}
-              className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3"
+              className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
               {isMultiSpecial && rec.special ? (
                 <SpecialThumbnailCollage
@@ -371,7 +376,7 @@ export default function TastePicker({
                 <button
                   type="button"
                   onClick={() => onOpenDetail(entryEpisode)}
-                  className="w-full block rounded-lg overflow-hidden border border-[#E4DFD3]"
+                  className="w-full block rounded-lg overflow-hidden border border-white/10"
                   aria-label={`${rec.title_ko} 상세 보기`}
                 >
                   <ThumbnailImage
@@ -392,46 +397,57 @@ export default function TastePicker({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
                     <span
-                      className={`text-[11px] font-extrabold px-2 py-0.5 rounded tabular-nums ${
+                      className={`text-[11px] font-black px-2 py-0.5 rounded tabular-nums ${
                         idx === 0
-                          ? 'bg-[#FFCB05] text-[#231F20]'
-                          : 'bg-[#231F20] text-white'
+                          ? 'bg-[#F5C518] text-[#141414]'
+                          : 'bg-[#E50914] text-white'
                       }`}
                     >
                       {idx + 1}순위 추천
                     </span>
-                    <span className="text-[11px] font-semibold text-[#665E60]">
+                    <span className="text-[11px] font-semibold text-[#B3B3B3]">
                       {isMultiSpecial
                         ? `특집 · ${orderedArc.length}화 연작 (1화부터)`
                         : '단독 에피소드'}
                     </span>
                     <AvailabilityBadge status={rec.availability_status} />
                   </div>
-                  <h3 className="text-[16px] font-extrabold text-[#231F20] leading-snug break-keep">
+                  <h3 className="text-[16px] font-extrabold text-white leading-snug break-keep">
                     {rec.title_ko}
                   </h3>
                 </div>
               </div>
 
-              <p className="text-[13px] text-[#665E60] leading-relaxed line-clamp-2">
+              <p className="text-[13px] text-[#B3B3B3] leading-relaxed line-clamp-2">
                 {rec.summary_ko}
               </p>
 
+              {/* FULL Cast Display (zero truncation) */}
+              {castMembers.length > 0 && (
+                <p
+                  data-testid={`taste-rec-cast-${idx + 1}`}
+                  className="text-[11.5px] text-[#B3B3B3] leading-relaxed break-keep"
+                >
+                  <span className="font-bold text-white">출연 · </span>
+                  {castMembers.join(' · ')}
+                </p>
+              )}
+
               {/* Why Today This Episode */}
-              <div className="rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] p-3 space-y-1.5">
-                <p className="text-[12px] font-bold text-[#231F20]">왜 오늘 이 화인가</p>
-                <p className="text-[12px] font-semibold text-[#231F20]">{rec.reason_summary}</p>
-                <ul className="space-y-0.5 text-[11px] text-[#665E60]">
+              <div className="rounded-xl bg-[#141414] border border-white/10 p-3 space-y-1.5">
+                <p className="text-[12px] font-bold text-[#F5C518]">왜 오늘 이 화인가</p>
+                <p className="text-[12px] font-semibold text-white">{rec.reason_summary}</p>
+                <ul className="space-y-0.5 text-[11px] text-[#B3B3B3]">
                   {rec.reasons.slice(0, 3).map((reason, rIdx) => (
                     <li key={rIdx}>• {reason}</li>
                   ))}
                 </ul>
                 {rec.matched_tags.length > 0 && (
                   <div className="flex flex-wrap gap-1 pt-1">
-                    {rec.matched_tags.slice(0, 4).map((tagId) => (
+                    {rec.matched_tags.map((tagId) => (
                       <span
                         key={tagId}
-                        className="text-[11px] px-2 py-0.5 rounded bg-white border border-[#E4DFD3] text-[#231F20] font-medium"
+                        className="text-[11px] px-2 py-0.5 rounded bg-[#232323] border border-white/10 text-white font-medium"
                       >
                         #{tagLabelMap.get(tagId) ?? tagId}
                       </span>
@@ -448,7 +464,7 @@ export default function TastePicker({
                         type="button"
                         onClick={() => onOpenQueueSheet(primaryPlan, rec.title_ko)}
                         data-testid={`taste-rec-launch-${idx + 1}`}
-                        className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5 transition"
                       >
                         <ListVideo className="w-4 h-4 shrink-0" />
                         <span className="truncate">
@@ -465,7 +481,7 @@ export default function TastePicker({
                         target="_blank"
                         rel="noopener noreferrer"
                         data-testid={`taste-rec-launch-${idx + 1}`}
-                        className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#231F20] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#141414] text-[13px] font-black flex items-center justify-center gap-1.5 transition"
                       >
                         <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                         <span className="truncate">
@@ -482,7 +498,7 @@ export default function TastePicker({
                     <button
                       type="button"
                       disabled
-                      className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#F3F4F6] text-[#6B7280] text-[12px] font-semibold truncate"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[#232323] text-[#8E8E8E] text-[12px] font-semibold truncate"
                     >
                       YouTube 원본 미등록
                     </button>
@@ -492,7 +508,7 @@ export default function TastePicker({
                     <button
                       type="button"
                       onClick={() => onOpenDetail(detailTargetEp)}
-                      className="min-h-[44px] px-3.5 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[12px] font-semibold text-[#231F20] shrink-0"
+                      className="min-h-[44px] px-3.5 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[12px] font-bold text-white shrink-0 transition"
                     >
                       상세
                     </button>
@@ -506,9 +522,9 @@ export default function TastePicker({
                       type="button"
                       onClick={() => onOpenQueueSheet(part1Plan, `${rec.title_ko} · 1화부터`)}
                       data-testid={`taste-rec-restart-${idx + 1}`}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#FFF7D6] border border-[#FFCB05] text-[#231F20] text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#F5C518]/15 border border-[#F5C518]/45 text-[#F5C518] text-[12px] font-bold flex items-center justify-center gap-1.5"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                       <span>1화부터 다시 보기 (배치 큐)</span>
                     </button>
                   ) : (
@@ -517,9 +533,9 @@ export default function TastePicker({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid={`taste-rec-restart-${idx + 1}`}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#FFF7D6] border border-[#FFCB05] text-[#231F20] text-[12px] font-bold flex items-center justify-center gap-1.5"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-[#F5C518]/15 border border-[#F5C518]/45 text-[#F5C518] text-[12px] font-bold flex items-center justify-center gap-1.5"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                       <span>1화부터 다시 보기</span>
                       <ExternalLink className="w-3.5 h-3.5 opacity-70 shrink-0" />
                     </a>
@@ -531,8 +547,8 @@ export default function TastePicker({
         })}
 
         {recommendations.length === 0 && (
-          <div className="bg-white rounded-2xl border border-[#E4DFD3] p-6 text-center space-y-3">
-            <p className="text-[13px] font-semibold text-[#231F20]">
+          <div className="bg-[#181818] rounded-2xl border border-white/10 p-6 text-center space-y-3">
+            <p className="text-[13px] font-semibold text-white">
               선택한 필터 조건에 해당하는 추천 회차가 없습니다.
             </p>
             <button
@@ -544,7 +560,7 @@ export default function TastePicker({
                   onlyOriginalFull: false,
                 }))
               }
-              className="min-h-[44px] px-4 rounded-xl bg-[#231F20] text-white text-[13px] font-semibold"
+              className="min-h-[44px] px-4 rounded-xl bg-[#E50914] text-white text-[13px] font-bold"
             >
               필터 완화해서 다시 추천받기
             </button>
@@ -558,15 +574,15 @@ export default function TastePicker({
   return (
     <div className="space-y-4 max-w-[720px] mx-auto" data-testid="taste-picker-view">
       {/* Progress Header */}
-      <div className="bg-white rounded-2xl border border-[#E4DFD3] p-4 space-y-3">
+      <div className="bg-[#181818] rounded-2xl border border-white/10 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-bold text-[#231F20] tabular-nums">
+          <span className="text-[12px] font-bold text-[#F5C518] tabular-nums">
             취향 고르기 · {stepIndex + 1} / {questions.length}단계
           </span>
           <button
             type="button"
             onClick={handleReset}
-            className="min-h-[44px] px-3 text-[12px] font-semibold text-[#665E60] hover:text-[#231F20]"
+            className="min-h-[44px] px-3 text-[12px] font-semibold text-[#B3B3B3] hover:text-white"
           >
             처음부터
           </button>
@@ -579,10 +595,10 @@ export default function TastePicker({
               key={q.question_id}
               className={`h-1.5 rounded-full transition-colors ${
                 idx < stepIndex
-                  ? 'bg-[#231F20]'
+                  ? 'bg-[#E50914]'
                   : idx === stepIndex
-                    ? 'bg-[#FFCB05]'
-                    : 'bg-[#E4DFD3]'
+                    ? 'bg-[#F5C518]'
+                    : 'bg-[#2E2E2E]'
               }`}
             />
           ))}
@@ -591,11 +607,11 @@ export default function TastePicker({
         <div>
           <h2
             data-testid="taste-question-prompt"
-            className="text-[18px] font-extrabold text-[#231F20] leading-snug break-keep"
+            className="text-[18px] font-extrabold text-white leading-snug break-keep"
           >
             {currentQuestion?.prompt_ko}
           </h2>
-          <p className="text-[12px] text-[#665E60] mt-1">
+          <p className="text-[12px] text-[#B3B3B3] mt-1">
             {isFilterStep
               ? '원하는 조건을 켜고 끄신 뒤 추천 결과를 확인하세요.'
               : '가장 끌리는 선택지 하나를 고르면 다음 질문으로 넘어갑니다.'}
@@ -630,15 +646,15 @@ export default function TastePicker({
                 aria-pressed={isSelected}
                 className={`w-full min-h-[64px] p-4 rounded-2xl border text-left transition-colors flex items-center justify-between gap-3 ${
                   isSelected
-                    ? 'bg-[#E8ECDA] border-[#231F20]'
-                    : 'bg-white border-[#E4DFD3] hover:border-[#231F20]/40'
+                    ? 'bg-[#E50914]/15 border-[#E50914]'
+                    : 'bg-[#181818] border-white/10 hover:border-white/30'
                 }`}
               >
                 <div className="min-w-0">
-                  <p className="text-[15px] font-bold text-[#231F20] leading-snug">
+                  <p className="text-[15px] font-bold text-white leading-snug">
                     {opt.label_ko}
                   </p>
-                  <p className="text-[12px] text-[#665E60] mt-0.5 leading-relaxed">
+                  <p className="text-[12px] text-[#B3B3B3] mt-0.5 leading-relaxed">
                     {opt.hint_ko}
                   </p>
                 </div>
@@ -646,8 +662,8 @@ export default function TastePicker({
                 <div
                   className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 ${
                     isSelected
-                      ? 'bg-[#231F20] border-[#231F20] text-white'
-                      : 'bg-[#FAF8F2] border-[#E4DFD3] text-transparent'
+                      ? 'bg-[#E50914] border-[#E50914] text-white'
+                      : 'bg-[#232323] border-white/20 text-transparent'
                   }`}
                 >
                   <Check className="w-4 h-4" />
@@ -665,7 +681,7 @@ export default function TastePicker({
             type="button"
             onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
             data-testid="taste-prev-btn"
-            className="min-h-[44px] px-4 rounded-xl bg-white border border-[#E4DFD3] text-[13px] font-semibold text-[#231F20] flex items-center gap-1"
+            className="min-h-[44px] px-4 rounded-xl bg-[#232323] border border-white/15 hover:border-white/35 text-[13px] font-semibold text-white flex items-center gap-1 transition"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>이전</span>
@@ -683,9 +699,9 @@ export default function TastePicker({
               }
             }}
             data-testid="taste-submit-btn"
-            className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#231F20] text-white text-[14px] font-bold flex items-center justify-center gap-1.5"
+            className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#E50914] hover:bg-[#F6121D] text-white text-[14px] font-black flex items-center justify-center gap-1.5 transition"
           >
-            <Sparkles className="w-4 h-4 text-[#FFCB05]" />
+            <Sparkles className="w-4 h-4 text-[#F5C518]" />
             <span>오늘의 무도 추천 보기</span>
           </button>
         ) : (
@@ -699,7 +715,7 @@ export default function TastePicker({
               }
             }}
             data-testid="taste-skip-btn"
-            className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#FAF8F2] border border-[#E4DFD3] text-[13px] font-semibold text-[#665E60]"
+            className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#232323] border border-white/15 text-[13px] font-semibold text-[#B3B3B3] hover:text-white"
           >
             이 단계 건너뛰기
           </button>
