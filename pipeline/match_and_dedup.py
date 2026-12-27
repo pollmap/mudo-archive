@@ -65,7 +65,7 @@ ORIGINAL_SPLIT_WITH_DATE_RE = re.compile(
 )
 OTHER_TV_SHOW_RE = re.compile(
     r"^\[(?:#?라디오스타|#?라스\+?|\s*거침킥|아빠어디가\d*|마이리틀텔레비전\d*|놀면\s*뭐하니\??|뜨형|#?YouQuizOnTheBlock|TASTY)\]"
-    r"|#라디오스타|#라스\+|#놀러와|거침없이하이킥|생방송\s*오늘\s*저녁",
+    r"|#라디오스타|#라스\+|#놀러와|거침없이하이킥|생방송\s*오늘\s*저녁|!\s*Exclamation\s*Mark|느낌표",
     re.IGNORECASE,
 )
 
@@ -90,25 +90,36 @@ PART_JEON_RE = re.compile(r"\(전편\)|전편")
 PART_HU_RE = re.compile(r"\(후편\)|후편")
 
 QUOTED_SEGMENT_RE = re.compile(r"['\"“‘”’＂＇]([^'\"“‘”’＂＇]{2,60})['\"“‘”’＂＇]")
-_PAIRED_QUOTES_RE = re.compile(
-    r"“([^”\n]{2,60})”"
-    r"|”([^\"\n]{2,60})\""
-    r"|‘([^’\n]{2,60})’"
-    r"|＂([^＂\n]{2,60})＂"
+_DOUBLE_QUOTES_RE = re.compile(r'["“”＂]([^"“”＂\n]{2,60})["“”＂]')
+_SINGLE_QUOTES_RE = re.compile(
+    r"‘([^’\n]{2,60})’"
     r"|＇([^＇\n]{2,60})＇"
-    r"|\"([^\"\n]{2,60})\""
+    r"|(?<![●○•◡])'([^'\n]{2,60})'"
+)
+_PAIRED_QUOTES_RE = re.compile(
+    r'["“”＂]([^"“”＂\n]{2,60})["“”＂]'
+    r"|‘([^’\n]{2,60})’"
+    r"|＇([^＇\n]{2,60})＇"
     r"|(?<![●○•◡])'([^'\n]{2,60})'"
 )
 
 
 def _extract_quoted_segments(title: str) -> list[tuple[str, int, int]]:
-    """Extract (quoted_text, start, end) pairs without cross-pairing ASCII apostrophes with curly quotes."""
+    """Extract (quoted_text, start, end) pairs, prioritizing double-quote spans over nested single quotes."""
     out: list[tuple[str, int, int]] = []
-    for m in _PAIRED_QUOTES_RE.finditer(title):
+    double_spans: list[tuple[int, int]] = []
+    for m in _DOUBLE_QUOTES_RE.finditer(title):
+        out.append((m.group(1), m.start(), m.end()))
+        double_spans.append((m.start(), m.end()))
+    for m in _SINGLE_QUOTES_RE.finditer(title):
+        ms, me = m.start(), m.end()
+        if any(not (me <= ds or ms >= de) for ds, de in double_spans):
+            continue
         for g in m.groups():
             if g is not None:
-                out.append((g, m.start(), m.end()))
+                out.append((g, ms, me))
                 break
+    out.sort(key=lambda item: item[1])
     return out
 HANGUL_TOKEN_RE = re.compile(r"[가-힣A-Za-z0-9]{2,}")
 
@@ -254,13 +265,33 @@ def _split_monthly_quote_and_ep_hint(
     or '식스맨' + ' 4편'.
     """
     q = raw_quote.strip()
-    # Strip subtitle after ':' or ' - ' if it carries a clear main arc prefix
-    if ":" in q:
-        head = q.split(":", 1)[0].strip()
-        if len(_normalize_match_text(head)) >= 3 and not re.fullmatch(r"20\d{2}|무한도전", head):
-            q = head
+    raw_compact = re.sub(r"[^가-힣a-z0-9]", "", q.lower())
+    # Pre-normalization special cases before _normalize_match_text strips '무한도전'/'특집'/'편'
+    if raw_compact.startswith("if만약에") or raw_compact.startswith("만약에if"):
+        return "만약에if", None
+    pre_alias_map = {
+        "무한도전tv": "하루종일tv",
+        "무한도전10주년": "무인도2015",
+    }
+    if raw_compact in pre_alias_map:
+        return pre_alias_map[raw_compact], None
 
     ep_hint: int | None = None
+    # Strip subtitle after ':' unless the full string or tail carries a direct alias
+    colon_tail_norm = ""
+    if ":" in q:
+        head, tail = q.split(":", 1)
+        head = head.strip()
+        tail = tail.strip()
+        full_norm_check = _normalize_match_text(q)
+        colon_tail_norm = _normalize_match_text(tail)
+        if full_norm_check in {"봄날은온다시청률특공대"}:
+            q = tail
+        elif colon_tail_norm in {"시청률특공대"}:
+            q = tail
+        elif len(_normalize_match_text(head)) >= 3 and not re.fullmatch(r"20\d{2}|무한도전", head):
+            q = head
+
     m_trail = re.search(r"(?<!\d)([1-9]|1[0-2])\s*$", q)
     if m_trail and not re.search(r"(?:20\d{2}|7080|12살|\d+회|\d+분|7공주)\s*$", q):
         ep_hint = int(m_trail.group(1))
@@ -291,10 +322,11 @@ def _split_monthly_quote_and_ep_hint(
         "2010달력": "2010달력만들기",
         "2010년달력": "2010달력만들기",
         "2012달력": "2012달력만들기",
-        "2013달력배송to뉴욕": "무한택배",
-        "달력배송to부산": "무한택배",
-        "무한익스프레스": "무한택배",
-        "해외극한알바": "극한알바해외편",
+        "2013달력배송to뉴욕": "무한택배뉴욕",
+        "달력배송to부산": "무한택배전국",
+        "무한익스프레스": "무한익스프레스",
+        "해외극한알바": "극한알바해외",
+        "10주년무인도": "무인도2015",
         "no스트레th": "노스트레스",
         "nostressth": "노스트레스",
         "춘향뎐": "춘향전",
@@ -315,12 +347,13 @@ def _split_monthly_quote_and_ep_hint(
         "일자리미래다명수재석": "새로운직업",
         "일자리가미래다명수재석": "새직업을찾아서",
         "무도드림경매현장": "무도드림",
+        "무도드림경매": "무도드림",
         "무도드림경매2": "무도드림",
         "무도드림현장": "무도드림",
         "무도드림번외": "무도드림",
         "무도특별기획전": "특별기획전",
         "미드나잇서바이벌": "서울한밤의생존기",
-        "생방송시청률대결": "시청률특공대",
+        "생방송시청률대결": "tv전쟁",
         "봄날은온다시청률특공대": "시청률특공대",
         "시청률특공대": "시청률특공대",
         "무한홈쇼핑": "품절남홈쇼핑",
@@ -342,13 +375,18 @@ def _split_monthly_quote_and_ep_hint(
         "볼링치자수현아": "수현아볼링치자",
         "해양구조대도전": "수상인명구조원",
         "제1회이색올림픽": "여름방학",
-        "두근두근다방구": "명수는12살",
+        "두근두근다방구": "심장박동숨바꼭질",
         "배달의무도장학퀴즈": "배달의무도세계장학퀴즈",
         "예능학교스쿨오브락": "예능학교스쿨오브락",
         "기분나쁜날": "나쁜기억지우개",
         "무도공개수배": "무도공개수배",
         "공개수배": "무도공개수배",
         "무한뉴스잠깐만": "2017무한뉴스",
+        "2015무한뉴스": "2015하반기무한뉴스",
+        "무도는첫사랑을싣고": "tv는사랑을싣고",
+        "연말뒤끝공제": "연말정산뒤끝공제",
+        "나홀로집에": "나혼자산다패러디",
+        "무한도전": "사진전",
         "무한도전qna": "qa",
         "그래우리함께": "무한상사8주년뮤지컬",
         "뉴욕상륙작전": "굿바이뉴욕",
@@ -360,6 +398,7 @@ def _split_monthly_quote_and_ep_hint(
         "전설의고향": "2006납량폐교흉가공포체험",
         "남고괴담": "2006납량폐교흉가공포체험",
         "수학능력시험": "2018수능",
+        "수능서바이벌퀴즈대결": "수능특집",
         "에너지자립의날": "대체에너지",
         "맞짱": "대결페이스오프멋진하루",
         "궁밀리어네어": "퀴즈의제왕백만장자가되고싶다면",
@@ -879,6 +918,9 @@ def _merge_video_records(crawl_data: dict[str, Any]) -> tuple[dict[str, dict[str
         for entry in pl.get("entries") or []:
             _ingest(entry, YETDEU_CHANNEL_ID, "옛드", playlist_id=pl_id)
 
+    for entry in crawl_data.get("mbc_targeted_videos") or []:
+        _ingest(entry, MBC_ENT_CHANNEL_ID, "MBCentertainment")
+
     return records, total_scanned
 
 
@@ -1145,6 +1187,26 @@ def match_and_dedup(
             vm["excluded_reason"] = None
             ollkeul_candidates_by_ep[tgt_ep.episode_id].append(vm)
 
+    def _is_season_aware_full(
+        ep: Episode,
+        chosen_or_cands: list[Any],
+        total_dur: int,
+    ) -> bool:
+        if not chosen_or_cands:
+            return False
+        if ep.season_number in (1, 2):
+            # Guard: keep incomplete single Part 1 missing Part 2 as partial_available
+            if len(chosen_or_cands) == 1:
+                first_item = chosen_or_cands[0]
+                c = first_item[1] if isinstance(first_item, tuple) else first_item
+                if c.get("part_index") == 1 or re.search(
+                    r"(?:^|\s|\(|\[|#)1\s*(?:편|부)(?:\s|$|\)|\])|#\s*1\b",
+                    str(c.get("title") or ""),
+                ):
+                    return False
+            return total_dur >= 900
+        return total_dur >= 1800 or (len(chosen_or_cands) >= 2 and total_dur >= 1500)
+
     # Index valid MBCentertainment `Infinite Challenge YYYYMMDD` & `Season N` segmented playlists by air_date
     mbc_playlists_by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for pl in crawl_data.get("mbc_episode_playlists") or []:
@@ -1183,13 +1245,31 @@ def match_and_dedup(
             seg_copy["_fallback_idx"] = idx
             valid_segs.append(seg_copy)
 
+        # Fix MBC playlist title date typos (e.g. EP.537 labeled 20170701 when >=80% segments are 2017-07-08)
+        if len(pl_dates) == 1 and len(valid_segs) >= 5:
+            dated_seg_dates = [s["parsed_air_date"] for s in valid_segs if s.get("parsed_air_date")]
+            if len(dated_seg_dates) >= 5:
+                top_seg_date, top_seg_cnt = Counter(dated_seg_dates).most_common(1)[0]
+                if (
+                    top_seg_date != pl_dates[0]
+                    and top_seg_date in episodes_by_date
+                    and top_seg_cnt >= 5
+                    and top_seg_cnt / len(dated_seg_dates) >= 0.80
+                ):
+                    pl_dates = [top_seg_date]
+
         total_seg_dur = sum(s["duration_sec"] for s in valid_segs)
-        if len(valid_segs) >= 3 and total_seg_dur >= 1800:
+        if (len(valid_segs) >= 3 and total_seg_dur >= 1800) or (len(valid_segs) >= 5 and total_seg_dur >= 900):
             for pl_date in pl_dates:
-                # If multi-date playlist (e.g. 20170624&0701), filter segments matching that date when dated
+                # Guard 2: Multi-date playlists (e.g. 20170624&0701) must ONLY use segments matching that date; never mix valid_segs
                 if len(pl_dates) > 1:
                     dated_sub = [s for s in valid_segs if s["parsed_air_date"] == pl_date]
-                    segs_for_date = dated_sub if len(dated_sub) >= 3 and sum(s["duration_sec"] for s in dated_sub) >= 1500 else valid_segs
+                    if not (
+                        (len(dated_sub) >= 3 and sum(s["duration_sec"] for s in dated_sub) >= 1500)
+                        or (len(dated_sub) >= 5 and sum(s["duration_sec"] for s in dated_sub) >= 900)
+                    ):
+                        continue
+                    segs_for_date = dated_sub
                 else:
                     segs_for_date = valid_segs
                 mbc_playlists_by_date[pl_date].append(
@@ -1217,12 +1297,15 @@ def match_and_dedup(
         all_eps_by_month[m_num].append(ep)
         cands = ollkeul_candidates_by_ep.get(ep.episode_id, [])
         if cands:
-            by_s: dict[int, int] = {}
+            by_s: dict[int, dict[str, Any]] = {}
             for c in cands:
                 s_idx = c["part_index"] or 1
-                by_s[s_idx] = max(by_s.get(s_idx, 0), c["duration_sec"])
-            tdur = sum(by_s.values())
-            if tdur >= 1800 or (len(by_s) >= 2 and tdur >= 1500):
+                prev = by_s.get(s_idx)
+                if prev is None or c["duration_sec"] > prev["duration_sec"]:
+                    by_s[s_idx] = c
+            unique_cands = list(by_s.values())
+            tdur = sum(c["duration_sec"] for c in unique_cands)
+            if _is_season_aware_full(ep, unique_cands, tdur):
                 dated_oll_full_ep_ids.add(ep.episode_id)
 
     uncovered_ep_ids: set[str] = {
@@ -1295,21 +1378,42 @@ def match_and_dedup(
             return False
         return bool(re.search(r"최종\s*(?:편|회)", item["title"]))
 
-    def _monthly_vm_order_key(pair: tuple[dict[str, Any], int | None]) -> tuple[int, int, int, str]:
+    def _monthly_vm_order_key(
+        pair: tuple[dict[str, Any], int | None],
+        has_numbered_hint: bool = False,
+    ) -> tuple[int, int, int, str]:
         item, hint = pair
         if _is_monthly_final_part(item):
             return (99, 99, -item["duration_sec"], item["video_id"])
         p_idx = item["part_index"] if item["part_index"] is not None else 50
-        return (hint if hint is not None else 50, p_idx, -item["duration_sec"], item["video_id"])
+        eff_hint = 1 if (hint is None and has_numbered_hint) else (hint if hint is not None else 50)
+        return (eff_hint, p_idx, -item["duration_sec"], item["video_id"])
 
-    def _find_matching_eps(ep_pool: list[Episode], base_norm: str) -> list[Episode]:
+    def _find_matching_eps(
+        ep_pool: list[Episode],
+        base_norm: str,
+        allow_special_fallback: bool = True,
+    ) -> list[Episode]:
+        if base_norm == "무한택배뉴욕":
+            ny_eps = [ep for ep in ep_pool if "무한택배" in ep.title_ko and "뉴욕" in ep.title_ko]
+            if ny_eps:
+                return ny_eps
+            base_norm = "무한택배"
+        elif base_norm == "무한택배전국":
+            dom_eps = [ep for ep in ep_pool if "무한택배" in ep.title_ko and "전국" in ep.title_ko]
+            if dom_eps:
+                return dom_eps
+            base_norm = "무한택배"
+        elif base_norm == "무한익스프레스":
+            base_norm = "무한택배"
+
         # Pass 1: Direct episode title match (prevents sub-arc bleeding across same special)
         ep_title_matches: list[Episode] = []
         for ep in ep_pool:
             ep_norm = _normalize_match_text(ep.title_ko)
             if base_norm in ep_norm or (len(ep_norm) >= 3 and ep_norm in base_norm):
                 ep_title_matches.append(ep)
-        if ep_title_matches:
+        if ep_title_matches or not allow_special_fallback:
             return ep_title_matches
         # Pass 2: Special title fallback
         sp_matches: list[Episode] = []
@@ -1323,34 +1427,69 @@ def match_and_dedup(
         month_eps = all_eps_by_month.get(m_num, [])
         all_matching_eps = _find_matching_eps(month_eps, base_norm)
 
-        # Cross-month special expansion ONLY when month M has zero direct matches
+        # Cross-month special expansion when month M has zero direct matches OR all month-M matches are already covered
+        # and an adjacent month shares the same multi-episode Special with uncovered episodes (e.g. Dec '파퀴아오 4편' -> Jan e552).
+        prev_m = 12 if m_num == 1 else m_num - 1
+        next_m = 1 if m_num == 12 else m_num + 1
+        adj_pool = all_eps_by_month.get(prev_m, []) + all_eps_by_month.get(next_m, [])
+        expanded_from_covered = False
         if not all_matching_eps:
-            prev_m = 12 if m_num == 1 else m_num - 1
-            next_m = 1 if m_num == 12 else m_num + 1
-            adj_pool = all_eps_by_month.get(prev_m, []) + all_eps_by_month.get(next_m, [])
             adj_matches = _find_matching_eps(adj_pool, base_norm)
             adj_sp_ids = {ep.special_id for ep in adj_matches if ep.special_id}
             if len(adj_sp_ids) == 1 or len({ep.air_date[:4] for ep in adj_matches}) == 1:
                 all_matching_eps = adj_matches
+        elif not any(ep.episode_id in uncovered_ep_ids for ep in all_matching_eps):
+            base_sp_ids = {ep.special_id for ep in all_matching_eps if ep.special_id}
+            if base_sp_ids:
+                # Require direct episode title match (Pass 1) on adjacent-month spillover so co-special arcs
+                # (e.g. 11월 식객특집 -> 12월 악마는 구리다 / 굿바이 뉴욕) never cross-contaminate.
+                adj_matches = [
+                    ep
+                    for ep in _find_matching_eps(adj_pool, base_norm, allow_special_fallback=False)
+                    if ep.special_id in base_sp_ids
+                    and ep.episode_id in uncovered_ep_ids
+                    and any(
+                        abs((date.fromisoformat(ep.air_date) - date.fromisoformat(b_ep.air_date)).days) <= 35
+                        for b_ep in all_matching_eps
+                    )
+                ]
+                if adj_matches:
+                    all_matching_eps = sorted(all_matching_eps + adj_matches, key=lambda e: e.global_number)
+                    expanded_from_covered = True
 
         if not all_matching_eps:
             continue
 
         all_matching_eps.sort(key=lambda e: e.global_number)
-        # Disambiguate if multiple different years matched in same month (e.g. 수능특집 2006 vs 2011)
+        # Disambiguate if multiple different years matched in same month (e.g. 수능특집 2006 vs 2011, 무한택배 2011 vs 2012, 무한뉴스)
         if len({ep.air_date[:4] for ep in all_matching_eps}) > 1:
             by_yr: dict[str, list[Episode]] = defaultdict(list)
             for ep in all_matching_eps:
                 by_yr[ep.air_date[:4]].append(ep)
             sample_title = vm_pairs[0][0]["title"]
+            yr_mentions = re.findall(r"(20(?:0[5-9]|1[0-8]))", sample_title)
             yr_scores = []
             for yr, yr_eps in by_yr.items():
                 unc_cnt = sum(1 for e in yr_eps if e.episode_id in uncovered_ep_ids)
                 sim_best = max(_corner_aware_similarity(base_norm, e, special_titles_by_id.get(e.special_id or "", "")) for e in yr_eps)
                 kw_hits = sum(1 for g in yr_eps[0].guests if g in sample_title)
-                yr_scores.append((kw_hits, round(sim_best, 3), unc_cnt, -int(yr), yr_eps))
+                yr_bonus = 0
+                if base_norm == "무한익스프레스":
+                    yr_bonus = 2 if yr == "2011" else 0
+                elif yr_mentions:
+                    if yr in yr_mentions:
+                        yr_bonus = 3
+                    elif any(k in sample_title for k in ("달력", "수능")) and str(int(yr) + 1) in yr_mentions:
+                        yr_bonus = 2
+                syn_hits = sum(
+                    1
+                    for e in yr_eps
+                    for tok in HANGUL_TOKEN_RE.findall(e.synopsis_ko)
+                    if tok not in FUZZY_STOPWORDS and len(tok) >= 2 and tok in sample_title
+                )
+                yr_scores.append((yr_bonus, kw_hits, syn_hits, round(sim_best, 3), unc_cnt, -int(yr), yr_eps))
             yr_scores.sort(reverse=True)
-            all_matching_eps = yr_scores[0][4]
+            all_matching_eps = yr_scores[0][-1]
 
         if not any(ep.episode_id in uncovered_ep_ids for ep in all_matching_eps):
             for vm, _ in vm_pairs:
@@ -1360,7 +1499,8 @@ def match_and_dedup(
 
         if len(all_matching_eps) == 1:
             ep = all_matching_eps[0]
-            sorted_pairs = sorted(vm_pairs, key=_monthly_vm_order_key)
+            has_num_hint = any(h is not None and h >= 2 for _, h in vm_pairs)
+            sorted_pairs = sorted(vm_pairs, key=lambda p: _monthly_vm_order_key(p, has_num_hint))
             used_p: set[int] = set()
             next_p = 1
             for vm, _ in sorted_pairs:
@@ -1495,6 +1635,28 @@ def match_and_dedup(
                 vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
             continue
 
+        # Guard against high part_index (>= 3) from covered month M spilling backward onto an earlier M-1 episode (e.g. 4월 웨딩싱어즈 3편 -> 3월 e473)
+        if expanded_from_covered:
+            covered_m_eps = [
+                ep
+                for ep in all_matching_eps
+                if ep.episode_id not in uncovered_ep_ids and int(ep.air_date.split("-")[1]) == m_num
+            ]
+            if covered_m_eps and all(
+                ep.global_number < min(ce.global_number for ce in covered_m_eps)
+                for ep in rem_open_eps
+            ):
+                kept_rem: list[tuple[dict[str, Any], int | None]] = []
+                for vm, hint in still_remaining:
+                    if vm.get("part_index") is not None and vm["part_index"] >= 3:
+                        vm["matched_episode_id"] = None
+                        vm["excluded_reason"] = "dedup_superseded_by_ollkeul"
+                    else:
+                        kept_rem.append((vm, hint))
+                still_remaining = kept_rem
+                if not still_remaining:
+                    continue
+
         sorted_rem = sorted(still_remaining, key=_monthly_vm_order_key)
 
         # 3) Handle trailing '최종편' + monotonic split when n_vids > k_eps (e.g. 스피드 레이서 4·5·6·최종편 -> e386, e387, e388)
@@ -1542,6 +1704,42 @@ def match_and_dedup(
                 for vm, ep in best_assignment:
                     ep_offsets[ep.episode_id] += 1
                     _commit_or_supersede_monthly(vm, ep, ep_offsets[ep.episode_id], 0.82, "monthly_special_sequential_part")
+            elif base_norm == "만약에if" and k_eps >= 2:
+                # Score each video against episode synopsis (e.g. 노홍철 편1 -> ep1, 길/박명수 -> ep2, 노홍철 편2 -> ep3)
+                whatif_buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
+                for vm, _ in sorted_rem:
+                    v_title = vm["title"]
+                    best_whatif_ep: Episode | None = None
+                    best_whatif_score = (-1, -1, 0)
+                    for e_idx, ep in enumerate(rem_open_eps):
+                        syn_hits = sum(
+                            1
+                            for tok in HANGUL_TOKEN_RE.findall(ep.synopsis_ko)
+                            if len(tok) >= 2 and tok not in FUZZY_STOPWORDS and tok in v_title
+                        )
+                        m_sub = re.search(r"편\s*(\d+)", v_title)
+                        sub_num = int(m_sub.group(1)) if m_sub else 1
+                        arc_bonus = 0
+                        if "노홍철" in v_title and "노홍철" in ep.synopsis_ko:
+                            if sub_num == 1 and "시작됩니다" in ep.synopsis_ko:
+                                arc_bonus = 5
+                            elif sub_num >= 2 and "피날레" in ep.synopsis_ko:
+                                arc_bonus = 5
+                        elif ("박명수" in v_title and "박명수" in ep.synopsis_ko) or (
+                            "우결 길" in v_title and "가상 커플 데이트" in ep.synopsis_ko
+                        ):
+                            arc_bonus = 5
+                        cand_sc = (arc_bonus, syn_hits, -e_idx)
+                        if cand_sc > best_whatif_score:
+                            best_whatif_score = cand_sc
+                            best_whatif_ep = ep
+                    if best_whatif_ep is not None:
+                        whatif_buckets[best_whatif_ep.episode_id].append(vm)
+                for ep in rem_open_eps:
+                    bucket = whatif_buckets.get(ep.episode_id, [])
+                    bucket.sort(key=lambda c: (int(re.search(r"편\s*(\d+)", c["title"]).group(1)) if re.search(r"편\s*(\d+)", c["title"]) else 1, c["title"]))
+                    for p_off, vm in enumerate(bucket, start=1):
+                        _commit_or_supersede_monthly(vm, ep, p_off, 0.82, "monthly_special_sequential_part")
             else:
                 q_cnt, r_cnt = divmod(n_vids, k_eps)
                 cursor = 0
@@ -1563,6 +1761,16 @@ def match_and_dedup(
                     matched_ep_by_num = [ep for ep in rem_open_eps if f"({p_idx})" in ep.title_ko]
                     if len(matched_ep_by_num) == 1:
                         _commit_or_supersede_monthly(vm, matched_ep_by_num[0], 1, 0.80, "monthly_special_sequential_part")
+                elif n_vids == 1 and rem_open_eps:
+                    # Single unnumbered monthly video matching multi-ep opening (e.g. 장사시작, 오프닝, 무도 특별 기획전)
+                    ep0 = rem_open_eps[0]
+                    v_low = vm["title"].lower()
+                    is_open_kw = any(k in v_low for k in ("장사시작", "오프닝", "기획전"))
+                    has_zero_ep0 = not ollkeul_candidates_by_ep.get(ep0.episode_id) and all(
+                        bool(ollkeul_candidates_by_ep.get(other.episode_id)) for other in rem_open_eps[1:]
+                    )
+                    if is_open_kw or has_zero_ep0:
+                        _commit_or_supersede_monthly(vm, ep0, 1, 0.80, "monthly_special_sequential_part")
 
     # Rescue undated MBCentertainment videos inside verified curated playlists (e.g., 정총무가 쏜다, 오호츠크 해, 손연재, 못친소)
     curated_pl_titles = {
@@ -1646,10 +1854,23 @@ def match_and_dedup(
         if not raw_cands:
             return [], 0
 
+        # Preserve distinct-title unnumbered (<300s) standalone MBCentertainment clips sequentially
+        mbc_unnum_short = [
+            cand
+            for cand in raw_cands
+            if cand["channel_id"] == MBC_ENT_CHANNEL_ID
+            and cand["part_index"] is None
+            and cand["duration_sec"] < 300
+            and not cand.get("playlist_ids")
+        ]
         by_part_slot: dict[int, list[dict[str, Any]]] = defaultdict(list)
-        for cand in raw_cands:
-            slot = cand["part_index"] if cand["part_index"] is not None else 1
-            by_part_slot[slot].append(cand)
+        if len(mbc_unnum_short) == len(raw_cands) and len(mbc_unnum_short) >= 2:
+            for seq_i, cand in enumerate(sorted(raw_cands, key=lambda c: c["video_id"]), start=1):
+                by_part_slot[seq_i].append(cand)
+        else:
+            for cand in raw_cands:
+                slot = cand["part_index"] if cand["part_index"] is not None else 1
+                by_part_slot[slot].append(cand)
 
         def _cand_sort_key(c: dict[str, Any]) -> tuple[int, float, float, int, str]:
             q_str = _extract_corner_quote(c["title"]) or c["title"]
@@ -1694,9 +1915,80 @@ def match_and_dedup(
                         removed += 1
                         loser["excluded_reason"] = "dedup_superseded_in_part_slot"
 
+        def _reorder_multicorner_parts(
+            parts_list: list[tuple[int, dict[str, Any]]],
+            target_ep: Episode,
+        ) -> list[tuple[int, dict[str, Any]]]:
+            if len(parts_list) < 2 or "/" not in target_ep.title_ko:
+                return parts_list
+            corners = [seg.strip() for seg in target_ep.title_ko.split("/") if seg.strip()]
+            if len(corners) < 2:
+                return parts_list
+            corner_aliases = {
+                "뚱보이사가는날": "형돈아이사하자",
+                "정준하속아주길바래": "정준하생일몰래카메라",
+                "우린자연인이다": "자연인",
+                "히트다히트": "분쟁조정위원회",
+                "tv특강": "한국사tv특강",
+                "프로레슬링": "wm7",
+                "와이키키브라더스": "하와이",
+                "위기안전대책본부": "위기대응본부",
+                "개그동아리mt": "개그학개론",
+            }
+
+            def _corner_idx_for_part(c: dict[str, Any]) -> int | None:
+                quotes = [q for q, _, _ in _extract_quoted_segments(c["title"])]
+                for m_unc in re.finditer(r"[‘“\"']([^’”\"'\n]{2,50}?)[’”\"']", c["title"]):
+                    txt = m_unc.group(1).strip()
+                    if txt and txt not in quotes:
+                        quotes.append(txt)
+                if not quotes:
+                    quotes = [c["title"]]
+                best_idx: int | None = None
+                best_sc = 0.0
+                second_sc = 0.0
+                for raw_q in quotes:
+                    q_variants = [raw_q]
+                    if ":" in raw_q:
+                        q_variants.append(raw_q.split(":", 1)[0].strip())
+                    for q in q_variants:
+                        q_norm = _normalize_match_text(q)
+                        q_norm = corner_aliases.get(q_norm, q_norm)
+                        cur_scores: list[tuple[int, float]] = []
+                        for idx, corner_raw in enumerate(corners):
+                            c_base = re.sub(r"\([^)]*\)", "", corner_raw).strip()
+                            c_norm = _normalize_match_text(c_base)
+                            sc = _title_similarity(q, c_base)
+                            if q_norm and c_norm and (q_norm in c_norm or c_norm in q_norm):
+                                sc = max(sc, 0.90)
+                            cur_scores.append((idx, sc))
+                        cur_scores.sort(key=lambda x: x[1], reverse=True)
+                        if cur_scores and cur_scores[0][1] > best_sc:
+                            best_sc = cur_scores[0][1]
+                            best_idx = cur_scores[0][0]
+                            second_sc = cur_scores[1][1] if len(cur_scores) > 1 else 0.0
+                if best_idx is not None and best_sc >= 0.45 and (best_sc - second_sc) >= 0.15:
+                    return best_idx
+                return None
+
+            tagged = [
+                (orig_pos, slot, cand, _corner_idx_for_part(cand))
+                for orig_pos, (slot, cand) in enumerate(parts_list)
+            ]
+            matched_corners = {t[3] for t in tagged if t[3] is not None}
+            if len(matched_corners) < 2:
+                return parts_list
+            ordered = sorted(
+                tagged,
+                key=lambda t: (t[3] if t[3] is not None else len(corners), t[1], t[0]),
+            )
+            if [t[0] for t in ordered] == [t[0] for t in tagged]:
+                return parts_list
+            return [(new_idx, t[2]) for new_idx, t in enumerate(ordered, start=1)]
+
         if not deferred_corners:
             chosen_parts.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
-            return chosen_parts, removed
+            return _reorder_multicorner_parts(chosen_parts, ep), removed
 
         # Group any corner appearing in deferred_corners together with its winning parts in chosen_parts
         # so multi-part co-broadcast corners never invert (e.g. 2편/3편 before 1편).
@@ -1752,7 +2044,7 @@ def match_and_dedup(
                 next_aux += 1
 
         rebuilt.sort(key=lambda pair: (pair[0], -pair[1]["duration_sec"], pair[1]["video_id"]))
-        return rebuilt, removed
+        return _reorder_multicorner_parts(rebuilt, ep), removed
 
     # Match each canonical episode deterministically
     dedup_removed_total = 0
@@ -1787,14 +2079,8 @@ def match_and_dedup(
 
         # Availability ranking (SPEC §3.2.3):
         # 1. 올끌 full -> 2. MBCentertainment segmented -> 3. 옛드 full -> 4. 올끌 partial -> 5. 옛드 partial -> 6. MBC curated partial/full
-        is_oll_full = bool(
-            chosen_oll_parts
-            and (oll_total_dur >= 1800 or (len(chosen_oll_parts) >= 2 and oll_total_dur >= 1500))
-        )
-        is_yet_full = bool(
-            chosen_yet_parts
-            and (yet_total_dur >= 1800 or (len(chosen_yet_parts) >= 2 and yet_total_dur >= 1500))
-        )
+        is_oll_full = _is_season_aware_full(ep, chosen_oll_parts, oll_total_dur)
+        is_yet_full = _is_season_aware_full(ep, chosen_yet_parts, yet_total_dur)
         is_oll_partial = bool(
             chosen_oll_parts
             and not is_oll_full
@@ -1866,7 +2152,9 @@ def match_and_dedup(
                 dedup_removed_count=ep_dedup_removed,
             )
 
-        elif best_mbc_pl is not None:
+        elif best_mbc_pl is not None and (
+            not chosen_oll_parts or best_mbc_pl["total_duration_sec"] > oll_total_dur
+        ):
             _supersede_unused(chosen_oll_parts, "dedup_superseded_by_segmented_playlist")
             _supersede_unused(chosen_yet_parts, "dedup_superseded_by_segmented_playlist")
             if len(mbc_pl_cands) > 1:
@@ -1957,6 +2245,24 @@ def match_and_dedup(
             ep.youtube = EpisodeYouTubeInfo(
                 availability_status=AvailabilityStatus.FULL_AVAILABLE,
                 canonical_tier=ep_tier,
+                episode_playlist_id=None,
+                special_playlist_id=None,
+                parts=yt_parts,
+                dedup_removed_count=ep_dedup_removed,
+            )
+
+        elif (
+            is_mbc_ind_valid
+            and not all(c["duration_sec"] < 300 for _, c in chosen_mbc_ind_parts)
+            and _is_season_aware_full(ep, chosen_mbc_ind_parts, mbc_ind_total_dur)
+            and mbc_ind_total_dur > max(oll_total_dur, yet_total_dur)
+        ):
+            yt_parts = _build_parts_and_assign(chosen_mbc_ind_parts, CanonicalTier.ORIGINAL_FULL_PART)
+            _supersede_unused(chosen_oll_parts, "dedup_superseded_cross_source")
+            _supersede_unused(chosen_yet_parts, "dedup_superseded_cross_source")
+            ep.youtube = EpisodeYouTubeInfo(
+                availability_status=AvailabilityStatus.FULL_AVAILABLE,
+                canonical_tier=CanonicalTier.ORIGINAL_FULL_PART,
                 episode_playlist_id=None,
                 special_playlist_id=None,
                 parts=yt_parts,
@@ -2106,10 +2412,19 @@ def match_and_dedup(
             ):
                 denom = max(len(pl_norm), min(len(sp_norm), len(raw_sp_norm)) or len(sp_norm))
                 alias_sim = max(0.75, min(len(pl_norm), len(sp_norm)) / max(1, denom))
+        dice_sim = 0.0
+        pl_c = _normalize_match_text(pl_title)
+        sp_c = _normalize_match_text(sp_base)
+        if len(pl_c) >= 4 and len(sp_c) >= 4:
+            bg_a = {pl_c[i : i + 2] for i in range(len(pl_c) - 1)}
+            bg_b = {sp_c[i : i + 2] for i in range(len(sp_c) - 1)}
+            if bg_a and bg_b:
+                dice_sim = 0.85 * (2 * len(bg_a & bg_b)) / (len(bg_a) + len(bg_b))
         return max(
             _title_similarity(pl_title, sp.title_ko),
             _title_similarity(pl_title, sp_base),
             alias_sim,
+            dice_sim,
         )
 
     def _evaluate_playlist_for_specials(
@@ -2189,7 +2504,7 @@ def match_and_dedup(
             else:
                 norm_pl = _normalize_match_text(pl_title)
                 norm_sp = _normalize_match_text(sp.title_ko)
-                if len(norm_pl) < 3 or (
+                if len(norm_pl) < 2 or (
                     not (norm_pl in norm_sp or norm_sp in norm_pl) and title_sim < 0.45
                 ) or title_sim < 0.45:
                     continue
@@ -2357,9 +2672,31 @@ def match_and_dedup(
         ):
             return False
         ordered_set = set(ordered_ids)
+        first_ep_month = int(first_ep.air_date.split("-")[1])
+        first_ep_norm = _normalize_match_text(first_ep.title_ko)
+        sp_norm = _normalize_match_text(sp.title_ko)
         first_matched_ep_id: str | None = None
         for vid in pl.video_ids:
-            ep_id = canonical_ep_by_vid.get(vid) or (video_meta.get(vid) or {}).get("matched_episode_id")
+            vm = video_meta.get(vid) or {}
+            ep_id = canonical_ep_by_vid.get(vid) or vm.get("matched_episode_id")
+            if (
+                not ep_id
+                and vm.get("parsed_air_date")
+                and vm.get("excluded_reason") != "date_title_mismatch"
+                and vm["parsed_air_date"] in episodes_by_date
+            ):
+                ep_id = episodes_by_date[vm["parsed_air_date"]].episode_id
+            if not ep_id and vm.get("title"):
+                m_mo = MONTHLY_MUDO_RE.search(str(vm["title"]))
+                if m_mo and int(m_mo.group(1)) == first_ep_month:
+                    qs = _extract_quoted_segments(str(vm["title"]))
+                    if qs:
+                        q_txt, _, q_end = qs[-1]
+                        q_base, q_hint = _split_monthly_quote_and_ep_hint(q_txt, str(vm["title"])[q_end : q_end + 18])
+                        p_idx = vm.get("part_index")
+                        if q_base and (q_base in first_ep_norm or q_base in sp_norm or any(k in first_ep.title_ko for k in ("경매",) if k in q_txt)):
+                            if q_hint == 1 or p_idx == 1 or (q_hint is None and "경매" in q_txt and "경매" in first_ep.title_ko):
+                                ep_id = first_ep.episode_id
             if ep_id in ordered_set:
                 first_matched_ep_id = ep_id
                 break

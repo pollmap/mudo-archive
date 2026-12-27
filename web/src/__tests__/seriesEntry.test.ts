@@ -1,23 +1,16 @@
-import { createElement } from 'react';
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ArchiveDataset, Episode, OntologyConfig, Special } from '../types/archive';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ArchiveDataset, Episode, Era, OntologyConfig, PlaylistEntry, Special } from '../types/archive';
 import { clearDatasetCache, setDatasetForTest } from '../lib/dataLoader';
 import {
   buildOrderedSpecialArc,
   buildSeriesEntryUnits,
+  buildUnitLinkPlan,
+  getEraCastMembers,
   getPartOrdinalInfo,
+  getSpecialCastMembers,
   resolveEpisodeSeriesEntry,
   resolveSpecialEntry,
 } from '../lib/seriesEntry';
-import { createEmptyWatchState, toggleEpisodeWatched, togglePartWatched } from '../lib/watchStore';
-import {
-  buildThumbnailCandidateList,
-  getEpisodeThumbnailUrls,
-  getPartThumbnailUrls,
-  ThumbnailImage,
-} from '../components/ThumbnailImage';
-import LayoutShell from '../components/LayoutShell';
 
 function makeOntology(): OntologyConfig {
   return {
@@ -29,22 +22,7 @@ function makeOntology(): OntologyConfig {
       viewing_context: [{ id: 'binge_arc', label_ko: '몰아보기', description_ko: '몰아보기' }],
       intensity: [{ id: 'high_focus', label_ko: '고몰입', description_ko: '고몰입' }],
     },
-    taste_questions: [
-      {
-        question_id: 'q1_mood',
-        step_order: 1,
-        prompt_ko: '분위기?',
-        multi_select: false,
-        options: [
-          {
-            option_id: 'opt_chase',
-            label_ko: '추격전',
-            hint_ko: '긴장감',
-            tag_weights: { chase: 5 },
-          },
-        ],
-      },
-    ],
+    taste_questions: [],
   };
 }
 
@@ -56,6 +34,10 @@ function makeEp(
     partIndices?: number[];
     titleKo?: string;
     airDate?: string;
+    castMembers?: string[];
+    episodePlaylistId?: string | null;
+    specialPlaylistId?: string | null;
+    eraId?: string;
   } = {}
 ): Episode {
   const epId = `ic-s03-e${String(num).padStart(3, '0')}`;
@@ -76,7 +58,7 @@ function makeEp(
   return {
     episode_id: epId,
     global_number: num + 53,
-    era_id: 'era-4-golden-6',
+    era_id: opts.eraId ?? 'era-4-golden-6',
     season_number: 3,
     season_label: '무한도전 본편',
     episode_number: num,
@@ -88,7 +70,7 @@ function makeEp(
     synopsis_ko: `테스트 줄거리 ${num}`,
     synopsis_en: `Test synopsis ${num}`,
     filming_locations: ['서울'],
-    cast_members: ['유재석', '박명수'],
+    cast_members: opts.castMembers ?? ['유재석', '박명수'],
     guests: [],
     runtime_min_est: 70,
     ontology: {
@@ -108,8 +90,8 @@ function makeEp(
     youtube: {
       availability_status: status,
       canonical_tier: status === 'unavailable_on_youtube' ? 'unavailable' : 'original_full_part',
-      episode_playlist_id: null,
-      special_playlist_id: null,
+      episode_playlist_id: opts.episodePlaylistId ?? null,
+      special_playlist_id: opts.specialPlaylistId ?? null,
       parts,
       dedup_removed_count: 0,
     },
@@ -140,27 +122,31 @@ function makeSpecial(
   };
 }
 
-function makeDataset(episodes: Episode[], specials: Special[]): ArchiveDataset {
+function makeDataset(
+  episodes: Episode[],
+  specials: Special[],
+  playlists: PlaylistEntry[] = []
+): ArchiveDataset {
+  const era: Era = {
+    era_id: 'era-4-golden-6',
+    name_ko: '6~7인 황금기',
+    short_label: '4기 황금기',
+    start_date: '2008-06-07',
+    end_date: '2012-07-21',
+    episode_count: episodes.length,
+    summary_ko: '전성기',
+    core_cast: ['유재석', '박명수'],
+  };
+
   return {
-    eras: [
-      {
-        era_id: 'era-4-golden-6',
-        name_ko: '6~7인 황금기',
-        short_label: '4기 황금기',
-        start_date: '2008-06-07',
-        end_date: '2012-07-21',
-        episode_count: episodes.length,
-        summary_ko: '전성기',
-        core_cast: ['유재석', '박명수'],
-      },
-    ],
+    eras: [era],
     ontology: makeOntology(),
     specials,
     episodes,
     youtubeCatalog: [],
-    playlists: [],
+    playlists,
     coverageReport: {
-      generated_at: '2026-12-26T00:00:00Z',
+      generated_at: '2026-12-27T00:00:00Z',
       total_episodes: episodes.length,
       status_counts: {
         full_available: episodes.filter((e) => e.youtube.availability_status === 'full_available').length,
@@ -192,13 +178,12 @@ function makeDataset(episodes: Episode[], specials: Special[]): ArchiveDataset {
   };
 }
 
-describe('seriesEntry & high-res ThumbnailImage engine', () => {
+describe('seriesEntry engine (no WatchState)', () => {
   afterEach(() => {
-    cleanup();
     clearDatasetCache();
   });
 
-  it('always resolves cold-start multi-part specials to Part 1 and surfaces resumeEpisode only after watching', () => {
+  it('always resolves multi-part specials cold-start to Part 1 regardless of which episode is queried', () => {
     const ep1 = makeEp(101, { specialId: 'sp-arc', titleKo: '연작 (1)' });
     const ep2 = makeEp(102, { specialId: 'sp-arc', titleKo: '연작 (2)' });
     const ep3 = makeEp(103, { specialId: 'sp-arc', titleKo: '연작 (3)' });
@@ -206,40 +191,29 @@ describe('seriesEntry & high-res ThumbnailImage engine', () => {
     const dataset = makeDataset([ep1, ep2, ep3], [special]);
     setDatasetForTest(dataset);
 
-    // Cold start -> strictly Part 1, no resumeEpisode
-    const empty = createEmptyWatchState();
-    const cold = resolveSpecialEntry(special, [ep3, ep1, ep2], empty, dataset);
-    expect(cold.orderedArc.map((e) => e.episode_id)).toEqual([
+    const resolved = resolveSpecialEntry(special, [ep3, ep1, ep2], dataset);
+    expect(resolved.orderedArc.map((e) => e.episode_id)).toEqual([
       'ic-s03-e101',
       'ic-s03-e102',
       'ic-s03-e103',
     ]);
-    expect(cold.firstEpisode?.episode_id).toBe('ic-s03-e101');
-    expect(cold.entryEpisode?.episode_id).toBe('ic-s03-e101');
-    expect(cold.activeEpisode?.episode_id).toBe('ic-s03-e101');
-    expect(cold.isColdStart).toBe(true);
-    expect(cold.hasStarted).toBe(false);
-    expect(cold.resumeEpisode).toBeUndefined();
-    expect(cold.resumeOrdinal).toBeNull();
+    expect(resolved.firstEpisode?.episode_id).toBe('ic-s03-e101');
+    expect(resolved.entryEpisode?.episode_id).toBe('ic-s03-e101');
+    expect(resolved.activeEpisode?.episode_id).toBe('ic-s03-e101');
+    expect(resolved.entryPartIndex).toBe(1);
+    expect(resolved.totalCount).toBe(3);
+    expect(resolved.isMultiPart).toBe(true);
+    expect(resolved.isEntryPlayable).toBe(true);
+    expect(resolved.isEntryOriginalFull).toBe(true);
 
-    // After Part 1 is watched -> activeEpisode & resumeEpisode point to Part 2, while entryEpisode stays Part 1
-    const watchedEp1 = toggleEpisodeWatched(empty, ep1, true);
-    const resumed = resolveEpisodeSeriesEntry(ep3, dataset, watchedEp1);
-    expect(resumed).not.toBeNull();
-    expect(resumed!.isColdStart).toBe(false);
-    expect(resumed!.hasStarted).toBe(true);
-    expect(resumed!.entryEpisode?.episode_id).toBe('ic-s03-e101');
-    expect(resumed!.resumeEpisode?.episode_id).toBe('ic-s03-e102');
-    expect(resumed!.resumeOrdinal).toBe(2);
-    expect(resumed!.activeEpisode?.episode_id).toBe('ic-s03-e102');
+    // Querying from Part 3 still resolves to Part 1
+    const fromPart3 = resolveEpisodeSeriesEntry(ep3, dataset);
+    expect(fromPart3).not.toBeNull();
+    expect(fromPart3!.entryEpisode?.episode_id).toBe('ic-s03-e101');
 
-    // When Part 1 is in_progress (part 1 checked) -> resumeEpisode is Part 1 (ordinal 1)
-    const inProgEp1 = togglePartWatched(empty, ep1, 1, true);
-    const inProg = resolveSpecialEntry(special, [ep1, ep2, ep3], inProgEp1, dataset);
-    expect(inProg.hasStarted).toBe(true);
-    expect(inProg.inProgressEpisode?.episode_id).toBe('ic-s03-e101');
-    expect(inProg.resumeEpisode?.episode_id).toBe('ic-s03-e101');
-    expect(inProg.resumeOrdinal).toBe(1);
+    // Episode without special_id returns null
+    const standalone = makeEp(104, { specialId: null });
+    expect(resolveEpisodeSeriesEntry(standalone, dataset)).toBeNull();
   });
 
   it('prepends co-aired entry_episode_id at index 0 for specials whose Part 1 aired in a preceding special', () => {
@@ -256,12 +230,12 @@ describe('seriesEntry & high-res ThumbnailImage engine', () => {
     const ordered = buildOrderedSpecialArc(spHana, [ep269], dataset);
     expect(ordered.map((e) => e.episode_id)).toEqual(['ic-s03-e268', 'ic-s03-e269']);
 
-    const resolved = resolveSpecialEntry(spHana, [ep269], createEmptyWatchState(), dataset);
+    const resolved = resolveSpecialEntry(spHana, [ep269], dataset);
     expect(resolved.entryEpisode?.episode_id).toBe('ic-s03-e268');
     expect(resolved.isMultiPart).toBe(true);
   });
 
-  it('filters Home series-entry units so specials with unplayable Part 1 are excluded when requireEntryOriginalFull is true', () => {
+  it('filters series-entry units by requireEntryOriginalFull and avoids double-counting 1-episode specials', () => {
     const badEp1 = makeEp(1, { specialId: 'sp-bad-entry', status: 'unavailable_on_youtube', titleKo: '1화 미등록' });
     const goodEp2 = makeEp(2, { specialId: 'sp-bad-entry', status: 'full_available', titleKo: '2화 완편' });
     const spBadEntry = makeSpecial('sp-bad-entry', '1화 미등록 특집', [badEp1, goodEp2], {
@@ -272,130 +246,165 @@ describe('seriesEntry & high-res ThumbnailImage engine', () => {
     const okEp2 = makeEp(4, { specialId: 'sp-good-entry', status: 'full_available', titleKo: '좋은 2화' });
     const spGoodEntry = makeSpecial('sp-good-entry', '좋은 특집', [okEp1, okEp2]);
 
-    const dataset = makeDataset([badEp1, goodEp2, okEp1, okEp2], [spBadEntry, spGoodEntry]);
-    const units = buildSeriesEntryUnits(dataset, createEmptyWatchState());
+    const singleSpecialEp = makeEp(5, { specialId: 'sp-single', status: 'full_available', titleKo: '단편 특집' });
+    const spSingle = makeSpecial('sp-single', '단편 특집', [singleSpecialEp]);
 
-    expect(units.map((u) => u.id)).toEqual(['sp-good-entry']);
+    const dataset = makeDataset(
+      [badEp1, goodEp2, okEp1, okEp2, singleSpecialEp],
+      [spBadEntry, spGoodEntry, spSingle]
+    );
+    const units = buildSeriesEntryUnits(dataset);
+
+    expect(units.map((u) => u.id)).toEqual(['sp-good-entry', 'ic-s03-e005']);
+    expect(units[0].kind).toBe('special');
     expect(units[0].entryEpisode.episode_id).toBe('ic-s03-e003');
+    expect(units[1].kind).toBe('episode');
+
+    const includeAll = buildSeriesEntryUnits(dataset, { requireEntryOriginalFull: false });
+    expect(includeAll.map((u) => u.id)).toEqual(['sp-bad-entry', 'sp-good-entry', 'ic-s03-e005']);
   });
 
-  it('normalizes non-1-based raw part_index arrays into 1..N ordinals via getPartOrdinalInfo', () => {
-    const ep = makeEp(200, { partIndices: [4, 5, 6] });
-    expect(getPartOrdinalInfo(ep, 4)).toEqual({ ordinal: 1, total: 3, rawPartIndex: 4 });
-    expect(getPartOrdinalInfo(ep, 5)).toEqual({ ordinal: 2, total: 3, rawPartIndex: 5 });
-    expect(getPartOrdinalInfo(ep, 6)).toEqual({ ordinal: 3, total: 3, rawPartIndex: 6 });
+  it('buildUnitLinkPlan delegates multi-part specials to buildSpecialLinkPlan (respecting reverse order & playlist) and single episodes to buildEpisodeLinkPlan without leaking special_playlist_id', () => {
+    // 1) Chronological multi-part special with playlist_id -> Level 1 playlist
+    const m1 = makeEp(10, { specialId: 'sp-chrono', specialPlaylistId: 'PL_CHRONO' });
+    const m2 = makeEp(11, { specialId: 'sp-chrono', specialPlaylistId: 'PL_CHRONO' });
+    const spChrono = makeSpecial('sp-chrono', '정순 연작', [m1, m2], {
+      playlist_id: 'PL_CHRONO',
+    });
+
+    // 2) Reverse-order multi-part special -> Level 2 chronological watch_videos queue
+    const r1 = makeEp(20, { specialId: 'sp-rev', specialPlaylistId: 'PL_REVERSE' });
+    const r2 = makeEp(21, { specialId: 'sp-rev', specialPlaylistId: 'PL_REVERSE' });
+    const spRev = makeSpecial('sp-rev', '역순 연작', [r1, r2], {
+      playlist_id: 'PL_REVERSE',
+    });
+    const revPlaylist: PlaylistEntry = {
+      playlist_id: 'PL_REVERSE',
+      title: '역순 재생목록',
+      channel_id: 'UChY4PXxJI0aJYsGT1X6INWA',
+      channel_name: '올끌',
+      kind: 'curated_official_special',
+      verified_official_only: true,
+      special_id: 'sp-rev',
+      episode_id: null,
+      video_ids: ['vid_21_p1', 'vid_21_p2', 'vid_20_p1', 'vid_20_p2'],
+      item_count: 4,
+      total_duration_sec: 3600,
+      is_reverse_order: true,
+    };
+
+    // 3) Single-episode unit whose episode carries special_playlist_id -> MUST NOT leak PL_LEAK_GUARD
+    const singleEp = makeEp(30, {
+      specialId: 'sp-single-leak-test',
+      specialPlaylistId: 'PL_LEAK_GUARD',
+      episodePlaylistId: null,
+    });
+    const spSingle = makeSpecial('sp-single-leak-test', '단편 테스트', [singleEp], {
+      playlist_id: 'PL_LEAK_GUARD',
+    });
+
+    const dataset = makeDataset(
+      [m1, m2, r1, r2, singleEp],
+      [spChrono, spRev, spSingle],
+      [revPlaylist]
+    );
+    setDatasetForTest(dataset);
+
+    const units = buildSeriesEntryUnits(dataset);
+    const chronoUnit = units.find((u) => u.id === 'sp-chrono')!;
+    const revUnit = units.find((u) => u.id === 'sp-rev')!;
+    const singleUnit = units.find((u) => u.id === 'ic-s03-e030')!;
+
+    const chronoHttps = buildUnitLinkPlan(chronoUnit, 'https');
+    expect(chronoHttps.level).toBe(1);
+    expect(chronoHttps.playlistId).toBe('PL_CHRONO');
+    expect(chronoHttps.primaryUrl).toBe('https://www.youtube.com/playlist?list=PL_CHRONO');
+
+    const chronoIntent = buildUnitLinkPlan(chronoUnit, 'android_intent');
+    expect(chronoIntent.primaryUrl).toBe(
+      'intent://www.youtube.com/playlist?list=PL_CHRONO#Intent;package=com.google.android.youtube;scheme=https;end'
+    );
+
+    const revHttps = buildUnitLinkPlan(revUnit, 'https');
+    expect(revHttps.level).toBe(2);
+    expect(revHttps.playlistId).toBeNull();
+    expect(revHttps.primaryUrl).toBe(
+      'https://www.youtube.com/watch_videos?video_ids=vid_20_p1,vid_20_p2,vid_21_p1,vid_21_p2'
+    );
+
+    // /watch_videos stays HTTPS even in android_intent mode
+    const revIntent = buildUnitLinkPlan(revUnit, 'android_intent');
+    expect(revIntent.primaryUrl).toBe(revHttps.primaryHttpsUrl);
+
+    const singlePlan = buildUnitLinkPlan(singleUnit, 'https');
+    expect(singlePlan.level).toBe(2);
+    expect(singlePlan.playlistId).toBeNull();
+    expect(singlePlan.primaryUrl).toBe('https://www.youtube.com/watch_videos?video_ids=vid_30_p1,vid_30_p2');
+    expect(singlePlan.primaryUrl).not.toContain('PL_LEAK_GUARD');
+
+    // Also guard a 1-episode unit with kind: 'special' & orderedArc.length === 1
+    const oneEpSpecialUnit = {
+      ...singleUnit,
+      kind: 'special' as const,
+      id: 'sp-single-leak-test',
+      special: spSingle,
+      orderedArc: [singleEp],
+    };
+    const oneEpSpecialPlan = buildUnitLinkPlan(oneEpSpecialUnit, 'https');
+    expect(oneEpSpecialPlan.playlistId).toBeNull();
+    expect(oneEpSpecialPlan.primaryUrl).not.toContain('PL_LEAK_GUARD');
   });
 
-  it('builds a deduplicated high-res thumbnail cascade and derives maxresdefault when missing', () => {
-    const ep = makeEp(123);
-    const epUrls = getEpisodeThumbnailUrls(ep);
-    expect(epUrls.thumbnailUrl).toBe('https://i.ytimg.com/vi/vid_123_p1/maxresdefault.jpg');
-    expect(epUrls.hqThumbnailUrl).toBe('https://i.ytimg.com/vi/vid_123_p1/sddefault.jpg');
+  it('collects cast members via getSpecialCastMembers & getEraCastMembers and normalizes ordinals via getPartOrdinalInfo', () => {
+    const ep1 = makeEp(201, {
+      specialId: 'sp-cast',
+      castMembers: ['유재석', '박명수', ' 정준하 '],
+      partIndices: [4, 5, 6],
+    });
+    const ep2 = makeEp(202, {
+      specialId: 'sp-cast',
+      castMembers: ['박명수', '노홍철', '하하'],
+    });
+    const special = makeSpecial('sp-cast', '출연진 테스트', [ep1, ep2]);
+    const dataset = makeDataset([ep1, ep2], [special]);
+    setDatasetForTest(dataset);
 
-    const partUrls = getPartThumbnailUrls(ep.youtube.parts[0]);
-    expect(partUrls.thumbnailUrl).toBe('https://i.ytimg.com/vi/vid_123_p1/maxresdefault.jpg');
-
-    expect(
-      buildThumbnailCandidateList(
-        'https://i.ytimg.com/vi/abc12345678/maxresdefault.jpg',
-        'https://i.ytimg.com/vi/abc12345678/hqdefault.jpg'
-      )
-    ).toEqual([
-      'https://i.ytimg.com/vi/abc12345678/maxresdefault.jpg',
-      'https://i.ytimg.com/vi/abc12345678/sddefault.jpg',
-      'https://i.ytimg.com/vi/abc12345678/hqdefault.jpg',
-      'https://i.ytimg.com/vi/abc12345678/mqdefault.jpg',
+    expect(getSpecialCastMembers(special, dataset)).toEqual([
+      '유재석',
+      '박명수',
+      '정준하',
+      '노홍철',
+      '하하',
+    ]);
+    expect(getSpecialCastMembers(special, [ep2, ep1])).toEqual([
+      '유재석',
+      '박명수',
+      '정준하',
+      '노홍철',
+      '하하',
     ]);
 
-    // Deduplicates when primary already equals sddefault.jpg
-    expect(
-      buildThumbnailCandidateList(
-        'https://i.ytimg.com/vi/abc12345678/sddefault.jpg',
-        'https://i.ytimg.com/vi/abc12345678/sddefault.jpg'
-      )
-    ).toEqual([
-      'https://i.ytimg.com/vi/abc12345678/sddefault.jpg',
-      'https://i.ytimg.com/vi/abc12345678/hqdefault.jpg',
-      'https://i.ytimg.com/vi/abc12345678/mqdefault.jpg',
+    const era: Era = {
+      era_id: 'era-4-golden-6',
+      name_ko: '황금기',
+      short_label: '4기',
+      start_date: '2008-06-07',
+      end_date: '2012-07-21',
+      episode_count: 2,
+      summary_ko: '황금기',
+      core_cast: ['유재석', ' 정형돈 '],
+    };
+    expect(getEraCastMembers(era, [ep2, ep1])).toEqual([
+      '유재석',
+      '정형돈',
+      '박명수',
+      '정준하',
+      '노홍철',
+      '하하',
     ]);
-  });
 
-  it('rejects 120x90 stub thumbnails only when naturalWidth > 0, preserves jsdom naturalWidth === 0, and applies accurate 4:3 framing without scale-[1.34]', () => {
-    const { container } = render(
-      createElement(ThumbnailImage, {
-        thumbnailUrl: 'https://i.ytimg.com/vi/testvid1234/maxresdefault.jpg',
-        alt: '테스트 썸네일',
-        placeholderTitle: '무한상사',
-        formatId: 'sitcom_skit',
-        eraId: 'era-4-golden-6',
-      })
-    );
-
-    const img1 = container.querySelector('img') as HTMLImageElement;
-    expect(img1.src).toContain('/maxresdefault.jpg');
-
-    // Simulate jsdom default naturalWidth === 0 -> must NOT false-positive advance
-    Object.defineProperty(img1, 'naturalWidth', { value: 0, configurable: true });
-    Object.defineProperty(img1, 'naturalHeight', { value: 0, configurable: true });
-    fireEvent.load(img1);
-    expect((container.querySelector('img') as HTMLImageElement).src).toContain('/maxresdefault.jpg');
-
-    // Simulate YouTube 120x90 placeholder stub -> advances to sddefault.jpg
-    Object.defineProperty(img1, 'naturalWidth', { value: 120, configurable: true });
-    Object.defineProperty(img1, 'naturalHeight', { value: 90, configurable: true });
-    fireEvent.load(img1);
-
-    const img2 = container.querySelector('img') as HTMLImageElement;
-    expect(img2.src).toContain('/sddefault.jpg');
-
-    // Simulate valid 4:3 sddefault (640x480) -> stays on sddefault with subtle scale-[1.03], NEVER scale-[1.34]
-    Object.defineProperty(img2, 'naturalWidth', { value: 640, configurable: true });
-    Object.defineProperty(img2, 'naturalHeight', { value: 480, configurable: true });
-    fireEvent.load(img2);
-    expect(img2.className).toContain('scale-[1.03]');
-    expect(img2.className).not.toContain('scale-[1.34]');
-
-    // Exhaust cascade -> renders MudoArchivalCover with 0 broken <img> elements
-    fireEvent.error(img2); // -> hqdefault
-    fireEvent.error(container.querySelector('img')!); // -> mqdefault
-    fireEvent.error(container.querySelector('img')!); // -> MudoArchivalCover
-    expect(container.querySelectorAll('img')).toHaveLength(0);
-    expect(container.textContent).toContain('무한상사');
-  });
-
-  it('uses scale-[1.22] for 4:3 images inside fillContainer split tiles and renders MudoEmblem in LayoutShell', () => {
-    const { container } = render(
-      createElement(ThumbnailImage, {
-        thumbnailUrl: 'https://i.ytimg.com/vi/splitvid123/sddefault.jpg',
-        alt: '분할 타일',
-        fillContainer: true,
-        compact: true,
-      })
-    );
-    const img = container.querySelector('img') as HTMLImageElement;
-    Object.defineProperty(img, 'naturalWidth', { value: 640, configurable: true });
-    Object.defineProperty(img, 'naturalHeight', { value: 480, configurable: true });
-    fireEvent.load(img);
-    expect(img.className).toContain('scale-[1.22]');
-    expect(img.className).not.toContain('scale-[1.34]');
-
-    cleanup();
-    const shell = render(
-      createElement(
-        LayoutShell,
-        {
-          activeTab: 'home',
-          onTabChange: vi.fn(),
-          urlMode: 'https',
-          onOpenYouTubeGuide: vi.fn(),
-          watchedCount: 10,
-          totalCount: 616,
-          bookmarkedCount: 3,
-          children: createElement('div', null, 'content'),
-        }
-      )
-    );
-    const logoImg = shell.container.querySelector('img[src*="mudo-logo.png"]');
-    expect(logoImg).not.toBeNull();
+    expect(getPartOrdinalInfo(ep1, 4)).toEqual({ ordinal: 1, total: 3, rawPartIndex: 4 });
+    expect(getPartOrdinalInfo(ep1, 5)).toEqual({ ordinal: 2, total: 3, rawPartIndex: 5 });
+    expect(getPartOrdinalInfo(ep1, 6)).toEqual({ ordinal: 3, total: 3, rawPartIndex: 6 });
   });
 });

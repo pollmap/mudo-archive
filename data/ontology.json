@@ -582,10 +582,10 @@
         "조혜련"
       ],
       "availability_counts": {
-        "full_available": 16,
-        "partial_available": 18,
+        "full_available": 36,
+        "partial_available": 0,
         "segmented_only": 0,
-        "unavailable_on_youtube": 2
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-s01-reckless-challenge",
@@ -609,8 +609,8 @@
         "정준하"
       ],
       "availability_counts": {
-        "full_available": 46,
-        "partial_available": 3,
+        "full_available": 49,
+        "partial_available": 0,
         "segmented_only": 2,
         "unavailable_on_youtube": 0
       },
@@ -638,8 +638,8 @@
       "availability_counts": {
         "full_available": 46,
         "partial_available": 0,
-        "segmented_only": 4,
-        "unavailable_on_youtube": 1
+        "segmented_only": 5,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-drama-2007",
@@ -665,10 +665,10 @@
         "하하"
       ],
       "availability_counts": {
-        "full_available": 30,
-        "partial_available": 8,
-        "segmented_only": 6,
-        "unavailable_on_youtube": 7
+        "full_available": 31,
+        "partial_available": 2,
+        "segmented_only": 18,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-beijing-2008",
@@ -721,10 +721,10 @@
         "하하"
       ],
       "availability_counts": {
-        "full_available": 36,
-        "partial_available": 4,
-        "segmented_only": 3,
-        "unavailable_on_youtube": 1
+        "full_available": 37,
+        "partial_available": 0,
+        "segmented_only": 7,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-wrestling-wm7",
@@ -749,10 +749,10 @@
         "길"
       ],
       "availability_counts": {
-        "full_available": 38,
-        "partial_available": 9,
-        "segmented_only": 2,
-        "unavailable_on_youtube": 4
+        "full_available": 40,
+        "partial_available": 4,
+        "segmented_only": 8,
+        "unavailable_on_youtube": 1
       },
       "highlight_special_ids": [
         "sp-rowing-2011",
@@ -778,9 +778,9 @@
         "길"
       ],
       "availability_counts": {
-        "full_available": 23,
+        "full_available": 22,
         "partial_available": 2,
-        "segmented_only": 2,
+        "segmented_only": 3,
         "unavailable_on_youtube": 1
       },
       "highlight_special_ids": [
@@ -807,8 +807,8 @@
       ],
       "availability_counts": {
         "full_available": 39,
-        "partial_available": 7,
-        "segmented_only": 6,
+        "partial_available": 1,
+        "segmented_only": 12,
         "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
@@ -834,10 +834,10 @@
         "길"
       ],
       "availability_counts": {
-        "full_available": 29,
-        "partial_available": 12,
-        "segmented_only": 1,
-        "unavailable_on_youtube": 6
+        "full_available": 31,
+        "partial_available": 7,
+        "segmented_only": 10,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-speed-racer-2014",
@@ -861,10 +861,10 @@
         "황광희"
       ],
       "availability_counts": {
-        "full_available": 31,
-        "partial_available": 16,
-        "segmented_only": 0,
-        "unavailable_on_youtube": 3
+        "full_available": 32,
+        "partial_available": 12,
+        "segmented_only": 5,
+        "unavailable_on_youtube": 1
       },
       "highlight_special_ids": [
         "sp-yeongdong-festival-2015",
@@ -888,10 +888,10 @@
         "양세형"
       ],
       "availability_counts": {
-        "full_available": 23,
-        "partial_available": 18,
-        "segmented_only": 0,
-        "unavailable_on_youtube": 12
+        "full_available": 25,
+        "partial_available": 15,
+        "segmented_only": 13,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-relay-toon-2016",
@@ -916,13 +916,13 @@
       ],
       "availability_counts": {
         "full_available": 18,
-        "partial_available": 13,
-        "segmented_only": 0,
-        "unavailable_on_youtube": 7
+        "partial_available": 6,
+        "segmented_only": 14,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
-        "sp-real-men-2017",
         "sp-legend-2017",
+        "sp-real-men-2017",
         "sp-pyeongchang-2018-prep",
         "sp-your-name-2017"
       ]
@@ -942,10 +942,10 @@
         "조세호"
       ],
       "availability_counts": {
-        "full_available": 7,
-        "partial_available": 2,
-        "segmented_only": 0,
-        "unavailable_on_youtube": 3
+        "full_available": 9,
+        "partial_available": 0,
+        "segmented_only": 3,
+        "unavailable_on_youtube": 0
       },
       "highlight_special_ids": [
         "sp-miss-you-friend-2018",
@@ -1242,7 +1242,7 @@
       "era_id": "era-1-reckless",
       "year": 2005,
       "episode_count": 27,
-      "availability_status": "partial_available"
+      "availability_status": "full_available"
     },
     {
       "id": "sp-s02-unreasonable-challenge",
@@ -1254,7 +1254,7 @@
       "era_id": "era-2-unreasonable",
       "year": 2005,
       "episode_count": 6,
-      "availability_status": "partial_available"
+      "availability_status": "full_available"
     },
     {
       "id": "sp-s02-master-of-quiz",
@@ -1266,7 +1266,7 @@
       "era_id": "era-2-unreasonable",
       "year": 2005,
       "episode_count": 20,
-      "availability_status": "partial_available"
+      "availability_status": "full_available"
     },
     {
       "id": "sp-michelle-wie",
@@ -1554,7 +1554,7 @@
       "era_id": "era-3-early-classic",
       "year": 2007,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-donghae-gas-2008",
@@ -1566,7 +1566,7 @@
       "era_id": "era-3-early-classic",
       "year": 2008,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-beijing-2008",
@@ -1614,7 +1614,7 @@
       "era_id": "era-3-early-classic",
       "year": 2008,
       "episode_count": 3,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-episode-100",
@@ -1626,7 +1626,7 @@
       "era_id": "era-3-early-classic",
       "year": 2008,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-gyeongju-treasure-2008",
@@ -1650,7 +1650,7 @@
       "era_id": "era-3-early-classic",
       "year": 2008,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-24h-house-2008",
@@ -1662,7 +1662,7 @@
       "era_id": "era-4-golden-6",
       "year": 2008,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-money-bag",
@@ -1710,7 +1710,7 @@
       "era_id": "era-4-golden-6",
       "year": 2008,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-aerobics-2008",
@@ -1734,7 +1734,7 @@
       "era_id": "era-4-golden-6",
       "year": 2008,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-you-and-me-2008",
@@ -1746,7 +1746,7 @@
       "era_id": "era-4-golden-6",
       "year": 2008,
       "episode_count": 3,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-bobsleigh-2009",
@@ -1926,7 +1926,7 @@
       "era_id": "era-4-golden-6",
       "year": 2010,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-f1-2010",
@@ -1998,7 +1998,7 @@
       "era_id": "era-4-golden-6",
       "year": 2010,
       "episode_count": 7,
-      "availability_status": "partial_available"
+      "availability_status": "full_available"
     },
     {
       "id": "sp-wrestling-wm7",
@@ -2130,7 +2130,7 @@
       "era_id": "era-4-golden-6",
       "year": 2011,
       "episode_count": 5,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-gangs-of-seoul-2011",
@@ -2214,7 +2214,7 @@
       "era_id": "era-4-golden-6",
       "year": 2011,
       "episode_count": 1,
-      "availability_status": "unavailable_on_youtube"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-jjakkung-2011",
@@ -2274,7 +2274,7 @@
       "era_id": "era-4-golden-6",
       "year": 2011,
       "episode_count": 4,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-singer-own-right-2011",
@@ -2394,7 +2394,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2012,
       "episode_count": 2,
-      "availability_status": "full_available"
+      "availability_status": "partial_available"
     },
     {
       "id": "sp-how-about-this-2013",
@@ -2406,7 +2406,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2012,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-ny-style-2013",
@@ -2526,7 +2526,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2013,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-please-mudo-2013",
@@ -2574,7 +2574,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2013,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-physiognomy-king-2013",
@@ -2598,7 +2598,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2013,
       "episode_count": 4,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-what-if-2014",
@@ -2610,7 +2610,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2014,
       "episode_count": 3,
-      "availability_status": "unavailable_on_youtube"
+      "availability_status": "partial_available"
     },
     {
       "id": "sp-jamaica-2014",
@@ -2634,7 +2634,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2014,
       "episode_count": 6,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-brazil-cheer-2014",
@@ -2670,7 +2670,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2014,
       "episode_count": 3,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-thieves-2014",
@@ -2682,7 +2682,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2014,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-radio-day-2014",
@@ -2694,7 +2694,7 @@
       "era_id": "era-5-10th-anniv",
       "year": 2014,
       "episode_count": 4,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-episode-400",
@@ -2946,7 +2946,7 @@
       "era_id": "era-6-late-finale",
       "year": 2016,
       "episode_count": 3,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-infinite-company-2016",
@@ -2958,7 +2958,7 @@
       "era_id": "era-6-late-finale",
       "year": 2016,
       "episode_count": 4,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-relay-toon-2016",
@@ -2970,7 +2970,7 @@
       "era_id": "era-6-late-finale",
       "year": 2016,
       "episode_count": 8,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-la-2016",
@@ -2982,7 +2982,7 @@
       "era_id": "era-6-late-finale",
       "year": 2016,
       "episode_count": 2,
-      "availability_status": "unavailable_on_youtube"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-s03-e498",
@@ -3090,7 +3090,7 @@
       "era_id": "era-6-late-finale",
       "year": 2017,
       "episode_count": 4,
-      "availability_status": "unavailable_on_youtube"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-hanamana-2017",
@@ -3102,7 +3102,7 @@
       "era_id": "era-6-late-finale",
       "year": 2017,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-peoples-assembly-2017",
@@ -3114,7 +3114,7 @@
       "era_id": "era-6-late-finale",
       "year": 2017,
       "episode_count": 1,
-      "availability_status": "unavailable_on_youtube"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-pyeongchang-2018-prep",
@@ -3126,7 +3126,7 @@
       "era_id": "era-6-late-finale",
       "year": 2017,
       "episode_count": 3,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-hidden-card-2017",
@@ -3198,7 +3198,7 @@
       "era_id": "era-6-late-finale",
       "year": 2017,
       "episode_count": 1,
-      "availability_status": "unavailable_on_youtube"
+      "availability_status": "segmented_only"
     },
     {
       "id": "sp-lalaland-2017",
@@ -3246,7 +3246,7 @@
       "era_id": "era-6-late-finale",
       "year": 2017,
       "episode_count": 2,
-      "availability_status": "partial_available"
+      "availability_status": "full_available"
     },
     {
       "id": "sp-one-hour-before-2018",
@@ -3282,7 +3282,7 @@
       "era_id": "era-6-late-finale",
       "year": 2018,
       "episode_count": 3,
-      "availability_status": "partial_available"
+      "availability_status": "segmented_only"
     }
   ],
   "graph_edges": [

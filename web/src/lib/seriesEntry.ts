@@ -1,37 +1,30 @@
-import type { ArchiveDataset, AvailabilityStatus, Episode, Era, Special, WatchState } from '../types/archive';
-import { getEpisodeById, getEpisodesForSpecial, getSpecialById } from './dataLoader';
-import { getEpisodeWatchStatus } from './watchStore';
-import { getPartOrdinalInfo, getSortedOriginalParts, type PartOrdinalInfo } from './youtubeLinker';
+import type {
+  ArchiveDataset,
+  AvailabilityStatus,
+  Episode,
+  Era,
+  SeriesEntryResolution,
+  SeriesEntryUnit,
+  Special,
+  YouTubeLinkPlan,
+  YouTubeUrlMode,
+} from '../types/archive';
+import {
+  getEpisodeById,
+  getEpisodesForSpecial,
+  getPlaylistById,
+  getSpecialById,
+} from './dataLoader';
+import {
+  buildEpisodeLinkPlan,
+  buildSpecialLinkPlan,
+  getPartOrdinalInfo,
+  getSortedOriginalParts,
+  type PartOrdinalInfo,
+} from './youtubeLinker';
 
 export { getPartOrdinalInfo, type PartOrdinalInfo };
-
-export interface SeriesEntryResolution {
-  special: Special;
-  orderedArc: Episode[];
-  firstEpisode: Episode | undefined;
-  entryEpisode: Episode | undefined;
-  entryPartIndex: number | undefined;
-  watchedCount: number;
-  totalCount: number;
-  inProgressEpisode: Episode | undefined;
-  resumeEpisode: Episode | undefined;
-  resumeOrdinal: number | null;
-  hasStarted: boolean;
-  isColdStart: boolean;
-  activeEpisode: Episode | undefined;
-  isMultiPart: boolean;
-  isEntryPlayable: boolean;
-  isEntryOriginalFull: boolean;
-}
-
-export interface SeriesEntryUnit {
-  kind: 'special' | 'episode';
-  id: string;
-  special?: Special;
-  orderedArc: Episode[];
-  entryEpisode: Episode;
-  resolution?: SeriesEntryResolution;
-}
+export type { SeriesEntryResolution, SeriesEntryUnit };
 
 export function isOriginalFullPlayable(status: AvailabilityStatus): boolean {
   return status === 'full_available' || status === 'segmented_only';
@@ -39,6 +32,30 @@ export function isOriginalFullPlayable(status: AvailabilityStatus): boolean {
 
 export function isAnyPlayableStatus(status: AvailabilityStatus): boolean {
   return status !== 'unavailable_on_youtube';
+}
+
+function collectCastMembersFromEpisodes(episodes: Episode[]): string[] {
+  const seen = new Set<string>();
+  const members: string[] = [];
+  for (const ep of episodes) {
+    for (const rawName of ep.cast_members ?? []) {
+      const name = rawName.trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        members.push(name);
+      }
+    }
+  }
+  return members;
+}
+
+function formatSpecialYearLabel(special: Special, entryEpisode: Episode): string {
+  const startYear = special.start_date?.slice(0, 4) ?? '';
+  const endYear = special.end_date?.slice(0, 4) ?? '';
+  if (startYear && endYear) {
+    return startYear === endYear ? startYear : `${startYear}~${endYear}`;
+  }
+  return startYear || endYear || entryEpisode.air_date.slice(0, 4);
 }
 
 export function buildOrderedSpecialArc(
@@ -71,43 +88,12 @@ export function buildOrderedSpecialArc(
 export function resolveSpecialEntry(
   special: Special,
   specialEpisodes: Episode[],
-  watchState: WatchState,
   dataset?: ArchiveDataset
 ): SeriesEntryResolution {
   const orderedArc = buildOrderedSpecialArc(special, specialEpisodes, dataset);
   const firstEpisode = orderedArc[0];
   const entryParts = firstEpisode ? getSortedOriginalParts(firstEpisode) : [];
   const entryPartIndex = entryParts[0]?.part_index;
-
-  let watchedCount = 0;
-  let inProgressEpisode: Episode | undefined;
-  let firstUnwatchedOrInProgress: Episode | undefined;
-  let firstUnwatchedOrInProgressIdx = -1;
-
-  for (let idx = 0; idx < orderedArc.length; idx += 1) {
-    const ep = orderedArc[idx];
-    const status = getEpisodeWatchStatus(watchState, ep.episode_id);
-    if (status === 'watched') {
-      watchedCount += 1;
-    } else {
-      if (!inProgressEpisode && status === 'in_progress') {
-        inProgressEpisode = ep;
-      }
-      if (!firstUnwatchedOrInProgress) {
-        firstUnwatchedOrInProgress = ep;
-        firstUnwatchedOrInProgressIdx = idx;
-      }
-    }
-  }
-
-  const hasStarted = watchedCount > 0 || Boolean(inProgressEpisode);
-  const isColdStart = !hasStarted;
-  const resumeEpisode = hasStarted ? firstUnwatchedOrInProgress : undefined;
-  const resumeOrdinal =
-    resumeEpisode && firstUnwatchedOrInProgressIdx >= 0
-      ? firstUnwatchedOrInProgressIdx + 1
-      : null;
-  const activeEpisode = isColdStart ? firstEpisode : (resumeEpisode ?? firstEpisode);
 
   const isEntryOriginalFull = Boolean(
     firstEpisode && isOriginalFullPlayable(firstEpisode.youtube.availability_status)
@@ -124,14 +110,8 @@ export function resolveSpecialEntry(
     firstEpisode,
     entryEpisode: firstEpisode,
     entryPartIndex,
-    watchedCount,
     totalCount: orderedArc.length,
-    inProgressEpisode,
-    resumeEpisode,
-    resumeOrdinal,
-    hasStarted,
-    isColdStart,
-    activeEpisode,
+    activeEpisode: firstEpisode,
     isMultiPart: orderedArc.length >= 2 || special.episode_count >= 2,
     isEntryPlayable,
     isEntryOriginalFull,
@@ -140,23 +120,38 @@ export function resolveSpecialEntry(
 
 export function resolveEpisodeSeriesEntry(
   episode: Episode,
-  dataset: ArchiveDataset,
-  watchState: WatchState
+  dataset: ArchiveDataset
 ): SeriesEntryResolution | null {
   if (!episode.special_id) return null;
   const special = getSpecialById(episode.special_id, dataset);
   if (!special) return null;
   const spEpisodes = getEpisodesForSpecial(special.special_id, dataset);
-  return resolveSpecialEntry(special, spEpisodes, watchState, dataset);
+  return resolveSpecialEntry(special, spEpisodes, dataset);
+}
+
+export function buildUnitLinkPlan(
+  unit: SeriesEntryUnit,
+  urlMode: YouTubeUrlMode = 'https',
+  dataset?: ArchiveDataset
+): YouTubeLinkPlan {
+  if (unit.kind === 'special' && unit.special && unit.orderedArc.length >= 2) {
+    const isReverseOrder = Boolean(
+      unit.special.playlist_id &&
+        getPlaylistById(unit.special.playlist_id, dataset)?.is_reverse_order
+    );
+    return buildSpecialLinkPlan(unit.special, unit.orderedArc, {
+      urlMode,
+      isReverseOrder,
+    });
+  }
+  return buildEpisodeLinkPlan(unit.entryEpisode, { urlMode });
 }
 
 export function buildSeriesEntryUnits(
   dataset: ArchiveDataset,
-  watchState: WatchState,
-  options: { requireEntryOriginalFull?: boolean; excludeCompleted?: boolean } = {}
+  options: { requireEntryOriginalFull?: boolean } = {}
 ): SeriesEntryUnit[] {
   const requireEntryOriginalFull = options.requireEntryOriginalFull ?? true;
-  const excludeCompleted = options.excludeCompleted ?? true;
 
   const units: SeriesEntryUnit[] = [];
   const coveredEpisodeIds = new Set<string>();
@@ -170,7 +165,7 @@ export function buildSeriesEntryUnits(
       continue;
     }
 
-    const resolution = resolveSpecialEntry(special, spEpisodes, watchState, dataset);
+    const resolution = resolveSpecialEntry(special, spEpisodes, dataset);
     const entryEp = resolution.entryEpisode;
     if (!entryEp) continue;
 
@@ -182,16 +177,20 @@ export function buildSeriesEntryUnits(
       continue;
     }
 
-    const allWatched = resolution.orderedArc.every(
-      (ep) => getEpisodeWatchStatus(watchState, ep.episode_id) === 'watched'
-    );
-    if (excludeCompleted && allWatched) {
-      continue;
-    }
-
     units.push({
       kind: 'special',
       id: special.special_id,
+      title_ko: special.title_ko,
+      summary_ko: special.summary_ko || entryEp.synopsis_ko,
+      availability_status: special.availability_status,
+      yearLabel: formatSpecialYearLabel(special, entryEp),
+      castMembers: collectCastMembersFromEpisodes(resolution.orderedArc),
+      primaryFormat: special.ontology.format[0] ?? entryEp.ontology.format[0],
+      viewingContexts:
+        special.ontology.viewing_context.length > 0
+          ? special.ontology.viewing_context
+          : entryEp.ontology.viewing_context,
+      eraId: special.era_id || entryEp.era_id,
       special,
       orderedArc: resolution.orderedArc,
       entryEpisode: entryEp,
@@ -204,14 +203,22 @@ export function buildSeriesEntryUnits(
     if (requireEntryOriginalFull && !isOriginalFullPlayable(ep.youtube.availability_status)) {
       continue;
     }
-    if (excludeCompleted && getEpisodeWatchStatus(watchState, ep.episode_id) === 'watched') {
-      continue;
-    }
 
     const special = ep.special_id ? getSpecialById(ep.special_id, dataset) : undefined;
     units.push({
       kind: 'episode',
       id: ep.episode_id,
+      title_ko: ep.title_ko,
+      summary_ko: ep.synopsis_ko || special?.summary_ko || '',
+      availability_status: ep.youtube.availability_status,
+      yearLabel: ep.air_date.slice(0, 4),
+      castMembers: collectCastMembersFromEpisodes([ep]),
+      primaryFormat: special?.ontology.format[0] ?? ep.ontology.format[0],
+      viewingContexts:
+        ep.ontology.viewing_context.length > 0
+          ? ep.ontology.viewing_context
+          : (special?.ontology.viewing_context ?? []),
+      eraId: ep.era_id,
       special,
       orderedArc: [ep],
       entryEpisode: ep,
@@ -241,18 +248,7 @@ export function getSpecialCastMembers(
     orderedArc = buildOrderedSpecialArc(special, spEpisodes, datasetOrEpisodes);
   }
 
-  const seen = new Set<string>();
-  const members: string[] = [];
-  for (const ep of orderedArc) {
-    for (const rawName of ep.cast_members ?? []) {
-      const name = rawName.trim();
-      if (name && !seen.has(name)) {
-        seen.add(name);
-        members.push(name);
-      }
-    }
-  }
-  return members;
+  return collectCastMembersFromEpisodes(orderedArc);
 }
 
 export function getEraCastMembers(era: Era, episodes: Episode[]): string[] {

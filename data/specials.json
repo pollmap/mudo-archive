@@ -64,9 +64,9 @@
       "intensity": "background_easy"
     },
     "playlist_id": "PL7PyOd1LVFFMe4h_NrJAhYIU7P8gb6qGZ",
-    "availability_status": "partial_available",
-    "total_original_parts": 45,
-    "total_duration_sec": 44929,
+    "availability_status": "full_available",
+    "total_original_parts": 46,
+    "total_duration_sec": 51148,
     "thumbnail_url": "https://i.ytimg.com/vi/1Bz9wuwhoQY/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/1Bz9wuwhoQY/maxresdefault.jpg",
@@ -196,21 +196,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 8,
-    "total_duration_sec": 5874,
+    "availability_status": "full_available",
+    "total_original_parts": 16,
+    "total_duration_sec": 7862,
     "thumbnail_url": "https://i.ytimg.com/vi/-fUuK8sVT-8/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/-fUuK8sVT-8/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/u4ALL-CnYj8/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/V6My6563Hws/maxresdefault.jpg",
       "https://i.ytimg.com/vi/-7e6Do0OfmU/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/6gCmUG_MheE/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/NXGm81zOkLo/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/-fUuK8sVT-8/sddefault.jpg",
-      "https://i.ytimg.com/vi/u4ALL-CnYj8/sddefault.jpg",
+      "https://i.ytimg.com/vi/V6My6563Hws/sddefault.jpg",
       "https://i.ytimg.com/vi/-7e6Do0OfmU/sddefault.jpg",
-      "https://i.ytimg.com/vi/6gCmUG_MheE/sddefault.jpg"
+      "https://i.ytimg.com/vi/NXGm81zOkLo/sddefault.jpg"
     ],
     "special_type": "season_era",
     "entry_episode_id": "ic-s02-e001",
@@ -289,9 +289,9 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
+    "availability_status": "full_available",
     "total_original_parts": 33,
-    "total_duration_sec": 45870,
+    "total_duration_sec": 42547,
     "thumbnail_url": "https://i.ytimg.com/vi/RD6puCFFyZM/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/RD6puCFFyZM/maxresdefault.jpg",
@@ -2352,14 +2352,14 @@
     "availability_status": "full_available",
     "total_original_parts": 2,
     "total_duration_sec": 2733,
-    "thumbnail_url": "https://i.ytimg.com/vi/pcd9zox4C5s/maxresdefault.jpg",
+    "thumbnail_url": "https://i.ytimg.com/vi/6hyOsaf8QnA/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/pcd9zox4C5s/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/6hyOsaf8QnA/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/6hyOsaf8QnA/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/pcd9zox4C5s/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/pcd9zox4C5s/sddefault.jpg",
-      "https://i.ytimg.com/vi/6hyOsaf8QnA/sddefault.jpg"
+      "https://i.ytimg.com/vi/6hyOsaf8QnA/sddefault.jpg",
+      "https://i.ytimg.com/vi/pcd9zox4C5s/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e048",
@@ -3887,8 +3887,8 @@
     },
     "playlist_id": null,
     "availability_status": "full_available",
-    "total_original_parts": 6,
-    "total_duration_sec": 10682,
+    "total_original_parts": 7,
+    "total_duration_sec": 11959,
     "thumbnail_url": "https://i.ytimg.com/vi/0JRUt9uWmfk/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/0JRUt9uWmfk/maxresdefault.jpg",
@@ -4021,21 +4021,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 11,
-    "total_duration_sec": 3762,
+    "availability_status": "segmented_only",
+    "total_original_parts": 22,
+    "total_duration_sec": 7392,
     "thumbnail_url": "https://i.ytimg.com/vi/EGXlAyQCfZo/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/EGXlAyQCfZo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/VAs803xJ6C4/maxresdefault.jpg",
       "https://i.ytimg.com/vi/u4dYoq3_GRo/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/8gFlSwJglq0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/ddcTxM6u9h4/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/8gFlSwJglq0/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/EGXlAyQCfZo/sddefault.jpg",
+      "https://i.ytimg.com/vi/VAs803xJ6C4/sddefault.jpg",
       "https://i.ytimg.com/vi/u4dYoq3_GRo/sddefault.jpg",
-      "https://i.ytimg.com/vi/8gFlSwJglq0/sddefault.jpg",
-      "https://i.ytimg.com/vi/ddcTxM6u9h4/sddefault.jpg"
+      "https://i.ytimg.com/vi/8gFlSwJglq0/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e084",
@@ -4091,19 +4091,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFEoO9F0hrrDrP3l4_awfVhd",
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 3297,
-    "thumbnail_url": "https://i.ytimg.com/vi/EsnAG9FTZBo/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 12,
+    "total_duration_sec": 5186,
+    "thumbnail_url": "https://i.ytimg.com/vi/Z7FMrTOxRTc/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/EsnAG9FTZBo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Z7FMrTOxRTc/maxresdefault.jpg",
       "https://i.ytimg.com/vi/UHW8n2Dkji4/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/123nN9NxFoQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/ywPPPm0db54/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Hva6X0EN_mg/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/EsnAG9FTZBo/sddefault.jpg",
+      "https://i.ytimg.com/vi/Z7FMrTOxRTc/sddefault.jpg",
       "https://i.ytimg.com/vi/UHW8n2Dkji4/sddefault.jpg",
-      "https://i.ytimg.com/vi/123nN9NxFoQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/ywPPPm0db54/sddefault.jpg",
+      "https://i.ytimg.com/vi/Hva6X0EN_mg/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e086",
@@ -4226,20 +4228,20 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 27,
-    "total_duration_sec": 10763,
-    "thumbnail_url": "https://i.ytimg.com/vi/UladR1htBN4/maxresdefault.jpg",
+    "total_original_parts": 56,
+    "total_duration_sec": 24976,
+    "thumbnail_url": "https://i.ytimg.com/vi/Xpp2YiklezI/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/UladR1htBN4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Xpp2YiklezI/maxresdefault.jpg",
       "https://i.ytimg.com/vi/tARe56NlIX4/hqdefault.jpg",
-      "https://i.ytimg.com/vi/e9BIWaU2CUo/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/cNy8G-_pFk8/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/5Ca1SMtZcrQ/hqdefault.jpg",
+      "https://i.ytimg.com/vi/CvqL4cIsTh4/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/UladR1htBN4/sddefault.jpg",
+      "https://i.ytimg.com/vi/Xpp2YiklezI/sddefault.jpg",
       "https://i.ytimg.com/vi/tARe56NlIX4/hqdefault.jpg",
-      "https://i.ytimg.com/vi/e9BIWaU2CUo/sddefault.jpg",
-      "https://i.ytimg.com/vi/cNy8G-_pFk8/sddefault.jpg"
+      "https://i.ytimg.com/vi/5Ca1SMtZcrQ/hqdefault.jpg",
+      "https://i.ytimg.com/vi/CvqL4cIsTh4/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e089",
@@ -4437,21 +4439,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFEandbv7woPZQxpGk6Q0qct",
-    "availability_status": "partial_available",
-    "total_original_parts": 7,
-    "total_duration_sec": 5400,
-    "thumbnail_url": "https://i.ytimg.com/vi/5J6cs_jVOIE/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 23,
+    "total_duration_sec": 11536,
+    "thumbnail_url": "https://i.ytimg.com/vi/91CvtH3kwWo/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/5J6cs_jVOIE/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/91CvtH3kwWo/maxresdefault.jpg",
       "https://i.ytimg.com/vi/ifsu7XjlI60/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/ochInwXXqk8/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/IRG8MdScFpQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/feUjbRv6k0s/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/hd4EHgDIz_A/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/5J6cs_jVOIE/sddefault.jpg",
+      "https://i.ytimg.com/vi/91CvtH3kwWo/sddefault.jpg",
       "https://i.ytimg.com/vi/ifsu7XjlI60/sddefault.jpg",
-      "https://i.ytimg.com/vi/ochInwXXqk8/sddefault.jpg",
-      "https://i.ytimg.com/vi/IRG8MdScFpQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/feUjbRv6k0s/sddefault.jpg",
+      "https://i.ytimg.com/vi/hd4EHgDIz_A/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e093",
@@ -4628,19 +4630,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFFIlU286b8kGI83VmCxaiQ2",
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 3144,
+    "availability_status": "segmented_only",
+    "total_original_parts": 8,
+    "total_duration_sec": 5780,
     "thumbnail_url": "https://i.ytimg.com/vi/gHFcU3q-MZk/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/gHFcU3q-MZk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/jX-M1zP6qeE/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/sULtd9EH-5o/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/vZUkHPSvsxk/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/sULtd9EH-5o/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/0q29uF-EStk/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/gHFcU3q-MZk/sddefault.jpg",
-      "https://i.ytimg.com/vi/jX-M1zP6qeE/sddefault.jpg",
-      "https://i.ytimg.com/vi/sULtd9EH-5o/sddefault.jpg"
+      "https://i.ytimg.com/vi/vZUkHPSvsxk/sddefault.jpg",
+      "https://i.ytimg.com/vi/sULtd9EH-5o/sddefault.jpg",
+      "https://i.ytimg.com/vi/0q29uF-EStk/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e100",
@@ -4772,17 +4776,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 2,
-    "total_duration_sec": 4042,
-    "thumbnail_url": "https://i.ytimg.com/vi/JkQ3FhPi5O0/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 6,
+    "total_duration_sec": 8082,
+    "thumbnail_url": "https://i.ytimg.com/vi/N7Fpvj5cDvk/maxresdefault.jpg",
     "preview_thumbnails": [
+      "https://i.ytimg.com/vi/N7Fpvj5cDvk/maxresdefault.jpg",
       "https://i.ytimg.com/vi/JkQ3FhPi5O0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/SCE9bHnvtKI/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/9dYBczQJ4Bo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/8H7BEQ86cHI/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/N7Fpvj5cDvk/sddefault.jpg",
       "https://i.ytimg.com/vi/JkQ3FhPi5O0/sddefault.jpg",
-      "https://i.ytimg.com/vi/SCE9bHnvtKI/sddefault.jpg"
+      "https://i.ytimg.com/vi/9dYBczQJ4Bo/sddefault.jpg",
+      "https://i.ytimg.com/vi/8H7BEQ86cHI/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e104",
@@ -4967,21 +4975,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 5,
-    "total_duration_sec": 4315,
+    "availability_status": "segmented_only",
+    "total_original_parts": 13,
+    "total_duration_sec": 7773,
     "thumbnail_url": "https://i.ytimg.com/vi/nl9uCy3enVs/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/nl9uCy3enVs/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/DU9zKPIN6o4/maxresdefault.jpg",
       "https://i.ytimg.com/vi/9VTuYR64V1c/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/APakXMQCufc/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/IIzLVn3Ys34/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/APakXMQCufc/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/nl9uCy3enVs/sddefault.jpg",
+      "https://i.ytimg.com/vi/DU9zKPIN6o4/sddefault.jpg",
       "https://i.ytimg.com/vi/9VTuYR64V1c/sddefault.jpg",
-      "https://i.ytimg.com/vi/APakXMQCufc/sddefault.jpg",
-      "https://i.ytimg.com/vi/IIzLVn3Ys34/sddefault.jpg"
+      "https://i.ytimg.com/vi/APakXMQCufc/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e108",
@@ -5565,19 +5573,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 3800,
-    "thumbnail_url": "https://i.ytimg.com/vi/yAQyHUp-xHY/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 21,
+    "total_duration_sec": 6042,
+    "thumbnail_url": "https://i.ytimg.com/vi/AFSNzzjk8cw/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/yAQyHUp-xHY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/AFSNzzjk8cw/maxresdefault.jpg",
       "https://i.ytimg.com/vi/z9Z3S-zUitk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/XXz6b67K374/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/eqa844Vmg9I/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/_N9iOPxG6cA/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/yAQyHUp-xHY/sddefault.jpg",
+      "https://i.ytimg.com/vi/AFSNzzjk8cw/sddefault.jpg",
       "https://i.ytimg.com/vi/z9Z3S-zUitk/sddefault.jpg",
-      "https://i.ytimg.com/vi/XXz6b67K374/sddefault.jpg"
+      "https://i.ytimg.com/vi/eqa844Vmg9I/sddefault.jpg",
+      "https://i.ytimg.com/vi/_N9iOPxG6cA/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e127",
@@ -5710,17 +5720,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": "PLmoHGB_WydFGIlJZKgosXug-AZcmf2sBQ",
-    "availability_status": "partial_available",
-    "total_original_parts": 2,
-    "total_duration_sec": 4888,
-    "thumbnail_url": "https://i.ytimg.com/vi/2d3G3OIzF0k/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 9,
+    "total_duration_sec": 7347,
+    "thumbnail_url": "https://i.ytimg.com/vi/lOqoNxxImcY/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/2d3G3OIzF0k/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/qCR7xDZL6gQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/lOqoNxxImcY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/qCR7xDZL6gQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/6OmYxQ4SOUo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/FIh8zHlfC5A/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/2d3G3OIzF0k/sddefault.jpg",
-      "https://i.ytimg.com/vi/qCR7xDZL6gQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/lOqoNxxImcY/sddefault.jpg",
+      "https://i.ytimg.com/vi/qCR7xDZL6gQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/6OmYxQ4SOUo/sddefault.jpg",
+      "https://i.ytimg.com/vi/FIh8zHlfC5A/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e133",
@@ -5780,21 +5794,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFGjBFrHqTodVgBdA0ze5P89",
-    "availability_status": "partial_available",
-    "total_original_parts": 15,
-    "total_duration_sec": 5600,
+    "availability_status": "segmented_only",
+    "total_original_parts": 28,
+    "total_duration_sec": 9716,
     "thumbnail_url": "https://i.ytimg.com/vi/_9HGeVS_wg4/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/_9HGeVS_wg4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/_2enM5Dslp0/maxresdefault.jpg",
       "https://i.ytimg.com/vi/NGAKB0QdLOw/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/R3HVj80isnE/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/8b4HR1xPuCs/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/R3HVj80isnE/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/_9HGeVS_wg4/sddefault.jpg",
+      "https://i.ytimg.com/vi/_2enM5Dslp0/sddefault.jpg",
       "https://i.ytimg.com/vi/NGAKB0QdLOw/sddefault.jpg",
-      "https://i.ytimg.com/vi/R3HVj80isnE/sddefault.jpg",
-      "https://i.ytimg.com/vi/8b4HR1xPuCs/sddefault.jpg"
+      "https://i.ytimg.com/vi/R3HVj80isnE/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e135",
@@ -7625,7 +7639,7 @@
       ],
       "intensity": "medium_engage"
     },
-    "playlist_id": null,
+    "playlist_id": "PLmoHGB_WydFF-VxNxvFyohyI6-Z--1orH",
     "availability_status": "full_available",
     "total_original_parts": 19,
     "total_duration_sec": 27455,
@@ -7704,13 +7718,13 @@
     "thumbnail_url": "https://i.ytimg.com/vi/yVmwK5DfgEc/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/yVmwK5DfgEc/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/fDPmS4wW5do/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/dHmgQvnNxxY/maxresdefault.jpg",
       "https://i.ytimg.com/vi/DUAxtHuNmYU/maxresdefault.jpg",
       "https://i.ytimg.com/vi/4u9knVtFEJ8/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/yVmwK5DfgEc/sddefault.jpg",
-      "https://i.ytimg.com/vi/fDPmS4wW5do/sddefault.jpg",
+      "https://i.ytimg.com/vi/dHmgQvnNxxY/sddefault.jpg",
       "https://i.ytimg.com/vi/DUAxtHuNmYU/sddefault.jpg",
       "https://i.ytimg.com/vi/4u9knVtFEJ8/sddefault.jpg"
     ],
@@ -7763,17 +7777,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 2,
-    "total_duration_sec": 2597,
-    "thumbnail_url": "https://i.ytimg.com/vi/ZzyJ5xKAlHM/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 30,
+    "total_duration_sec": 8015,
+    "thumbnail_url": "https://i.ytimg.com/vi/KF4Siwi7yt0/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/ZzyJ5xKAlHM/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/ES1T3PNwnEI/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/KF4Siwi7yt0/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/gzWHfl_GGj0/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Y2IeW0fxoOo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/wGXs9uzovKI/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/ZzyJ5xKAlHM/sddefault.jpg",
-      "https://i.ytimg.com/vi/ES1T3PNwnEI/sddefault.jpg"
+      "https://i.ytimg.com/vi/KF4Siwi7yt0/sddefault.jpg",
+      "https://i.ytimg.com/vi/gzWHfl_GGj0/sddefault.jpg",
+      "https://i.ytimg.com/vi/Y2IeW0fxoOo/sddefault.jpg",
+      "https://i.ytimg.com/vi/wGXs9uzovKI/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e189",
@@ -7899,7 +7917,7 @@
       ],
       "intensity": "medium_engage"
     },
-    "playlist_id": null,
+    "playlist_id": "PLmoHGB_WydFFNrAVNqY0Eg_Z4jTZBn-gJ",
     "availability_status": "full_available",
     "total_original_parts": 7,
     "total_duration_sec": 9335,
@@ -8194,9 +8212,9 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFH7lztYcX7NKu1iyHbWxORc",
-    "availability_status": "partial_available",
-    "total_original_parts": 17,
-    "total_duration_sec": 15819,
+    "availability_status": "full_available",
+    "total_original_parts": 22,
+    "total_duration_sec": 21990,
     "thumbnail_url": "https://i.ytimg.com/vi/RMM5vhLHCgU/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/RMM5vhLHCgU/maxresdefault.jpg",
@@ -8345,13 +8363,13 @@
       "https://i.ytimg.com/vi/P3Dgb99YLlM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/3O2F8HYwuAM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/huBIkpfP460/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/lPNgCelt-bU/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/loxc7lE_y8U/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/P3Dgb99YLlM/sddefault.jpg",
       "https://i.ytimg.com/vi/3O2F8HYwuAM/sddefault.jpg",
       "https://i.ytimg.com/vi/huBIkpfP460/sddefault.jpg",
-      "https://i.ytimg.com/vi/lPNgCelt-bU/sddefault.jpg"
+      "https://i.ytimg.com/vi/loxc7lE_y8U/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e205",
@@ -8412,7 +8430,7 @@
       ],
       "intensity": "high_focus"
     },
-    "playlist_id": null,
+    "playlist_id": "PLmoHGB_WydFFLumjqz1vHYJVrzL0N13yb",
     "availability_status": "full_available",
     "total_original_parts": 7,
     "total_duration_sec": 8291,
@@ -8803,15 +8821,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 922,
-    "thumbnail_url": "https://i.ytimg.com/vi/EASsDTgpg30/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 10,
+    "total_duration_sec": 4084,
+    "thumbnail_url": "https://i.ytimg.com/vi/kh-EhvDXjGM/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/EASsDTgpg30/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/kh-EhvDXjGM/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/_XpvVHsGvw4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/z29nVpUhWJw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/-Y88hlU-P_I/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/EASsDTgpg30/sddefault.jpg"
+      "https://i.ytimg.com/vi/kh-EhvDXjGM/sddefault.jpg",
+      "https://i.ytimg.com/vi/_XpvVHsGvw4/sddefault.jpg",
+      "https://i.ytimg.com/vi/z29nVpUhWJw/sddefault.jpg",
+      "https://i.ytimg.com/vi/-Y88hlU-P_I/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e227",
@@ -8922,15 +8946,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1244,
-    "thumbnail_url": "https://i.ytimg.com/vi/JIT31qXD7w0/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 12,
+    "total_duration_sec": 4057,
+    "thumbnail_url": "https://i.ytimg.com/vi/Ineykdnon0A/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/JIT31qXD7w0/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/Ineykdnon0A/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/3o3YEWA29es/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/4ubNneTgSFU/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/E1KnCIkOcQc/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/JIT31qXD7w0/sddefault.jpg"
+      "https://i.ytimg.com/vi/Ineykdnon0A/sddefault.jpg",
+      "https://i.ytimg.com/vi/3o3YEWA29es/sddefault.jpg",
+      "https://i.ytimg.com/vi/4ubNneTgSFU/sddefault.jpg",
+      "https://i.ytimg.com/vi/E1KnCIkOcQc/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e229",
@@ -8979,21 +9009,17 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "segmented_only",
-    "total_original_parts": 11,
-    "total_duration_sec": 4796,
-    "thumbnail_url": "https://i.ytimg.com/vi/jq7LQAXA_aU/maxresdefault.jpg",
+    "availability_status": "full_available",
+    "total_original_parts": 2,
+    "total_duration_sec": 2436,
+    "thumbnail_url": "https://i.ytimg.com/vi/ztB9aENzbuQ/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/jq7LQAXA_aU/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/FXDRj2NWA10/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/CgEZiGHS8mQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/HIZTz_fuHaQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/ztB9aENzbuQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/jnzYhG5ynUk/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/jq7LQAXA_aU/sddefault.jpg",
-      "https://i.ytimg.com/vi/FXDRj2NWA10/sddefault.jpg",
-      "https://i.ytimg.com/vi/CgEZiGHS8mQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/HIZTz_fuHaQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/ztB9aENzbuQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/jnzYhG5ynUk/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e230",
@@ -9191,14 +9217,16 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1199,
+    "total_original_parts": 2,
+    "total_duration_sec": 2591,
     "thumbnail_url": "https://i.ytimg.com/vi/B0143zSwMhQ/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/B0143zSwMhQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/B0143zSwMhQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/OnOryObQetU/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/B0143zSwMhQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/B0143zSwMhQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/OnOryObQetU/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e234",
@@ -9314,7 +9342,7 @@
       ],
       "intensity": "medium_engage"
     },
-    "playlist_id": "PLmoHGB_WydFGXcTGFbblbO6WMlw0p8-lH",
+    "playlist_id": null,
     "availability_status": "full_available",
     "total_original_parts": 6,
     "total_duration_sec": 7077,
@@ -9591,20 +9619,20 @@
     },
     "playlist_id": "PLmoHGB_WydFHkrvtLSwQe1dTn1OG1xcRv",
     "availability_status": "partial_available",
-    "total_original_parts": 21,
-    "total_duration_sec": 11845,
+    "total_original_parts": 61,
+    "total_duration_sec": 20071,
     "thumbnail_url": "https://i.ytimg.com/vi/tCEo18x802o/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/tCEo18x802o/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/zyN84iB5gjw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/M6C-ApSTqKU/maxresdefault.jpg",
       "https://i.ytimg.com/vi/AwnwyVGtt-Q/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/c8HvVGOb5s0/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/mAAaw6KTZ6g/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/tCEo18x802o/sddefault.jpg",
-      "https://i.ytimg.com/vi/zyN84iB5gjw/sddefault.jpg",
+      "https://i.ytimg.com/vi/M6C-ApSTqKU/sddefault.jpg",
       "https://i.ytimg.com/vi/AwnwyVGtt-Q/sddefault.jpg",
-      "https://i.ytimg.com/vi/c8HvVGOb5s0/sddefault.jpg"
+      "https://i.ytimg.com/vi/mAAaw6KTZ6g/hqdefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e245",
@@ -9668,21 +9696,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFGrFFs2PQGdYHT_HwNc4rCe",
-    "availability_status": "partial_available",
-    "total_original_parts": 8,
-    "total_duration_sec": 14153,
-    "thumbnail_url": "https://i.ytimg.com/vi/XyheB71PreE/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 45,
+    "total_duration_sec": 20282,
+    "thumbnail_url": "https://i.ytimg.com/vi/fGoMU17DsYg/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/XyheB71PreE/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/fGoMU17DsYg/maxresdefault.jpg",
       "https://i.ytimg.com/vi/b6VaDi9bWPM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/km-K9uhSu6M/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/ojNFDxMXv2U/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/tuebHldyU9c/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/XyheB71PreE/sddefault.jpg",
+      "https://i.ytimg.com/vi/fGoMU17DsYg/sddefault.jpg",
       "https://i.ytimg.com/vi/b6VaDi9bWPM/sddefault.jpg",
       "https://i.ytimg.com/vi/km-K9uhSu6M/sddefault.jpg",
-      "https://i.ytimg.com/vi/ojNFDxMXv2U/sddefault.jpg"
+      "https://i.ytimg.com/vi/tuebHldyU9c/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e247",
@@ -9744,14 +9772,20 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1433,
-    "thumbnail_url": "https://i.ytimg.com/vi/d3ufyC7lNAE/maxresdefault.jpg",
+    "total_original_parts": 7,
+    "total_duration_sec": 1680,
+    "thumbnail_url": "https://i.ytimg.com/vi/uj2enWCsYU4/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/d3ufyC7lNAE/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/uj2enWCsYU4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/vrbgPNs3kKw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/VvWDAgFVL9s/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/7IRBWecjwNo/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/d3ufyC7lNAE/sddefault.jpg"
+      "https://i.ytimg.com/vi/uj2enWCsYU4/sddefault.jpg",
+      "https://i.ytimg.com/vi/vrbgPNs3kKw/sddefault.jpg",
+      "https://i.ytimg.com/vi/VvWDAgFVL9s/sddefault.jpg",
+      "https://i.ytimg.com/vi/7IRBWecjwNo/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e248",
@@ -10237,12 +10271,22 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 18,
+    "total_duration_sec": 4055,
+    "thumbnail_url": "https://i.ytimg.com/vi/4b0c3pYGx-o/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/4b0c3pYGx-o/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/oAY9K3QjACk/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/qtdbpq6jLtw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/zH4NHIUsNG4/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/4b0c3pYGx-o/sddefault.jpg",
+      "https://i.ytimg.com/vi/oAY9K3QjACk/sddefault.jpg",
+      "https://i.ytimg.com/vi/qtdbpq6jLtw/sddefault.jpg",
+      "https://i.ytimg.com/vi/zH4NHIUsNG4/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e268",
     "co_aired_special_ids": [
@@ -10711,21 +10755,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 15,
-    "total_duration_sec": 7559,
-    "thumbnail_url": "https://i.ytimg.com/vi/45pe41qFQbE/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 17,
+    "total_duration_sec": 10078,
+    "thumbnail_url": "https://i.ytimg.com/vi/nGdht8-FDfw/maxresdefault.jpg",
     "preview_thumbnails": [
+      "https://i.ytimg.com/vi/nGdht8-FDfw/maxresdefault.jpg",
       "https://i.ytimg.com/vi/45pe41qFQbE/maxresdefault.jpg",
       "https://i.ytimg.com/vi/y8Kd6-Ok-rk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/E35IZ7N9uMo/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/tDgnccRL7XQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/E35IZ7N9uMo/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/nGdht8-FDfw/sddefault.jpg",
       "https://i.ytimg.com/vi/45pe41qFQbE/sddefault.jpg",
       "https://i.ytimg.com/vi/y8Kd6-Ok-rk/sddefault.jpg",
-      "https://i.ytimg.com/vi/E35IZ7N9uMo/sddefault.jpg",
-      "https://i.ytimg.com/vi/tDgnccRL7XQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/E35IZ7N9uMo/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e280",
@@ -10866,13 +10910,13 @@
     "thumbnail_url": "https://i.ytimg.com/vi/sw9HA5cIUfc/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/sw9HA5cIUfc/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/TKUz4dUych0/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/hS9hRRUE1A8/maxresdefault.jpg",
       "https://i.ytimg.com/vi/Ob12nAB6zrw/maxresdefault.jpg",
       "https://i.ytimg.com/vi/0XKv963KAKk/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/sw9HA5cIUfc/sddefault.jpg",
-      "https://i.ytimg.com/vi/TKUz4dUych0/sddefault.jpg",
+      "https://i.ytimg.com/vi/hS9hRRUE1A8/sddefault.jpg",
       "https://i.ytimg.com/vi/Ob12nAB6zrw/sddefault.jpg",
       "https://i.ytimg.com/vi/0XKv963KAKk/sddefault.jpg"
     ],
@@ -10944,13 +10988,13 @@
     "thumbnail_url": "https://i.ytimg.com/vi/Skh0xbAzBxc/sddefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/Skh0xbAzBxc/sddefault.jpg",
-      "https://i.ytimg.com/vi/HbQ5OxQZ9jc/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Bfr6W8NcMhA/maxresdefault.jpg",
       "https://i.ytimg.com/vi/mo0YfUTNfho/sddefault.jpg",
       "https://i.ytimg.com/vi/B-9csOy8J0k/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/Skh0xbAzBxc/hqdefault.jpg",
-      "https://i.ytimg.com/vi/HbQ5OxQZ9jc/sddefault.jpg",
+      "https://i.ytimg.com/vi/Bfr6W8NcMhA/sddefault.jpg",
       "https://i.ytimg.com/vi/mo0YfUTNfho/hqdefault.jpg",
       "https://i.ytimg.com/vi/B-9csOy8J0k/hqdefault.jpg"
     ],
@@ -11084,13 +11128,13 @@
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/1tOivZ7zhL0/maxresdefault.jpg",
       "https://i.ytimg.com/vi/LjpD0hxw1UI/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/Q-G_HTUPvMQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/qChFN8jQFQ8/maxresdefault.jpg",
       "https://i.ytimg.com/vi/ZwqD2gjveKw/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/1tOivZ7zhL0/sddefault.jpg",
       "https://i.ytimg.com/vi/LjpD0hxw1UI/sddefault.jpg",
-      "https://i.ytimg.com/vi/Q-G_HTUPvMQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/qChFN8jQFQ8/sddefault.jpg",
       "https://i.ytimg.com/vi/ZwqD2gjveKw/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -11635,15 +11679,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1338,
-    "thumbnail_url": "https://i.ytimg.com/vi/l4AnOifgCQE/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 8,
+    "total_duration_sec": 3050,
+    "thumbnail_url": "https://i.ytimg.com/vi/Plc4rBZ9tq4/hqdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/l4AnOifgCQE/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/Plc4rBZ9tq4/hqdefault.jpg",
+      "https://i.ytimg.com/vi/St3a9ZtPyiQ/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Ghfx8Al58FA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/y1o4NeaPo4A/hqdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/l4AnOifgCQE/sddefault.jpg"
+      "https://i.ytimg.com/vi/Plc4rBZ9tq4/hqdefault.jpg",
+      "https://i.ytimg.com/vi/St3a9ZtPyiQ/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Ghfx8Al58FA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/y1o4NeaPo4A/hqdefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e307",
@@ -11698,20 +11748,18 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "full_available",
-    "total_original_parts": 5,
-    "total_duration_sec": 6416,
-    "thumbnail_url": "https://i.ytimg.com/vi/5GtQSkvFWbk/maxresdefault.jpg",
+    "availability_status": "partial_available",
+    "total_original_parts": 3,
+    "total_duration_sec": 3897,
+    "thumbnail_url": "https://i.ytimg.com/vi/ei_F7-hcGbw/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/5GtQSkvFWbk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/nGdht8-FDfw/maxresdefault.jpg",
       "https://i.ytimg.com/vi/ei_F7-hcGbw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/5GtQSkvFWbk/maxresdefault.jpg",
       "https://i.ytimg.com/vi/_HDPxqUZdgY/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/5GtQSkvFWbk/sddefault.jpg",
-      "https://i.ytimg.com/vi/nGdht8-FDfw/sddefault.jpg",
       "https://i.ytimg.com/vi/ei_F7-hcGbw/sddefault.jpg",
+      "https://i.ytimg.com/vi/5GtQSkvFWbk/sddefault.jpg",
       "https://i.ytimg.com/vi/_HDPxqUZdgY/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -11776,19 +11824,19 @@
       "intensity": "background_easy"
     },
     "playlist_id": "PLmoHGB_WydFHKqDkTZq2vaz8WqRIi4Guy",
-    "availability_status": "partial_available",
-    "total_original_parts": 5,
-    "total_duration_sec": 5003,
+    "availability_status": "segmented_only",
+    "total_original_parts": 14,
+    "total_duration_sec": 8361,
     "thumbnail_url": "https://i.ytimg.com/vi/cs1qOjUVq50/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/cs1qOjUVq50/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/pDDyLWA6EFI/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/cIWblb5MU0k/hqdefault.jpg",
       "https://i.ytimg.com/vi/K5Rz5EkMakM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/bxGebtof9bA/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/cs1qOjUVq50/sddefault.jpg",
-      "https://i.ytimg.com/vi/pDDyLWA6EFI/sddefault.jpg",
+      "https://i.ytimg.com/vi/cIWblb5MU0k/hqdefault.jpg",
       "https://i.ytimg.com/vi/K5Rz5EkMakM/sddefault.jpg",
       "https://i.ytimg.com/vi/bxGebtof9bA/sddefault.jpg"
     ],
@@ -11853,13 +11901,13 @@
     "thumbnail_url": "https://i.ytimg.com/vi/LJUOgNhgjTk/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/LJUOgNhgjTk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/R0bKRg9P60c/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/FMin2BoRHjk/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/FMin2BoRHjk/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/R0bKRg9P60c/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/LJUOgNhgjTk/sddefault.jpg",
-      "https://i.ytimg.com/vi/R0bKRg9P60c/sddefault.jpg",
-      "https://i.ytimg.com/vi/FMin2BoRHjk/sddefault.jpg"
+      "https://i.ytimg.com/vi/FMin2BoRHjk/sddefault.jpg",
+      "https://i.ytimg.com/vi/R0bKRg9P60c/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e312",
@@ -12170,15 +12218,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1431,
-    "thumbnail_url": "https://i.ytimg.com/vi/FVf-2DdFX80/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 8,
+    "total_duration_sec": 4597,
+    "thumbnail_url": "https://i.ytimg.com/vi/Di0VtWlRWno/hqdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/FVf-2DdFX80/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/Di0VtWlRWno/hqdefault.jpg",
+      "https://i.ytimg.com/vi/bB4dITHxcAA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/12SxN8UgAlA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/p8JNCistP50/hqdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/FVf-2DdFX80/sddefault.jpg"
+      "https://i.ytimg.com/vi/Di0VtWlRWno/hqdefault.jpg",
+      "https://i.ytimg.com/vi/bB4dITHxcAA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/12SxN8UgAlA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/p8JNCistP50/hqdefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e320",
@@ -12302,13 +12356,13 @@
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/asbvdiUjqb4/maxresdefault.jpg",
       "https://i.ytimg.com/vi/d4deN9ZOfAM/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/_PAvCdiOxM4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/WvnHdGX_4BY/maxresdefault.jpg",
       "https://i.ytimg.com/vi/hzWCFbjHTgw/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/asbvdiUjqb4/sddefault.jpg",
       "https://i.ytimg.com/vi/d4deN9ZOfAM/sddefault.jpg",
-      "https://i.ytimg.com/vi/_PAvCdiOxM4/sddefault.jpg",
+      "https://i.ytimg.com/vi/WvnHdGX_4BY/sddefault.jpg",
       "https://i.ytimg.com/vi/hzWCFbjHTgw/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -12438,13 +12492,13 @@
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/AWd8VNd0l_Y/maxresdefault.jpg",
       "https://i.ytimg.com/vi/DBP_2NnpBTQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/jAMTl0NXAec/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/0XtIoGXhvok/maxresdefault.jpg",
       "https://i.ytimg.com/vi/yYDdEDLXgKQ/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/AWd8VNd0l_Y/sddefault.jpg",
       "https://i.ytimg.com/vi/DBP_2NnpBTQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/jAMTl0NXAec/sddefault.jpg",
+      "https://i.ytimg.com/vi/0XtIoGXhvok/sddefault.jpg",
       "https://i.ytimg.com/vi/yYDdEDLXgKQ/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -12571,15 +12625,15 @@
     "thumbnail_url": "https://i.ytimg.com/vi/hYxVSAP0PHQ/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/hYxVSAP0PHQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/4pubdaFJmqo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/POLNw0YQYgo/maxresdefault.jpg",
       "https://i.ytimg.com/vi/PmkeM2M8sLw/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/POLNw0YQYgo/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/4pubdaFJmqo/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/hYxVSAP0PHQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/4pubdaFJmqo/sddefault.jpg",
+      "https://i.ytimg.com/vi/POLNw0YQYgo/sddefault.jpg",
       "https://i.ytimg.com/vi/PmkeM2M8sLw/sddefault.jpg",
-      "https://i.ytimg.com/vi/POLNw0YQYgo/sddefault.jpg"
+      "https://i.ytimg.com/vi/4pubdaFJmqo/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e329",
@@ -12637,15 +12691,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1416,
-    "thumbnail_url": "https://i.ytimg.com/vi/ZLnPnPrZlJg/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 17,
+    "total_duration_sec": 4593,
+    "thumbnail_url": "https://i.ytimg.com/vi/CD8qiFKqSm8/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/ZLnPnPrZlJg/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/CD8qiFKqSm8/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/agSRV9M4-zU/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/JaxaKmAx1q4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/sg-VkQ23gqY/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/ZLnPnPrZlJg/sddefault.jpg"
+      "https://i.ytimg.com/vi/CD8qiFKqSm8/sddefault.jpg",
+      "https://i.ytimg.com/vi/agSRV9M4-zU/sddefault.jpg",
+      "https://i.ytimg.com/vi/JaxaKmAx1q4/sddefault.jpg",
+      "https://i.ytimg.com/vi/sg-VkQ23gqY/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e330",
@@ -12702,17 +12762,17 @@
     "availability_status": "full_available",
     "total_original_parts": 9,
     "total_duration_sec": 11083,
-    "thumbnail_url": "https://i.ytimg.com/vi/ujJCr5Zthvk/maxresdefault.jpg",
+    "thumbnail_url": "https://i.ytimg.com/vi/JaSNAJmjcNc/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/ujJCr5Zthvk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/LgyhsnW1FOk/maxresdefault.jpg",
       "https://i.ytimg.com/vi/JaSNAJmjcNc/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/LgyhsnW1FOk/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/ujJCr5Zthvk/maxresdefault.jpg",
       "https://i.ytimg.com/vi/HXLwnHGHf9c/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/ujJCr5Zthvk/sddefault.jpg",
-      "https://i.ytimg.com/vi/LgyhsnW1FOk/sddefault.jpg",
       "https://i.ytimg.com/vi/JaSNAJmjcNc/sddefault.jpg",
+      "https://i.ytimg.com/vi/LgyhsnW1FOk/sddefault.jpg",
+      "https://i.ytimg.com/vi/ujJCr5Zthvk/sddefault.jpg",
       "https://i.ytimg.com/vi/HXLwnHGHf9c/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -13082,19 +13142,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 3557,
-    "thumbnail_url": "https://i.ytimg.com/vi/J6BKmA40Ofo/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 20,
+    "total_duration_sec": 7206,
+    "thumbnail_url": "https://i.ytimg.com/vi/XthR2DxKwsQ/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/J6BKmA40Ofo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/XthR2DxKwsQ/maxresdefault.jpg",
       "https://i.ytimg.com/vi/OkgzUNutjI0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/6kVbgjYsr0w/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/i2fu_7RZI2k/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/OyhHxHDfpDw/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/J6BKmA40Ofo/sddefault.jpg",
+      "https://i.ytimg.com/vi/XthR2DxKwsQ/sddefault.jpg",
       "https://i.ytimg.com/vi/OkgzUNutjI0/sddefault.jpg",
-      "https://i.ytimg.com/vi/6kVbgjYsr0w/sddefault.jpg"
+      "https://i.ytimg.com/vi/i2fu_7RZI2k/sddefault.jpg",
+      "https://i.ytimg.com/vi/OyhHxHDfpDw/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e341",
@@ -13301,7 +13363,7 @@
       ],
       "intensity": "high_focus"
     },
-    "playlist_id": null,
+    "playlist_id": "PLmoHGB_WydFESwd5-wY9zOKohTyPjOltW",
     "availability_status": "full_available",
     "total_original_parts": 7,
     "total_duration_sec": 6819,
@@ -13370,19 +13432,19 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFGjljpQq4te9Skvzo2arF5Z",
-    "availability_status": "partial_available",
-    "total_original_parts": 4,
-    "total_duration_sec": 4763,
+    "availability_status": "segmented_only",
+    "total_original_parts": 25,
+    "total_duration_sec": 7932,
     "thumbnail_url": "https://i.ytimg.com/vi/zQ2Cfz7afm0/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/zQ2Cfz7afm0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/2l2HsITwYtY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/pJzow70cTjk/sddefault.jpg",
       "https://i.ytimg.com/vi/lvdjNn762C0/maxresdefault.jpg",
       "https://i.ytimg.com/vi/kGxvDnyU6DY/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/zQ2Cfz7afm0/sddefault.jpg",
-      "https://i.ytimg.com/vi/2l2HsITwYtY/sddefault.jpg",
+      "https://i.ytimg.com/vi/pJzow70cTjk/hqdefault.jpg",
       "https://i.ytimg.com/vi/lvdjNn762C0/sddefault.jpg",
       "https://i.ytimg.com/vi/kGxvDnyU6DY/sddefault.jpg"
     ],
@@ -13580,22 +13642,22 @@
       ],
       "intensity": "background_easy"
     },
-    "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 42,
-    "total_duration_sec": 11678,
+    "playlist_id": "PLmoHGB_WydFHJVx_hbHQp-cJetv0Hn9sY",
+    "availability_status": "segmented_only",
+    "total_original_parts": 80,
+    "total_duration_sec": 18257,
     "thumbnail_url": "https://i.ytimg.com/vi/MgyCDhUMhqQ/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/MgyCDhUMhqQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/RLODeEo7hpM/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Y8ztZa51o5g/maxresdefault.jpg",
       "https://i.ytimg.com/vi/c_8L3kZ-Woc/sddefault.jpg",
-      "https://i.ytimg.com/vi/H5VpOMb_rEs/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/Nw2QYf26Fyw/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/MgyCDhUMhqQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/RLODeEo7hpM/sddefault.jpg",
+      "https://i.ytimg.com/vi/Y8ztZa51o5g/sddefault.jpg",
       "https://i.ytimg.com/vi/c_8L3kZ-Woc/hqdefault.jpg",
-      "https://i.ytimg.com/vi/H5VpOMb_rEs/sddefault.jpg"
+      "https://i.ytimg.com/vi/Nw2QYf26Fyw/hqdefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e359",
@@ -13648,12 +13710,22 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "partial_available",
+    "total_original_parts": 5,
+    "total_duration_sec": 6786,
+    "thumbnail_url": "https://i.ytimg.com/vi/gGm5VOnH6C4/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/gGm5VOnH6C4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/c4R9bhJ_mqY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/K9T8FBNp-hk/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/iQgz2MALnPk/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/gGm5VOnH6C4/sddefault.jpg",
+      "https://i.ytimg.com/vi/c4R9bhJ_mqY/sddefault.jpg",
+      "https://i.ytimg.com/vi/K9T8FBNp-hk/sddefault.jpg",
+      "https://i.ytimg.com/vi/iQgz2MALnPk/sddefault.jpg"
+    ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e363",
     "co_aired_special_ids": [],
@@ -13832,19 +13904,19 @@
     },
     "playlist_id": "PLmoHGB_WydFEfckuXChD8KajXCWX4yxrZ",
     "availability_status": "full_available",
-    "total_original_parts": 6,
-    "total_duration_sec": 7090,
+    "total_original_parts": 7,
+    "total_duration_sec": 8507,
     "thumbnail_url": "https://i.ytimg.com/vi/1cs3YSDsA14/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/1cs3YSDsA14/maxresdefault.jpg",
       "https://i.ytimg.com/vi/vypx6m4LPaE/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/Qye5p_YdOZo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/VrRiLc4SUNU/maxresdefault.jpg",
       "https://i.ytimg.com/vi/QGwRwEkN_II/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/1cs3YSDsA14/sddefault.jpg",
       "https://i.ytimg.com/vi/vypx6m4LPaE/sddefault.jpg",
-      "https://i.ytimg.com/vi/Qye5p_YdOZo/sddefault.jpg",
+      "https://i.ytimg.com/vi/VrRiLc4SUNU/sddefault.jpg",
       "https://i.ytimg.com/vi/QGwRwEkN_II/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -13966,21 +14038,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": "PLmoHGB_WydFFfCB_n3EuU8B71dts6sO7O",
-    "availability_status": "partial_available",
-    "total_original_parts": 8,
-    "total_duration_sec": 10024,
-    "thumbnail_url": "https://i.ytimg.com/vi/WP1pmtFdceY/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 80,
+    "total_duration_sec": 23274,
+    "thumbnail_url": "https://i.ytimg.com/vi/o4S1VOsrd48/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/WP1pmtFdceY/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/bgdbEUCDmY8/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/3a8a86WL2Y0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/8MfIDpLH6Jk/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/o4S1VOsrd48/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/7vASD66ECNw/sddefault.jpg",
+      "https://i.ytimg.com/vi/Te5MclpsbOA/sddefault.jpg",
+      "https://i.ytimg.com/vi/kausDthsiu4/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/WP1pmtFdceY/sddefault.jpg",
-      "https://i.ytimg.com/vi/bgdbEUCDmY8/sddefault.jpg",
-      "https://i.ytimg.com/vi/3a8a86WL2Y0/sddefault.jpg",
-      "https://i.ytimg.com/vi/8MfIDpLH6Jk/sddefault.jpg"
+      "https://i.ytimg.com/vi/o4S1VOsrd48/sddefault.jpg",
+      "https://i.ytimg.com/vi/7vASD66ECNw/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Te5MclpsbOA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/kausDthsiu4/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e373",
@@ -14249,21 +14321,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": "PLmoHGB_WydFFhJx_QZ88h1VOy7e0yKm_D",
-    "availability_status": "partial_available",
-    "total_original_parts": 6,
-    "total_duration_sec": 6305,
+    "availability_status": "segmented_only",
+    "total_original_parts": 25,
+    "total_duration_sec": 10758,
     "thumbnail_url": "https://i.ytimg.com/vi/KsmVAT5jTyw/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/KsmVAT5jTyw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/JGQTLz3YULg/sddefault.jpg",
       "https://i.ytimg.com/vi/Iq6XEOLUlgw/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/8A4MwL_MiPE/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/b2GWLSMHmmM/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/8A4MwL_MiPE/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/KsmVAT5jTyw/sddefault.jpg",
+      "https://i.ytimg.com/vi/JGQTLz3YULg/hqdefault.jpg",
       "https://i.ytimg.com/vi/Iq6XEOLUlgw/sddefault.jpg",
-      "https://i.ytimg.com/vi/8A4MwL_MiPE/sddefault.jpg",
-      "https://i.ytimg.com/vi/b2GWLSMHmmM/sddefault.jpg"
+      "https://i.ytimg.com/vi/8A4MwL_MiPE/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e389",
@@ -14320,19 +14392,19 @@
       "intensity": "high_focus"
     },
     "playlist_id": "PLmoHGB_WydFH7P-fYm23Zfm5P5Ng7ZFzy",
-    "availability_status": "partial_available",
-    "total_original_parts": 4,
-    "total_duration_sec": 5549,
+    "availability_status": "segmented_only",
+    "total_original_parts": 22,
+    "total_duration_sec": 8520,
     "thumbnail_url": "https://i.ytimg.com/vi/L3dp6HF6xxA/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/L3dp6HF6xxA/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/hAACfVFLfNo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/XfX0GZarp0I/sddefault.jpg",
       "https://i.ytimg.com/vi/pF5Ahr1hspk/maxresdefault.jpg",
       "https://i.ytimg.com/vi/pAgYI1KVia8/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/L3dp6HF6xxA/sddefault.jpg",
-      "https://i.ytimg.com/vi/hAACfVFLfNo/sddefault.jpg",
+      "https://i.ytimg.com/vi/XfX0GZarp0I/hqdefault.jpg",
       "https://i.ytimg.com/vi/pF5Ahr1hspk/sddefault.jpg",
       "https://i.ytimg.com/vi/pAgYI1KVia8/sddefault.jpg"
     ],
@@ -14390,12 +14462,22 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 18,
+    "total_duration_sec": 4176,
+    "thumbnail_url": "https://i.ytimg.com/vi/oDHVXpblOPw/sddefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/oDHVXpblOPw/sddefault.jpg",
+      "https://i.ytimg.com/vi/bdCKm6IuHUA/sddefault.jpg",
+      "https://i.ytimg.com/vi/FCRC31GnUP8/sddefault.jpg",
+      "https://i.ytimg.com/vi/Tg99GUcIFh4/sddefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/oDHVXpblOPw/hqdefault.jpg",
+      "https://i.ytimg.com/vi/bdCKm6IuHUA/hqdefault.jpg",
+      "https://i.ytimg.com/vi/FCRC31GnUP8/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Tg99GUcIFh4/hqdefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e393",
     "co_aired_special_ids": [
@@ -14455,18 +14537,18 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 8,
-    "total_duration_sec": 7845,
-    "thumbnail_url": "https://i.ytimg.com/vi/AYeND4ndZeE/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 21,
+    "total_duration_sec": 10211,
+    "thumbnail_url": "https://i.ytimg.com/vi/LJ7BUSRmJ_Y/sddefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/AYeND4ndZeE/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/LJ7BUSRmJ_Y/sddefault.jpg",
       "https://i.ytimg.com/vi/uZTn9NaueSM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/y6jkcuMC9bo/maxresdefault.jpg",
       "https://i.ytimg.com/vi/iiNjYzRCcXM/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/AYeND4ndZeE/sddefault.jpg",
+      "https://i.ytimg.com/vi/LJ7BUSRmJ_Y/hqdefault.jpg",
       "https://i.ytimg.com/vi/uZTn9NaueSM/sddefault.jpg",
       "https://i.ytimg.com/vi/y6jkcuMC9bo/sddefault.jpg",
       "https://i.ytimg.com/vi/iiNjYzRCcXM/sddefault.jpg"
@@ -14679,8 +14761,8 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 4,
-    "total_duration_sec": 5213,
+    "total_original_parts": 5,
+    "total_duration_sec": 6499,
     "thumbnail_url": "https://i.ytimg.com/vi/veCc0JvHXik/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/veCc0JvHXik/maxresdefault.jpg",
@@ -14754,13 +14836,15 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1300,
-    "thumbnail_url": "https://i.ytimg.com/vi/yFPAGpcOy4I/maxresdefault.jpg",
+    "total_original_parts": 2,
+    "total_duration_sec": 2626,
+    "thumbnail_url": "https://i.ytimg.com/vi/3sjEczvbFZo/maxresdefault.jpg",
     "preview_thumbnails": [
+      "https://i.ytimg.com/vi/3sjEczvbFZo/maxresdefault.jpg",
       "https://i.ytimg.com/vi/yFPAGpcOy4I/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/3sjEczvbFZo/sddefault.jpg",
       "https://i.ytimg.com/vi/yFPAGpcOy4I/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -15417,18 +15501,20 @@
     },
     "playlist_id": "PLmoHGB_WydFHh7KADubCDRmLSAmyQyYJd",
     "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 4305,
-    "thumbnail_url": "https://i.ytimg.com/vi/Vsa4E5NrNvo/maxresdefault.jpg",
+    "total_original_parts": 15,
+    "total_duration_sec": 4653,
+    "thumbnail_url": "https://i.ytimg.com/vi/SjvSfUegRV0/sddefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/Vsa4E5NrNvo/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/zKw56wPbCo4/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/8kx1V78_FSs/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/SjvSfUegRV0/sddefault.jpg",
+      "https://i.ytimg.com/vi/Y5FZNL085aI/sddefault.jpg",
+      "https://i.ytimg.com/vi/8kx1V78_FSs/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Ujd6_dXGhGs/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/Vsa4E5NrNvo/sddefault.jpg",
-      "https://i.ytimg.com/vi/zKw56wPbCo4/sddefault.jpg",
-      "https://i.ytimg.com/vi/8kx1V78_FSs/sddefault.jpg"
+      "https://i.ytimg.com/vi/SjvSfUegRV0/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Y5FZNL085aI/hqdefault.jpg",
+      "https://i.ytimg.com/vi/8kx1V78_FSs/sddefault.jpg",
+      "https://i.ytimg.com/vi/Ujd6_dXGhGs/hqdefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e427",
@@ -15627,18 +15713,18 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 7,
-    "total_duration_sec": 8077,
+    "total_original_parts": 20,
+    "total_duration_sec": 9300,
     "thumbnail_url": "https://i.ytimg.com/vi/ceMnIJhRc7c/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/ceMnIJhRc7c/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/bjOIq6lgwB0/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/SbQ-O7VGRHg/sddefault.jpg",
       "https://i.ytimg.com/vi/ZLJuc-2Mn_A/maxresdefault.jpg",
       "https://i.ytimg.com/vi/4MJPSKINff8/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/ceMnIJhRc7c/sddefault.jpg",
-      "https://i.ytimg.com/vi/bjOIq6lgwB0/sddefault.jpg",
+      "https://i.ytimg.com/vi/SbQ-O7VGRHg/hqdefault.jpg",
       "https://i.ytimg.com/vi/ZLJuc-2Mn_A/sddefault.jpg",
       "https://i.ytimg.com/vi/4MJPSKINff8/sddefault.jpg"
     ],
@@ -15766,8 +15852,8 @@
     },
     "playlist_id": "PLmoHGB_WydFFG9Gtt9fp2LS41UczfI13K",
     "availability_status": "partial_available",
-    "total_original_parts": 7,
-    "total_duration_sec": 8180,
+    "total_original_parts": 19,
+    "total_duration_sec": 9510,
     "thumbnail_url": "https://i.ytimg.com/vi/FwiyD7qY8Lg/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/FwiyD7qY8Lg/maxresdefault.jpg",
@@ -15898,12 +15984,22 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "partial_available",
+    "total_original_parts": 5,
+    "total_duration_sec": 599,
+    "thumbnail_url": "https://i.ytimg.com/vi/4ZQzWSz0Jxs/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/4ZQzWSz0Jxs/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/HfSSctrNNsc/sddefault.jpg",
+      "https://i.ytimg.com/vi/OfVwyP96w4I/sddefault.jpg",
+      "https://i.ytimg.com/vi/Vw7W56Id9Ug/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/4ZQzWSz0Jxs/sddefault.jpg",
+      "https://i.ytimg.com/vi/HfSSctrNNsc/hqdefault.jpg",
+      "https://i.ytimg.com/vi/OfVwyP96w4I/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Vw7W56Id9Ug/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e447",
     "co_aired_special_ids": [],
@@ -16162,7 +16258,7 @@
       ],
       "intensity": "medium_engage"
     },
-    "playlist_id": null,
+    "playlist_id": "PLmoHGB_WydFEf5MhKkoixR4ny2LxXegLS",
     "availability_status": "full_available",
     "total_original_parts": 9,
     "total_duration_sec": 11444,
@@ -16170,13 +16266,13 @@
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/M3gsx87KgTM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/4Bv2el03bxg/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/Kk4CNtOKB-g/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/JIqsG90j-jU/maxresdefault.jpg",
       "https://i.ytimg.com/vi/jhKhSjUWZYw/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/M3gsx87KgTM/sddefault.jpg",
       "https://i.ytimg.com/vi/4Bv2el03bxg/sddefault.jpg",
-      "https://i.ytimg.com/vi/Kk4CNtOKB-g/sddefault.jpg",
+      "https://i.ytimg.com/vi/JIqsG90j-jU/sddefault.jpg",
       "https://i.ytimg.com/vi/jhKhSjUWZYw/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -16231,15 +16327,17 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1231,
+    "availability_status": "full_available",
+    "total_original_parts": 2,
+    "total_duration_sec": 2522,
     "thumbnail_url": "https://i.ytimg.com/vi/ZGGtReKS8oc/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/ZGGtReKS8oc/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/ZGGtReKS8oc/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/n33cB2vcmVM/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/ZGGtReKS8oc/sddefault.jpg"
+      "https://i.ytimg.com/vi/ZGGtReKS8oc/sddefault.jpg",
+      "https://i.ytimg.com/vi/n33cB2vcmVM/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e457",
@@ -16677,15 +16775,17 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 2,
-    "total_duration_sec": 2817,
+    "total_original_parts": 3,
+    "total_duration_sec": 4251,
     "thumbnail_url": "https://i.ytimg.com/vi/p_LeFDrwpOY/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/p_LeFDrwpOY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Sa3bZfd9sE4/maxresdefault.jpg",
       "https://i.ytimg.com/vi/soi1VzH6cng/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/p_LeFDrwpOY/sddefault.jpg",
+      "https://i.ytimg.com/vi/Sa3bZfd9sE4/sddefault.jpg",
       "https://i.ytimg.com/vi/soi1VzH6cng/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -16741,12 +16841,16 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "partial_available",
+    "total_original_parts": 1,
+    "total_duration_sec": 1412,
+    "thumbnail_url": "https://i.ytimg.com/vi/RI9TRGISDhI/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/RI9TRGISDhI/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/RI9TRGISDhI/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e470",
     "co_aired_special_ids": [
@@ -16863,20 +16967,20 @@
     },
     "playlist_id": "PLmoHGB_WydFHsMttmCIKd-kZf3ZAaoDiK",
     "availability_status": "partial_available",
-    "total_original_parts": 4,
-    "total_duration_sec": 5456,
-    "thumbnail_url": "https://i.ytimg.com/vi/SvB674EDlm0/maxresdefault.jpg",
+    "total_original_parts": 23,
+    "total_duration_sec": 8741,
+    "thumbnail_url": "https://i.ytimg.com/vi/zLSJE7bdYWc/maxresdefault.jpg",
     "preview_thumbnails": [
+      "https://i.ytimg.com/vi/zLSJE7bdYWc/maxresdefault.jpg",
       "https://i.ytimg.com/vi/SvB674EDlm0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/KKdl049zUR4/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/BcDAaMxZFtQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/MMjemJBiA68/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/wRmF2ECRz9k/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/p7e58g48bMs/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/zLSJE7bdYWc/sddefault.jpg",
       "https://i.ytimg.com/vi/SvB674EDlm0/sddefault.jpg",
-      "https://i.ytimg.com/vi/KKdl049zUR4/sddefault.jpg",
-      "https://i.ytimg.com/vi/BcDAaMxZFtQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/MMjemJBiA68/sddefault.jpg"
+      "https://i.ytimg.com/vi/wRmF2ECRz9k/sddefault.jpg",
+      "https://i.ytimg.com/vi/p7e58g48bMs/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e473",
@@ -17002,19 +17106,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 1409,
-    "thumbnail_url": "https://i.ytimg.com/vi/qdiucXnJAnk/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 27,
+    "total_duration_sec": 4507,
+    "thumbnail_url": "https://i.ytimg.com/vi/xpYEXCbIjGc/sddefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/qdiucXnJAnk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/R4WZ37AS9yY/sddefault.jpg",
-      "https://i.ytimg.com/vi/c7W7gB7vuR8/sddefault.jpg"
+      "https://i.ytimg.com/vi/xpYEXCbIjGc/sddefault.jpg",
+      "https://i.ytimg.com/vi/a8-2-6vBdpo/sddefault.jpg",
+      "https://i.ytimg.com/vi/c7W7gB7vuR8/sddefault.jpg",
+      "https://i.ytimg.com/vi/gNZ4yAwNX6U/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/qdiucXnJAnk/sddefault.jpg",
-      "https://i.ytimg.com/vi/R4WZ37AS9yY/hqdefault.jpg",
-      "https://i.ytimg.com/vi/c7W7gB7vuR8/hqdefault.jpg"
+      "https://i.ytimg.com/vi/xpYEXCbIjGc/hqdefault.jpg",
+      "https://i.ytimg.com/vi/a8-2-6vBdpo/hqdefault.jpg",
+      "https://i.ytimg.com/vi/c7W7gB7vuR8/hqdefault.jpg",
+      "https://i.ytimg.com/vi/gNZ4yAwNX6U/hqdefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e476",
@@ -17079,21 +17185,21 @@
       "intensity": "high_focus"
     },
     "playlist_id": "PLmoHGB_WydFEK2EZwXAnOSOLtm_vJmGlS",
-    "availability_status": "partial_available",
-    "total_original_parts": 4,
-    "total_duration_sec": 4200,
+    "availability_status": "segmented_only",
+    "total_original_parts": 32,
+    "total_duration_sec": 7338,
     "thumbnail_url": "https://i.ytimg.com/vi/BM2YceoHwa4/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/BM2YceoHwa4/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/sQMPAUIrOtI/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/MvFKghFlROQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/r2uWvaJwc7M/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/McYWdUvqMXk/sddefault.jpg",
+      "https://i.ytimg.com/vi/Q8n8NS1Ajsg/sddefault.jpg",
+      "https://i.ytimg.com/vi/YQJummADdQ4/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/BM2YceoHwa4/sddefault.jpg",
-      "https://i.ytimg.com/vi/sQMPAUIrOtI/sddefault.jpg",
-      "https://i.ytimg.com/vi/MvFKghFlROQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/r2uWvaJwc7M/sddefault.jpg"
+      "https://i.ytimg.com/vi/McYWdUvqMXk/hqdefault.jpg",
+      "https://i.ytimg.com/vi/Q8n8NS1Ajsg/hqdefault.jpg",
+      "https://i.ytimg.com/vi/YQJummADdQ4/hqdefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e479",
@@ -17158,18 +17264,18 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 17,
-    "total_duration_sec": 18133,
-    "thumbnail_url": "https://i.ytimg.com/vi/cV8srEt0-ms/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 26,
+    "total_duration_sec": 18475,
+    "thumbnail_url": "https://i.ytimg.com/vi/HwTzh5q7JFY/sddefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/cV8srEt0-ms/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/HwTzh5q7JFY/sddefault.jpg",
       "https://i.ytimg.com/vi/WnRwnRfItE8/maxresdefault.jpg",
       "https://i.ytimg.com/vi/UtwwJgmOOZM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/Ojgy33tQy8s/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/cV8srEt0-ms/sddefault.jpg",
+      "https://i.ytimg.com/vi/HwTzh5q7JFY/hqdefault.jpg",
       "https://i.ytimg.com/vi/WnRwnRfItE8/sddefault.jpg",
       "https://i.ytimg.com/vi/UtwwJgmOOZM/sddefault.jpg",
       "https://i.ytimg.com/vi/Ojgy33tQy8s/sddefault.jpg"
@@ -17229,15 +17335,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1428,
-    "thumbnail_url": "https://i.ytimg.com/vi/gSqjpj_k6rI/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 10,
+    "total_duration_sec": 1665,
+    "thumbnail_url": "https://i.ytimg.com/vi/G71vkduOHMg/sddefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/gSqjpj_k6rI/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/G71vkduOHMg/sddefault.jpg",
+      "https://i.ytimg.com/vi/wilM6b4n1D8/sddefault.jpg",
+      "https://i.ytimg.com/vi/rL9omJOasbc/sddefault.jpg",
+      "https://i.ytimg.com/vi/hh2CDICn0j0/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/gSqjpj_k6rI/sddefault.jpg"
+      "https://i.ytimg.com/vi/G71vkduOHMg/hqdefault.jpg",
+      "https://i.ytimg.com/vi/wilM6b4n1D8/hqdefault.jpg",
+      "https://i.ytimg.com/vi/rL9omJOasbc/hqdefault.jpg",
+      "https://i.ytimg.com/vi/hh2CDICn0j0/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e485",
@@ -17289,12 +17401,18 @@
       "intensity": "high_focus"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "full_available",
+    "total_original_parts": 2,
+    "total_duration_sec": 2436,
+    "thumbnail_url": "https://i.ytimg.com/vi/C70yMjw8QEo/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/C70yMjw8QEo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/bZbQbtC-hpA/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/C70yMjw8QEo/sddefault.jpg",
+      "https://i.ytimg.com/vi/bZbQbtC-hpA/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e491",
     "co_aired_special_ids": [
@@ -17350,12 +17468,22 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 18,
+    "total_duration_sec": 2261,
+    "thumbnail_url": "https://i.ytimg.com/vi/SrosBgUS6Sg/sddefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/SrosBgUS6Sg/sddefault.jpg",
+      "https://i.ytimg.com/vi/CNa7KPmJVCw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/5HUaaWvSLso/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/V2nkYTJejmQ/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/SrosBgUS6Sg/hqdefault.jpg",
+      "https://i.ytimg.com/vi/CNa7KPmJVCw/sddefault.jpg",
+      "https://i.ytimg.com/vi/5HUaaWvSLso/sddefault.jpg",
+      "https://i.ytimg.com/vi/V2nkYTJejmQ/sddefault.jpg"
+    ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e493",
     "co_aired_special_ids": [],
@@ -17622,18 +17750,18 @@
     "availability_status": "full_available",
     "total_original_parts": 9,
     "total_duration_sec": 9296,
-    "thumbnail_url": "https://i.ytimg.com/vi/_MnoMA_Y7C4/maxresdefault.jpg",
+    "thumbnail_url": "https://i.ytimg.com/vi/P54UY1MCoeo/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/_MnoMA_Y7C4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/P54UY1MCoeo/maxresdefault.jpg",
       "https://i.ytimg.com/vi/nu5zdz7wYw4/maxresdefault.jpg",
       "https://i.ytimg.com/vi/Y1v674UT2kI/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/P54UY1MCoeo/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/txVh2iu-BIo/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/_MnoMA_Y7C4/sddefault.jpg",
+      "https://i.ytimg.com/vi/P54UY1MCoeo/sddefault.jpg",
       "https://i.ytimg.com/vi/nu5zdz7wYw4/sddefault.jpg",
       "https://i.ytimg.com/vi/Y1v674UT2kI/sddefault.jpg",
-      "https://i.ytimg.com/vi/P54UY1MCoeo/sddefault.jpg"
+      "https://i.ytimg.com/vi/txVh2iu-BIo/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e503",
@@ -17695,18 +17823,20 @@
     },
     "playlist_id": "PLmoHGB_WydFEqJn6WAeTZ_UVXvcbRBjGM",
     "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 3977,
-    "thumbnail_url": "https://i.ytimg.com/vi/8WMK8ss9M3A/maxresdefault.jpg",
+    "total_original_parts": 14,
+    "total_duration_sec": 7129,
+    "thumbnail_url": "https://i.ytimg.com/vi/qwNx4MGpgF4/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/8WMK8ss9M3A/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/qwNx4MGpgF4/maxresdefault.jpg",
       "https://i.ytimg.com/vi/oRb8fWnsqY8/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/ceNi--UJeMQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/ceNi--UJeMQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/69nkDiLcH58/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/8WMK8ss9M3A/sddefault.jpg",
+      "https://i.ytimg.com/vi/qwNx4MGpgF4/sddefault.jpg",
       "https://i.ytimg.com/vi/oRb8fWnsqY8/sddefault.jpg",
-      "https://i.ytimg.com/vi/ceNi--UJeMQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/ceNi--UJeMQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/69nkDiLcH58/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e506",
@@ -18027,12 +18157,22 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 39,
+    "total_duration_sec": 4526,
+    "thumbnail_url": "https://i.ytimg.com/vi/GZkAhz9w02Q/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/GZkAhz9w02Q/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/U8JX-cruTgk/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/oRIVz1FO-aI/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/975pMyAUGVE/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/GZkAhz9w02Q/sddefault.jpg",
+      "https://i.ytimg.com/vi/U8JX-cruTgk/sddefault.jpg",
+      "https://i.ytimg.com/vi/oRIVz1FO-aI/sddefault.jpg",
+      "https://i.ytimg.com/vi/975pMyAUGVE/sddefault.jpg"
+    ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e517",
     "co_aired_special_ids": [],
@@ -18085,18 +18225,22 @@
       ],
       "intensity": "background_easy"
     },
-    "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 2,
-    "total_duration_sec": 2679,
-    "thumbnail_url": "https://i.ytimg.com/vi/WqgeWJmq3UE/maxresdefault.jpg",
+    "playlist_id": "PLmoHGB_WydFGKX9Qmj3aGqOVUY3WLM2ZO",
+    "availability_status": "segmented_only",
+    "total_original_parts": 28,
+    "total_duration_sec": 3306,
+    "thumbnail_url": "https://i.ytimg.com/vi/S3BwrQxAuY0/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/WqgeWJmq3UE/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/KHtnszLCQy8/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/S3BwrQxAuY0/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/AwdUx4HijnY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/fLv6u9AfZpY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/t7XiBJ4lOX0/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/WqgeWJmq3UE/sddefault.jpg",
-      "https://i.ytimg.com/vi/KHtnszLCQy8/sddefault.jpg"
+      "https://i.ytimg.com/vi/S3BwrQxAuY0/sddefault.jpg",
+      "https://i.ytimg.com/vi/AwdUx4HijnY/sddefault.jpg",
+      "https://i.ytimg.com/vi/fLv6u9AfZpY/sddefault.jpg",
+      "https://i.ytimg.com/vi/t7XiBJ4lOX0/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e521",
@@ -18150,12 +18294,22 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 14,
+    "total_duration_sec": 1783,
+    "thumbnail_url": "https://i.ytimg.com/vi/4o_wfhLZGyU/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/4o_wfhLZGyU/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/9ePzkhTY8Ac/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/CxgLLAosUoo/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/GI99FcRmetg/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/4o_wfhLZGyU/sddefault.jpg",
+      "https://i.ytimg.com/vi/9ePzkhTY8Ac/sddefault.jpg",
+      "https://i.ytimg.com/vi/CxgLLAosUoo/sddefault.jpg",
+      "https://i.ytimg.com/vi/GI99FcRmetg/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e523",
     "co_aired_special_ids": [
@@ -18213,19 +18367,21 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 2865,
-    "thumbnail_url": "https://i.ytimg.com/vi/YFErbFOzJr8/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 32,
+    "total_duration_sec": 5763,
+    "thumbnail_url": "https://i.ytimg.com/vi/tHj4N64YnmM/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/YFErbFOzJr8/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/tHj4N64YnmM/maxresdefault.jpg",
       "https://i.ytimg.com/vi/kxtHS2sABpA/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/pdQtjSAwkS4/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/-6Zjub7CH4k/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/Q0JKMcc_f7o/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/YFErbFOzJr8/sddefault.jpg",
+      "https://i.ytimg.com/vi/tHj4N64YnmM/sddefault.jpg",
       "https://i.ytimg.com/vi/kxtHS2sABpA/sddefault.jpg",
-      "https://i.ytimg.com/vi/pdQtjSAwkS4/sddefault.jpg"
+      "https://i.ytimg.com/vi/-6Zjub7CH4k/sddefault.jpg",
+      "https://i.ytimg.com/vi/Q0JKMcc_f7o/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e524",
@@ -18412,13 +18568,13 @@
     "thumbnail_url": "https://i.ytimg.com/vi/V_3uQCu_pxk/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/V_3uQCu_pxk/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/XpUPk25i2cU/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/m7lQxJJAa_A/maxresdefault.jpg",
       "https://i.ytimg.com/vi/hFT4GjBN8C0/maxresdefault.jpg",
       "https://i.ytimg.com/vi/lztxKfcrfwI/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/V_3uQCu_pxk/sddefault.jpg",
-      "https://i.ytimg.com/vi/XpUPk25i2cU/sddefault.jpg",
+      "https://i.ytimg.com/vi/m7lQxJJAa_A/sddefault.jpg",
       "https://i.ytimg.com/vi/hFT4GjBN8C0/sddefault.jpg",
       "https://i.ytimg.com/vi/lztxKfcrfwI/sddefault.jpg"
     ],
@@ -18671,16 +18827,20 @@
     },
     "playlist_id": null,
     "availability_status": "partial_available",
-    "total_original_parts": 2,
-    "total_duration_sec": 2862,
-    "thumbnail_url": "https://i.ytimg.com/vi/X4HyKaYaftU/maxresdefault.jpg",
+    "total_original_parts": 11,
+    "total_duration_sec": 2956,
+    "thumbnail_url": "https://i.ytimg.com/vi/Qw3ebbo5OcY/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/X4HyKaYaftU/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/cxi-i6as7YQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/Qw3ebbo5OcY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/cxi-i6as7YQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/qzTWcNXjmM8/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/82ysfykLjwI/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/X4HyKaYaftU/sddefault.jpg",
-      "https://i.ytimg.com/vi/cxi-i6as7YQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/Qw3ebbo5OcY/sddefault.jpg",
+      "https://i.ytimg.com/vi/cxi-i6as7YQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/qzTWcNXjmM8/sddefault.jpg",
+      "https://i.ytimg.com/vi/82ysfykLjwI/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e534",
@@ -18741,19 +18901,19 @@
     },
     "playlist_id": "PLmoHGB_WydFE01UrzXfuhit1PTZqGoUaH",
     "availability_status": "partial_available",
-    "total_original_parts": 4,
-    "total_duration_sec": 4777,
+    "total_original_parts": 22,
+    "total_duration_sec": 5818,
     "thumbnail_url": "https://i.ytimg.com/vi/u95CurothXQ/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/u95CurothXQ/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/NH8WP8OfvKI/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/IC3aI1dGt34/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/-6llQyIfT50/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/R7PxswJo8Xc/maxresdefault.jpg",
       "https://i.ytimg.com/vi/4o2kuNHO_NM/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/u95CurothXQ/sddefault.jpg",
-      "https://i.ytimg.com/vi/NH8WP8OfvKI/sddefault.jpg",
-      "https://i.ytimg.com/vi/IC3aI1dGt34/sddefault.jpg",
+      "https://i.ytimg.com/vi/-6llQyIfT50/sddefault.jpg",
+      "https://i.ytimg.com/vi/R7PxswJo8Xc/sddefault.jpg",
       "https://i.ytimg.com/vi/4o2kuNHO_NM/sddefault.jpg"
     ],
     "special_type": "multi_arc",
@@ -18869,12 +19029,22 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 11,
+    "total_duration_sec": 2804,
+    "thumbnail_url": "https://i.ytimg.com/vi/55F2niZw_38/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/55F2niZw_38/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/5PY3LaqkmrU/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/LEb2ydBvvd0/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/nPHYq3DOVbc/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/55F2niZw_38/sddefault.jpg",
+      "https://i.ytimg.com/vi/5PY3LaqkmrU/sddefault.jpg",
+      "https://i.ytimg.com/vi/LEb2ydBvvd0/sddefault.jpg",
+      "https://i.ytimg.com/vi/nPHYq3DOVbc/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e541",
     "co_aired_special_ids": [],
@@ -19138,14 +19308,14 @@
     "availability_status": "full_available",
     "total_original_parts": 2,
     "total_duration_sec": 2630,
-    "thumbnail_url": "https://i.ytimg.com/vi/bN7qGcMBcSg/maxresdefault.jpg",
+    "thumbnail_url": "https://i.ytimg.com/vi/-IGEPWqwIdQ/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/bN7qGcMBcSg/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/-IGEPWqwIdQ/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/-IGEPWqwIdQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/bN7qGcMBcSg/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/bN7qGcMBcSg/sddefault.jpg",
-      "https://i.ytimg.com/vi/-IGEPWqwIdQ/sddefault.jpg"
+      "https://i.ytimg.com/vi/-IGEPWqwIdQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/bN7qGcMBcSg/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e549",
@@ -19196,15 +19366,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1315,
-    "thumbnail_url": "https://i.ytimg.com/vi/85LbJ2PUV5o/maxresdefault.jpg",
+    "availability_status": "segmented_only",
+    "total_original_parts": 8,
+    "total_duration_sec": 1372,
+    "thumbnail_url": "https://i.ytimg.com/vi/MkSoN0DyOts/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/85LbJ2PUV5o/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/MkSoN0DyOts/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/-fQWmUysm3U/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/0yeoVfG6JtQ/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/mn-ucAaImWQ/sddefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/85LbJ2PUV5o/sddefault.jpg"
+      "https://i.ytimg.com/vi/MkSoN0DyOts/sddefault.jpg",
+      "https://i.ytimg.com/vi/-fQWmUysm3U/sddefault.jpg",
+      "https://i.ytimg.com/vi/0yeoVfG6JtQ/sddefault.jpg",
+      "https://i.ytimg.com/vi/mn-ucAaImWQ/hqdefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e550",
@@ -19258,19 +19434,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 3,
-    "total_duration_sec": 2826,
+    "availability_status": "full_available",
+    "total_original_parts": 4,
+    "total_duration_sec": 3754,
     "thumbnail_url": "https://i.ytimg.com/vi/1haD1XIOEL0/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/1haD1XIOEL0/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/NFO1P1pHotA/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/LYq8lJ8SPE4/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/pjUV7Sfpb_E/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/LYq8lJ8SPE4/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/NFO1P1pHotA/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/1haD1XIOEL0/sddefault.jpg",
-      "https://i.ytimg.com/vi/NFO1P1pHotA/sddefault.jpg",
-      "https://i.ytimg.com/vi/LYq8lJ8SPE4/sddefault.jpg"
+      "https://i.ytimg.com/vi/pjUV7Sfpb_E/sddefault.jpg",
+      "https://i.ytimg.com/vi/LYq8lJ8SPE4/sddefault.jpg",
+      "https://i.ytimg.com/vi/NFO1P1pHotA/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e551",
@@ -19323,15 +19501,17 @@
       "intensity": "background_easy"
     },
     "playlist_id": null,
-    "availability_status": "partial_available",
-    "total_original_parts": 1,
-    "total_duration_sec": 1262,
+    "availability_status": "full_available",
+    "total_original_parts": 2,
+    "total_duration_sec": 2647,
     "thumbnail_url": "https://i.ytimg.com/vi/J-T7AN0F4wA/maxresdefault.jpg",
     "preview_thumbnails": [
-      "https://i.ytimg.com/vi/J-T7AN0F4wA/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/J-T7AN0F4wA/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/kmSvPrzEnH8/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
-      "https://i.ytimg.com/vi/J-T7AN0F4wA/sddefault.jpg"
+      "https://i.ytimg.com/vi/J-T7AN0F4wA/sddefault.jpg",
+      "https://i.ytimg.com/vi/kmSvPrzEnH8/sddefault.jpg"
     ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e553",
@@ -19451,12 +19631,22 @@
       "intensity": "high_focus"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 10,
+    "total_duration_sec": 1744,
+    "thumbnail_url": "https://i.ytimg.com/vi/OMVBLlhFD7M/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/OMVBLlhFD7M/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/BdvSaF4w2bc/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/o60hojkp07o/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/b4cRbVRuNBo/maxresdefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/OMVBLlhFD7M/sddefault.jpg",
+      "https://i.ytimg.com/vi/BdvSaF4w2bc/sddefault.jpg",
+      "https://i.ytimg.com/vi/o60hojkp07o/sddefault.jpg",
+      "https://i.ytimg.com/vi/b4cRbVRuNBo/sddefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e556",
     "co_aired_special_ids": [],
@@ -19577,12 +19767,22 @@
       "intensity": "medium_engage"
     },
     "playlist_id": null,
-    "availability_status": "unavailable_on_youtube",
-    "total_original_parts": 0,
-    "total_duration_sec": 0,
-    "thumbnail_url": null,
-    "preview_thumbnails": [],
-    "preview_hq_thumbnails": [],
+    "availability_status": "segmented_only",
+    "total_original_parts": 10,
+    "total_duration_sec": 1763,
+    "thumbnail_url": "https://i.ytimg.com/vi/AeewBhRtHlY/maxresdefault.jpg",
+    "preview_thumbnails": [
+      "https://i.ytimg.com/vi/AeewBhRtHlY/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/9T8qZ7m0rEw/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/cM42v6Ca4aY/sddefault.jpg",
+      "https://i.ytimg.com/vi/FLO5SrTd2kk/sddefault.jpg"
+    ],
+    "preview_hq_thumbnails": [
+      "https://i.ytimg.com/vi/AeewBhRtHlY/sddefault.jpg",
+      "https://i.ytimg.com/vi/9T8qZ7m0rEw/sddefault.jpg",
+      "https://i.ytimg.com/vi/cM42v6Ca4aY/hqdefault.jpg",
+      "https://i.ytimg.com/vi/FLO5SrTd2kk/hqdefault.jpg"
+    ],
     "special_type": "single_classic",
     "entry_episode_id": "ic-s03-e559",
     "co_aired_special_ids": [],
@@ -19636,21 +19836,21 @@
       "intensity": "background_easy"
     },
     "playlist_id": "PLmoHGB_WydFEqdWh4Tn6OpTzjmy6RIx9J",
-    "availability_status": "partial_available",
-    "total_original_parts": 5,
-    "total_duration_sec": 4938,
+    "availability_status": "segmented_only",
+    "total_original_parts": 15,
+    "total_duration_sec": 6728,
     "thumbnail_url": "https://i.ytimg.com/vi/AMwL3KMFyYY/maxresdefault.jpg",
     "preview_thumbnails": [
       "https://i.ytimg.com/vi/AMwL3KMFyYY/maxresdefault.jpg",
       "https://i.ytimg.com/vi/DfFX2znqTEg/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/hq9qPn3ryPw/maxresdefault.jpg",
-      "https://i.ytimg.com/vi/ECoKkwD4IIA/maxresdefault.jpg"
+      "https://i.ytimg.com/vi/UWXXA8K3GOg/maxresdefault.jpg",
+      "https://i.ytimg.com/vi/hq9qPn3ryPw/maxresdefault.jpg"
     ],
     "preview_hq_thumbnails": [
       "https://i.ytimg.com/vi/AMwL3KMFyYY/sddefault.jpg",
       "https://i.ytimg.com/vi/DfFX2znqTEg/sddefault.jpg",
-      "https://i.ytimg.com/vi/hq9qPn3ryPw/sddefault.jpg",
-      "https://i.ytimg.com/vi/ECoKkwD4IIA/sddefault.jpg"
+      "https://i.ytimg.com/vi/UWXXA8K3GOg/sddefault.jpg",
+      "https://i.ytimg.com/vi/hq9qPn3ryPw/sddefault.jpg"
     ],
     "special_type": "multi_arc",
     "entry_episode_id": "ic-s03-e560",

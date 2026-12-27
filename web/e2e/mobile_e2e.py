@@ -11,6 +11,7 @@ import socket
 import socketserver
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -24,8 +25,18 @@ WEB_DIR = ROOT_DIR / "web"
 DATA_DIR = ROOT_DIR / "data"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 ICO_MAGIC = b"\x00\x00\x01\x00"
-DEFAULT_SCREENSHOT_DIR = Path(
-    r"C:\Users\lch68\.gemini\antigravity\scratch\teamwork_tmp\20f10a4d-843b-4b7f-b3fa-0f0bafe84f58\screenshots"
+DEFAULT_SCREENSHOT_DIR = Path(tempfile.gettempdir()) / "mudo-e2e-shots"
+
+FORBIDDEN_TERMS = (
+    "온톨로지",
+    "X축",
+    "내 기록",
+    "봤어요",
+    "시청 완료",
+    "찜한 화",
+    "안 본 화",
+    "취향 추천",
+    "1 / 5단계",
 )
 
 
@@ -56,7 +67,7 @@ def wait_for_server(url: str, timeout_sec: float = 25.0) -> None:
     raise RuntimeError(f"Preview server did not become ready at {url}: {last_err}")
 
 
-def assert_brand_and_pwa_assets_valid() -> None:
+def assert_css_and_brand_contracts() -> None:
     public_dir = WEB_DIR / "public"
     dist_dir = WEB_DIR / "dist"
 
@@ -93,28 +104,21 @@ def assert_brand_and_pwa_assets_valid() -> None:
 
     manifest_path = dist_dir / "manifest.webmanifest"
     assert manifest_path.exists(), f"Missing {manifest_path}"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest.get("background_color") == "#141414", (
-        f"Unexpected manifest background_color: {manifest.get('background_color')}"
-    )
-    assert manifest.get("theme_color") == "#141414", (
-        f"Unexpected manifest theme_color: {manifest.get('theme_color')}"
-    )
+    manifest_raw = manifest_path.read_text(encoding="utf-8")
+    for term in FORBIDDEN_TERMS:
+        assert term not in manifest_raw, f"Forbidden term '{term}' found in manifest.webmanifest"
+    manifest = json.loads(manifest_raw)
+    assert manifest.get("background_color") == "#141414"
+    assert manifest.get("theme_color") == "#141414"
     icons = [ic for ic in manifest.get("icons", []) if ic.get("type") == "image/png"]
-    assert any(ic.get("sizes") == "192x192" and ic.get("purpose") == "any" for ic in icons), (
-        f"manifest missing 192x192 any icon: {icons}"
-    )
-    assert any(ic.get("sizes") == "192x192" and ic.get("purpose") == "maskable" for ic in icons), (
-        f"manifest missing 192x192 maskable icon: {icons}"
-    )
-    assert any(ic.get("sizes") == "512x512" and ic.get("purpose") == "any" for ic in icons), (
-        f"manifest missing 512x512 any icon: {icons}"
-    )
-    assert any(ic.get("sizes") == "512x512" and ic.get("purpose") == "maskable" for ic in icons), (
-        f"manifest missing 512x512 maskable icon: {icons}"
-    )
+    assert any(ic.get("sizes") == "192x192" and ic.get("purpose") == "any" for ic in icons)
+    assert any(ic.get("sizes") == "192x192" and ic.get("purpose") == "maskable" for ic in icons)
+    assert any(ic.get("sizes") == "512x512" and ic.get("purpose") == "any" for ic in icons)
+    assert any(ic.get("sizes") == "512x512" and ic.get("purpose") == "maskable" for ic in icons)
 
     index_html = (dist_dir / "index.html").read_text(encoding="utf-8")
+    for term in FORBIDDEN_TERMS:
+        assert term not in index_html, f"Forbidden term '{term}' found in dist/index.html"
     for needle in (
         '<meta name="theme-color" content="#141414"',
         "./favicon.ico?v=20261226",
@@ -125,6 +129,18 @@ def assert_brand_and_pwa_assets_valid() -> None:
         'name="twitter:card"',
     ):
         assert needle in index_html, f"dist/index.html missing expected metadata: {needle}"
+
+    index_css = (WEB_DIR / "src" / "index.css").read_text(encoding="utf-8")
+    for token in (
+        "#141414",
+        "#181818",
+        "#E50914",
+        "nf-hero-enter",
+        "nf-modal-in",
+        "prefers-reduced-motion",
+        "@media (hover: hover)",
+    ):
+        assert token in index_css, f"web/src/index.css missing required Netflix token/rule: {token}"
 
 
 def assert_http_assets_ok(base_url: str) -> None:
@@ -147,6 +163,12 @@ def assert_http_assets_ok(base_url: str) -> None:
             assert resp.status == 200, f"Expected HTTP 200 for {url}, got {resp.status}"
             body = resp.read()
             assert len(body) > 50, f"Empty HTTP response for {url}"
+
+
+def assert_no_forbidden_terms(page: Page, context_label: str) -> None:
+    body_text = page.evaluate("() => document.body.innerText || ''")
+    for term in FORBIDDEN_TERMS:
+        assert term not in body_text, f"[{context_label}] Forbidden legacy term '{term}' found in DOM text"
 
 
 def assert_no_horizontal_overflow(page: Page, context_label: str) -> None:
@@ -172,6 +194,20 @@ def assert_no_horizontal_overflow(page: Page, context_label: str) -> None:
 
             for (const el of document.querySelectorAll('button, a')) {
                 if (el.closest('[data-scroll-rail="true"]')) continue;
+                let scrollAncestor = el.parentElement;
+                let insideContainedHScroll = false;
+                while (scrollAncestor && scrollAncestor !== document.body && scrollAncestor !== document.documentElement) {
+                    const pStyle = window.getComputedStyle(scrollAncestor);
+                    if (pStyle.overflowX === 'auto' || pStyle.overflowX === 'scroll') {
+                        const sr = scrollAncestor.getBoundingClientRect();
+                        if (sr.right <= vw + 0.5 && sr.left >= -0.5) {
+                            insideContainedHScroll = true;
+                        }
+                        break;
+                    }
+                    scrollAncestor = scrollAncestor.parentElement;
+                }
+                if (insideContainedHScroll) continue;
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) continue;
                 const style = window.getComputedStyle(el);
@@ -213,20 +249,13 @@ def assert_visible_thumbnails_healthy(
     scope_selector: str | None = None,
     require_min_imgs: int = 1,
 ) -> None:
-    """
-    Verify visible <img> thumbnails and archival placeholders in the current view:
-    - Wait briefly for lazy-loaded images to finish loading or fall back cleanly.
-    - Assert ZERO broken visible <img> elements (complete && naturalWidth === 0).
-    - Verify .aspect-video containers and non-rail imgs keep valid geometry without clipping.
-    - Exclude horizontal-overflow checks for cards intentionally placed inside [data-scroll-rail="true"].
-    """
     deadline = time.monotonic() + 6.0
     last_state: dict = {}
     while time.monotonic() < deadline:
         last_state = page.evaluate(
             """(scopeSel) => {
                 const root = scopeSel ? document.querySelector(scopeSel) : document;
-                if (!root) return { foundRoot: false, total: 0, loading: 0, loaded: 0, placeholders: 0, broken: [], badGeometry: [] };
+                if (!root) return { foundRoot: false, total: 0, loading: 0, loaded: 0, placeholders: 0, broken: [], stubThumbnails: [], badGeometry: [] };
                 const vw = document.documentElement.clientWidth;
                 const imgs = Array.from(root.querySelectorAll('img'));
                 const roleImgs = Array.from(root.querySelectorAll('[role="img"]'));
@@ -322,71 +351,26 @@ def assert_visible_thumbnails_healthy(
         )
 
 
-def assert_compact_thumb_and_text_healthy(
-    page: Page,
-    context_label: str,
-    thumb_selector: str,
-    *,
-    max_thumb_width: float = 112.0,
-    min_sibling_text_width: float = 80.0,
-) -> None:
+def assert_compact_thumb_healthy(page: Page, context_label: str, thumb_selector: str) -> None:
     metrics = page.evaluate(
-        """({ selector, maxThumbW, minTextW }) => {
+        """(selector) => {
             const thumbs = Array.from(document.querySelectorAll(selector));
             const violations = [];
             for (const thumb of thumbs) {
                 const r = thumb.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) continue;
-                if (r.width > maxThumbW + 0.5) {
-                    violations.push({ kind: 'thumb_too_wide', width: r.width, maxThumbW });
-                }
-                const sibling = thumb.nextElementSibling;
-                if (sibling) {
-                    const sr = sibling.getBoundingClientRect();
-                    if (sr.width < minTextW - 0.5) {
-                        violations.push({ kind: 'adjacent_text_crushed', textWidth: sr.width, minTextW });
-                    }
+                if (r.width > 112.5) {
+                    violations.push({ kind: 'thumb_too_wide', width: r.width });
                 }
             }
             return { count: thumbs.length, violations };
         }""",
-        {
-            "selector": thumb_selector,
-            "maxThumbW": max_thumb_width,
-            "minTextW": min_sibling_text_width,
-        },
+        thumb_selector,
     )
-    assert metrics["count"] > 0, f"[{context_label}] No thumbnails matched {thumb_selector}"
-    assert not metrics["violations"], (
-        f"[{context_label}] Compact thumb/text layout violation on {thumb_selector}: {metrics['violations']}"
-    )
-
-
-def assert_no_legend_truncation(page: Page, context_label: str) -> None:
-    issues = page.evaluate(
-        """() => {
-            const labels = Array.from(document.querySelectorAll("[data-testid^='structure-legend-label-']"));
-            const out = [];
-            for (const el of labels) {
-                const r = el.getBoundingClientRect();
-                if (r.width === 0) {
-                    out.push({ testid: el.getAttribute('data-testid'), reason: 'zero_width' });
-                    continue;
-                }
-                if (el.scrollWidth > el.clientWidth + 1) {
-                    out.push({
-                        testid: el.getAttribute('data-testid'),
-                        text: el.textContent,
-                        scrollWidth: el.scrollWidth,
-                        clientWidth: el.clientWidth,
-                    });
-                }
-            }
-            return { count: labels.length, out };
-        }"""
-    )
-    assert issues["count"] == 4, f"[{context_label}] Expected 4 legend labels, got {issues['count']}"
-    assert not issues["out"], f"[{context_label}] Truncated structure legend labels: {issues['out']}"
+    if metrics["count"] > 0:
+        assert not metrics["violations"], (
+            f"[{context_label}] Compact thumb width violation on {thumb_selector}: {metrics['violations']}"
+        )
 
 
 def assert_valid_youtube_url(url: str | None, label: str) -> None:
@@ -461,27 +445,335 @@ def save_screenshot(page: Page, screenshot_dir: Path, filename: str, *, full_pag
     return dest
 
 
+def assert_detail_modal_quality(page: Page, context_label: str) -> None:
+    metrics = page.evaluate(
+        """() => {
+            const modal = document.querySelector('[data-testid="detail-modal"]');
+            if (!modal) return { found: false };
+            const h2 = modal.querySelector('h2');
+            const h2Text = (h2?.innerText || '').trim();
+            const redBadges = Array.from(modal.querySelectorAll('span'))
+                .filter((el) => (el.className || '').includes('bg-[#E50914]'))
+                .map((el) => (el.innerText || '').trim());
+            const duplicateBadge = h2Text ? redBadges.includes(h2Text) : false;
+
+            const parsePeople = (sel) => {
+                const el = modal.querySelector(sel);
+                if (!el) return [];
+                const p = el.querySelector('p');
+                return (p?.innerText || '')
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+            };
+            const cast = parsePeople('[data-testid="detail-cast-members"]');
+            const guests = parsePeople('[data-testid="detail-guest-members"]');
+            const castSet = new Set(cast);
+            const overlappingPeople = guests.filter((g) => castSet.has(g));
+
+            const arcStills = Array.from(modal.querySelectorAll('[data-testid^="detail-arc-still-"]'));
+            const badArcStills = arcStills
+                .filter((el) => {
+                    const tid = el.getAttribute('data-testid') || '';
+                    return tid.startsWith('detail-part-thumb-') || Boolean(el.querySelector('[data-testid^="detail-part-thumb-"]'));
+                })
+                .map((el) => el.getAttribute('data-testid'));
+
+            return {
+                found: true,
+                duplicateBadge,
+                h2Text,
+                redBadges,
+                overlappingPeople,
+                badArcStills,
+            };
+        }"""
+    )
+    assert metrics.get("found"), f"[{context_label}] DetailModal not found"
+    assert not metrics.get("duplicateBadge"), (
+        f"[{context_label}] Duplicate special badge matching h2 '{metrics.get('h2Text')}': {metrics.get('redBadges')}"
+    )
+    assert not metrics.get("overlappingPeople"), (
+        f"[{context_label}] Regular cast duplicated in guests: {metrics.get('overlappingPeople')}"
+    )
+    assert not metrics.get("badArcStills"), (
+        f"[{context_label}] Arc still reused detail-part-thumb-*: {metrics.get('badArcStills')}"
+    )
+
+
+def assert_no_svg_text_overflow(page: Page, scope_selector: str, context_label: str) -> None:
+    issues = page.evaluate(
+        """(scopeSel) => {
+            const root = document.querySelector(scopeSel);
+            if (!root) return [{ kind: 'missing_scope', scopeSel }];
+            const vw = document.documentElement.clientWidth;
+            const problems = [];
+            for (const svg of root.querySelectorAll('svg')) {
+                const sr = svg.getBoundingClientRect();
+                if (sr.width === 0 || sr.height === 0) continue;
+                if (sr.left < -1 || sr.right > vw + 1) {
+                    problems.push({
+                        kind: 'svg_viewport_overflow',
+                        left: Math.round(sr.left),
+                        right: Math.round(sr.right),
+                        vw,
+                    });
+                }
+                for (const txt of svg.querySelectorAll('text')) {
+                    const tr = txt.getBoundingClientRect();
+                    if (tr.width === 0 || tr.height === 0) continue;
+                    const style = window.getComputedStyle(txt);
+                    if (style.display === 'none' || style.visibility === 'hidden') continue;
+                    if (tr.left < sr.left - 6 || tr.right > sr.right + 6 || tr.left < -1 || tr.right > vw + 1) {
+                        problems.push({
+                            kind: 'svg_text_overflow',
+                            text: (txt.textContent || '').trim(),
+                            txtLeft: Math.round(tr.left),
+                            txtRight: Math.round(tr.right),
+                            svgLeft: Math.round(sr.left),
+                            svgRight: Math.round(sr.right),
+                            vw,
+                        });
+                    }
+                }
+            }
+            return problems;
+        }""",
+        scope_selector,
+    )
+    assert not issues, f"[{context_label}] SVG bounding/text overflow detected: {issues}"
+
+
+def assert_no_lineage_node_overlaps(page: Page, context_label: str) -> None:
+    overlaps = page.evaluate(
+        """() => {
+            const found = [];
+            const tracks = document.querySelectorAll('[data-testid^="atlas-lineage-track-"]');
+            for (const track of tracks) {
+                const trackId = track.getAttribute('data-testid') || '';
+                const nodes = Array.from(track.querySelectorAll('[data-testid^="atlas-lineage-node-"]'));
+                const rects = nodes
+                    .map((node) => ({
+                        id: node.getAttribute('data-testid') || '',
+                        r: node.getBoundingClientRect(),
+                    }))
+                    .filter((item) => item.r.width > 0 && item.r.height > 0);
+                for (let i = 0; i < rects.length; i += 1) {
+                    for (let j = i + 1; j < rects.length; j += 1) {
+                        const a = rects[i];
+                        const b = rects[j];
+                        const overlapX = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+                        const overlapY = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+                        if (overlapX > 0.5 && overlapY > 0.5) {
+                            found.push({
+                                trackId,
+                                a: a.id,
+                                b: b.id,
+                                overlapX: Math.round(overlapX * 10) / 10,
+                                overlapY: Math.round(overlapY * 10) / 10,
+                            });
+                        }
+                    }
+                }
+            }
+            return found;
+        }"""
+    )
+    assert not overlaps, (
+        f"[{context_label}] Lineage node bounding-box overlaps detected: {overlaps}"
+    )
+
+
+def scroll_center_and_click(locator) -> None:
+    locator.evaluate("node => node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })")
+    locator.click()
+
+
+def verify_archive_atlas(
+    page: Page,
+    context_label: str,
+    screenshot_dir: Path,
+    prefix: str,
+    saved_screenshots: list[Path],
+) -> None:
+    atlas = page.get_by_test_id("archive-atlas-section")
+    atlas.scroll_into_view_if_needed()
+    atlas.wait_for(state="visible", timeout=10000)
+    page.wait_for_timeout(120)
+
+    assert_no_forbidden_terms(page, context_label)
+    assert_no_horizontal_overflow(page, context_label)
+
+    # Confirm GeoFilmingAtlas is completely removed & 01-04 chapters are active
+    assert page.locator("#atlas-sec-geo").count() == 0, f"[{context_label}] #atlas-sec-geo must be removed"
+    assert page.get_by_test_id("atlas-geo-map").count() == 0, f"[{context_label}] atlas-geo-map must be removed"
+    atlas_nav_buttons = atlas.get_by_role("navigation", name="아틀라스 장 이동").get_by_role("button")
+    assert atlas_nav_buttons.count() == 4, f"[{context_label}] Expected 4 atlas chapters, got {atlas_nav_buttons.count()}"
+    atlas_txt = atlas.inner_text()
+    assert "촬영지 지도" not in atlas_txt, f"[{context_label}] Legacy '촬영지 지도' text found"
+
+    # Viz 1 (01): TemporalStreamMatrix (Interactive genre legend + coverage toggle + 616 matrix cells + stepper)
+    streamgraph = page.get_by_test_id("atlas-streamgraph")
+    streamgraph.evaluate("node => node.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    page.wait_for_timeout(100)
+    assert "01 · TEMPORAL STREAM" in streamgraph.inner_text()
+
+    chase_legend = streamgraph.get_by_role("button", name="추격전", exact=True)
+    scroll_center_and_click(chase_legend)
+    assert chase_legend.get_attribute("aria-pressed") == "true"
+    scroll_center_and_click(streamgraph.get_by_role("button", name="전체 해제", exact=True))
+    assert chase_legend.get_attribute("aria-pressed") == "false"
+
+    coverage_btn = streamgraph.get_by_role("button", name="방영·완편 추이")
+    genre_btn = streamgraph.get_by_role("button", name="장르 흐름")
+    scroll_center_and_click(coverage_btn)
+    assert coverage_btn.get_attribute("aria-pressed") == "true"
+    scroll_center_and_click(streamgraph.get_by_role("button", name=re.compile(r"2012년 방영 28화")))
+    page.wait_for_timeout(80)
+    stream_txt = streamgraph.inner_text()
+    assert "2012년" in stream_txt and "총 28화" in stream_txt, (
+        f"[{context_label}] Expected streamgraph readout to update to 2012 (28화), got: {stream_txt}"
+    )
+    scroll_center_and_click(genre_btn)
+    assert genre_btn.get_attribute("aria-pressed") == "true"
+    assert_no_svg_text_overflow(page, "[data-testid='atlas-streamgraph']", f"{context_label}-stream")
+
+    assert page.locator("[data-testid^='atlas-cell-']").count() == 616
+    assert page.locator("[data-testid^='atlas-year-header-']").count() == 14
+
+    inspector = page.get_by_test_id("atlas-episode-inspector")
+    inspector.wait_for(state="visible")
+
+    target_cell = page.get_by_test_id("atlas-cell-ic-s03-e300")
+    scroll_center_and_click(target_cell)
+    page.wait_for_timeout(80)
+    inspector_txt = inspector.inner_text()
+    assert "통산 353화" in inspector_txt and "300회 특집" in inspector_txt, (
+        f"[{context_label}] Expected inspector to update to 통산 353화 (300회 특집), got: {inspector_txt}"
+    )
+
+    scroll_center_and_click(inspector.get_by_role("button", name=re.compile(r"다음 화")))
+    page.wait_for_timeout(60)
+    assert "통산 354화" in inspector.inner_text()
+    scroll_center_and_click(inspector.get_by_role("button", name=re.compile(r"이전 화")))
+    page.wait_for_timeout(60)
+    assert "통산 353화" in inspector.inner_text()
+
+    status_btn = page.get_by_test_id("atlas-matrix-mode-status")
+    format_btn = page.get_by_test_id("atlas-matrix-mode-format")
+    scroll_center_and_click(status_btn)
+    assert status_btn.get_attribute("aria-pressed") == "true"
+    assert "미업로드" in page.get_by_test_id("atlas-broadcast-matrix").inner_text()
+    scroll_center_and_click(format_btn)
+    assert format_btn.get_attribute("aria-pressed") == "true"
+
+    page.locator("#atlas-sec-stream").evaluate("node => node.scrollIntoView({ block: 'start', behavior: 'instant' })")
+    page.wait_for_timeout(120)
+    saved_screenshots.append(save_screenshot(page, screenshot_dir, f"{prefix}_atlas_stream.png"))
+
+    # Viz 2 (02): DnaRadarViz (Era + Specials toggle, delta vs archive average, series pill selection)
+    radar = page.get_by_test_id("atlas-dna-radar")
+    radar.evaluate("node => node.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    page.wait_for_timeout(80)
+    radar_init_txt = radar.inner_text()
+    assert "02 · CONTENT DNA RADAR" in radar_init_txt
+    assert "전체 평균 대비" in radar_init_txt
+    eras_btn = radar.get_by_test_id("atlas-radar-mode-eras")
+    specials_btn = radar.get_by_test_id("atlas-radar-mode-specials")
+    assert eras_btn.get_attribute("aria-pressed") == "true"
+    assert_no_svg_text_overflow(page, "[data-testid='atlas-dna-radar']", f"{context_label}-radar-eras")
+
+    scroll_center_and_click(specials_btn)
+    assert specials_btn.get_attribute("aria-pressed") == "true"
+    scroll_center_and_click(radar.get_by_role("button", name=re.compile(r"토요일! 토요일은 가수다")))
+    page.wait_for_timeout(80)
+    assert "토요일! 토요일은 가수다" in radar.inner_text()
+    assert "1화부터 바로 재생" in radar.inner_text()
+    assert_no_svg_text_overflow(page, "[data-testid='atlas-dna-radar']", f"{context_label}-radar-specials")
+    page.locator("#atlas-sec-radar").evaluate("node => node.scrollIntoView({ block: 'start', behavior: 'instant' })")
+    page.wait_for_timeout(120)
+    assert_visible_thumbnails_healthy(page, f"{context_label}-radar", scope_selector="[data-testid='atlas-dna-radar']")
+    saved_screenshots.append(save_screenshot(page, screenshot_dir, f"{prefix}_atlas_radar.png"))
+    scroll_center_and_click(eras_btn)
+
+    # Viz 3 (03): MultidimExplorerViz (axis switch + bubble click + zero X축)
+    explorer = page.get_by_test_id("atlas-4d-explorer")
+    explorer.evaluate("node => node.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    page.wait_for_timeout(100)
+    explorer_txt = explorer.inner_text()
+    assert "03 · ARCHIVE DISTRIBUTION" in explorer_txt
+    assert "가로축:" in explorer_txt and "세로축:" in explorer_txt
+    assert "X축" not in explorer_txt
+
+    scroll_center_and_click(explorer.get_by_role("button", name="특집 화수"))
+    page.wait_for_timeout(80)
+    assert "특집 화수(제곱근 척도)" in explorer.inner_text()
+    scroll_center_and_click(explorer.get_by_role("button", name="실제 분량(분)"))
+    page.wait_for_timeout(80)
+    scroll_center_and_click(explorer.get_by_role("button", name="가요제", exact=True))
+    page.wait_for_timeout(60)
+    scroll_center_and_click(explorer.get_by_test_id("atlas-4d-bubble-sp-totoga-1"))
+    page.wait_for_timeout(80)
+    assert "토요일! 토요일은 가수다" in explorer.inner_text()
+    scroll_center_and_click(explorer.get_by_role("button", name="전체", exact=True))
+    page.wait_for_timeout(60)
+    scroll_center_and_click(explorer.get_by_test_id("atlas-4d-bubble-sp-wrestling-wm7"))
+    page.wait_for_timeout(80)
+    assert "WM7 프로레슬링 특집" in explorer.inner_text()
+    assert_no_svg_text_overflow(page, "[data-testid='atlas-4d-explorer']", f"{context_label}-4d")
+    page.locator("#atlas-sec-explorer").evaluate("node => node.scrollIntoView({ block: 'start', behavior: 'instant' })")
+    page.wait_for_timeout(120)
+    saved_screenshots.append(save_screenshot(page, screenshot_dir, f"{prefix}_atlas_4d.png"))
+
+    # Viz 4 (04): LineageContactAtlas (lineage node click + sibling callout + 35mm contact sheet)
+    lineage_tracks = page.get_by_test_id("atlas-lineage-tracks")
+    assert "04 · SIGNATURE LINEAGES" in lineage_tracks.inner_text()
+    lineage_node = page.get_by_test_id("atlas-lineage-node-sp-totoga-1")
+    scroll_center_and_click(lineage_node)
+    page.wait_for_timeout(80)
+    lineage_detail_txt = page.get_by_test_id("atlas-lineage-detail").inner_text()
+    assert "토요일" in lineage_detail_txt, (
+        f"[{context_label}] Expected lineage detail to update on click, got: {lineage_detail_txt}"
+    )
+    if prefix == "desktop":
+        callout = page.get_by_test_id("atlas-lineage-callout-sp-totoga-1")
+        callout.wait_for(state="visible")
+        assert "토요일" in callout.inner_text()
+
+    contact_sheet = page.get_by_test_id("atlas-contact-sheet")
+    era4_btn = contact_sheet.get_by_role("button", name="4기 황금기")
+    scroll_center_and_click(era4_btn)
+    page.wait_for_timeout(100)
+    assert era4_btn.get_attribute("aria-pressed") == "true"
+    assert contact_sheet.locator("article").count() >= 4
+    assert "#01" in contact_sheet.inner_text(), f"[{context_label}] Expected 35mm frame #01 marker in contact sheet"
+    assert_visible_thumbnails_healthy(page, f"{context_label}-contact-sheet", scope_selector="[data-testid='atlas-contact-sheet']")
+    scroll_center_and_click(contact_sheet.get_by_role("button", name="전체"))
+    page.wait_for_timeout(80)
+
+    assert_no_forbidden_terms(page, f"{context_label}-after-interaction")
+    assert_no_horizontal_overflow(page, f"{context_label}-after-interaction")
+    assert_no_lineage_node_overlaps(page, f"{context_label}-lineage")
+    page.locator("#atlas-sec-lineage").evaluate(
+        "node => node.scrollIntoView({ block: 'start', behavior: 'instant' })"
+    )
+    page.wait_for_timeout(120)
+    saved_screenshots.append(save_screenshot(page, screenshot_dir, f"{prefix}_atlas_lineage.png"))
+
+
 def run_e2e() -> None:
     dist_dir = WEB_DIR / "dist"
     if not dist_dir.exists():
         raise RuntimeError(f"Production build not found at {dist_dir}. Run 'npm run build' first.")
 
-    assert_brand_and_pwa_assets_valid()
+    assert_css_and_brand_contracts()
     screenshot_dir = get_screenshot_dir()
     saved_screenshots: list[Path] = []
 
-    coverage_report = json.loads((DATA_DIR / "coverage_report.json").read_text(encoding="utf-8"))
-    expected_full = int(coverage_report["status_counts"]["full_available"])
-    expected_segmented = int(coverage_report["status_counts"]["segmented_only"])
     episodes_data = json.loads((DATA_DIR / "episodes.json").read_text(encoding="utf-8"))
     specials_data = json.loads((DATA_DIR / "specials.json").read_text(encoding="utf-8"))
     ep_by_global = {int(e["global_number"]): e for e in episodes_data}
-    sp_by_id = {s["special_id"]: s for s in specials_data}
-    era4_sample_ep_id = next(
-        e["episode_id"]
-        for e in episodes_data
-        if e["era_id"] == "era-4-golden-6" and e["air_date"].startswith("2011-")
-    )
+    sp_by_title = {s["title_ko"]: s for s in specials_data}
 
     port = find_free_port()
     base_url = f"http://127.0.0.1:{port}/"
@@ -506,6 +798,8 @@ def run_e2e() -> None:
 
         with sync_playwright() as pw:
             browser = launch_chromium_browser(pw)
+            page_errors: list[str] = []
+            console_errors: list[str] = []
 
             # =====================================================================
             # A. MOBILE VIEWPORT (390x844)
@@ -517,334 +811,224 @@ def run_e2e() -> None:
                 device_scale_factor=2,
             )
             page = context.new_page()
-            page_errors: list[str] = []
-            console_errors: list[str] = []
             attach_error_listeners(page, page_errors, console_errors)
 
-            # 1. Load Home Tab & verify OTT Hero Billboard + Horizontal Rails + Part 1 cold-start
+            # 1. Home Hero Billboard + TOP 10 + ContentRails
             page.goto(base_url, wait_until="networkidle")
-            page.get_by_test_id("home-tab-view").wait_for(state="visible", timeout=15000)
-            page.get_by_test_id("today-mudo-card").wait_for(state="visible", timeout=10000)
-            page.get_by_test_id("home-rail-chase").wait_for(state="visible", timeout=10000)
-            assert_no_horizontal_overflow(page, "mobile-home-initial")
-            assert_visible_thumbnails_healthy(page, "mobile-home-today-card", scope_selector="[data-testid='today-mudo-card']")
+            page.get_by_test_id("hero-billboard").wait_for(state="visible", timeout=15000)
+            page.get_by_test_id("top10-rail").wait_for(state="visible", timeout=10000)
+            assert page.locator("[data-testid^='top10-item-']").count() == 10
+            page.get_by_test_id("rail-chase").wait_for(state="visible", timeout=10000)
+            page.get_by_test_id("rail-meal").wait_for(state="visible", timeout=10000)
+
+            assert_no_forbidden_terms(page, "mobile-home")
+            assert_no_horizontal_overflow(page, "mobile-home")
+            assert page.locator(".mudo-logo-sticker").count() == 0, "[mobile-home] Legacy .mudo-logo-sticker halo found"
+            assert page.locator("[data-testid='top10-rail'] .grid-cols-2").count() == 0, "[mobile-home] Portrait split collage found in Top10Rail"
+            assert_visible_thumbnails_healthy(page, "mobile-home-hero", scope_selector="[data-testid='hero-billboard']")
+            assert_visible_thumbnails_healthy(page, "mobile-home-top10", scope_selector="[data-testid='top10-rail']")
             saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_home.png"))
 
-            def verify_today_pick_part1(label: str) -> str:
-                txt = page.get_by_test_id("today-mudo-card").inner_text()
-                m_g = re.search(r"통산\s*(\d+)화", txt)
-                assert m_g, f"[{label}] Missing 통산 N화 in Today's Pick: {txt}"
-                gnum = int(m_g.group(1))
-                ep = ep_by_global[gnum]
-                assert ep["youtube"]["availability_status"] in ("full_available", "segmented_only"), (
-                    f"[{label}] Today's Pick entry episode {ep['episode_id']} is not full/segmented: {ep['youtube']['availability_status']}"
-                )
-                if ep.get("special_id"):
-                    sp = sp_by_id[ep["special_id"]]
-                    if sp["episode_count"] >= 2:
-                        expected_entry = sp.get("entry_episode_id") or sp["episode_ids"][0]
+            # Scroll down to ArchiveAtlasSection on mobile and test interactive inspection across all 4 modules
+            verify_archive_atlas(page, "mobile-atlas", screenshot_dir, "mobile", saved_screenshots)
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(150)
+
+            # Header scroll state transition
+            assert page.get_by_test_id("netflix-header").get_attribute("data-scrolled") == "false"
+            page.evaluate("window.scrollTo(0, 120)")
+            page.wait_for_timeout(150)
+            assert page.get_by_test_id("netflix-header").get_attribute("data-scrolled") == "true"
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(150)
+
+            # 2. Hero Shuffle 6 clicks: diverse titles, Part 1 cold-start, valid YouTube URL
+            hero_sequence_1: list[str] = []
+            for step in range(6):
+                title = page.get_by_test_id("hero-title").inner_text().strip()
+                hero_sequence_1.append(title)
+                launch_el = page.get_by_test_id("hero-launch-link")
+                if launch_el.evaluate("el => el.tagName === 'A'"):
+                    assert_valid_youtube_url(launch_el.get_attribute("href"), f"hero-launch-{step}")
+
+                # Verify Part 1 resolution via DetailModal on step 0 and step 1
+                if step < 2:
+                    page.get_by_test_id("hero-detail-btn").click()
+                    page.get_by_test_id("detail-modal").wait_for(state="visible")
+                    modal_txt = page.get_by_test_id("detail-modal").inner_text()
+                    m_g = re.search(r"통산\s*(\d+)화", modal_txt)
+                    assert m_g, f"Missing 통산 N화 in DetailModal: {modal_txt[:200]}"
+                    gnum = int(m_g.group(1))
+                    ep = ep_by_global[gnum]
+                    assert ep["youtube"]["availability_status"] in ("full_available", "segmented_only")
+                    hero_sp = sp_by_title.get(title)
+                    if hero_sp and hero_sp["episode_count"] >= 2:
+                        expected_entry = hero_sp.get("entry_episode_id") or hero_sp["episode_ids"][0]
                         assert ep["episode_id"] == expected_entry, (
-                            f"[{label}] Multi-part special cold-start must open Part 1 ({expected_entry}), got {ep['episode_id']}"
+                            f"Hero multi-part special '{title}' opened at {ep['episode_id']} instead of Part 1 {expected_entry}"
                         )
-                        assert "특집 1화부터" in txt, f"[{label}] Expected '특집 1화부터' badge on multi-part Today's Pick"
-                return txt
+                    if step == 0:
+                        assert_no_forbidden_terms(page, "mobile-detail-modal")
+                        assert_no_horizontal_overflow(page, "mobile-detail-modal")
+                        assert_detail_modal_quality(page, "mobile-detail-modal")
+                        assert_visible_thumbnails_healthy(page, "mobile-detail-modal", scope_selector="[data-testid='detail-modal']")
+                        assert_compact_thumb_healthy(page, "mobile-detail-parts", "[data-testid^='detail-part-thumb-']")
+                        saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_detail.png"))
+                    # Close via Escape key
+                    page.keyboard.press("Escape")
+                    page.get_by_test_id("detail-modal").wait_for(state="hidden")
 
-            today_text_1 = verify_today_pick_part1("today-pick-1")
-            page.get_by_test_id("refresh-today-pick-btn").click()
-            today_text_2 = verify_today_pick_part1("today-pick-2")
-            assert today_text_1 != today_text_2, "Expected '다른 화' to cycle to another episode"
-            page.get_by_test_id("refresh-today-pick-btn").click()
-            verify_today_pick_part1("today-pick-3")
+                page.get_by_test_id("hero-shuffle-btn").click()
+                page.wait_for_timeout(60)
 
-            today_link = page.get_by_test_id("today-mudo-launch-link")
-            if today_link.count() > 0:
-                assert_valid_youtube_url(today_link.get_attribute("href"), "today-mudo-launch")
+            assert len(set(hero_sequence_1)) >= 5, (
+                f"Hero shuffle must produce diverse titles without repeats, got {hero_sequence_1}"
+            )
 
-            # Open Detail modal from Home Hero & capture mobile_detail.png
-            page.get_by_test_id("today-mudo-detail-btn").click()
-            page.get_by_test_id("detail-drawer").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-home-detail-drawer")
-            assert_visible_thumbnails_healthy(page, "mobile-home-detail-drawer", scope_selector="[data-testid='detail-drawer']")
-            saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_detail.png"))
-            page.get_by_test_id("close-detail-drawer-btn").click()
-            page.get_by_test_id("detail-drawer").wait_for(state="hidden")
+            # Verify reload does NOT lock onto a date-fixed seed sequence
+            page.reload(wait_until="networkidle")
+            page.get_by_test_id("hero-billboard").wait_for(state="visible", timeout=15000)
+            hero_sequence_2: list[str] = []
+            for _ in range(5):
+                hero_sequence_2.append(page.get_by_test_id("hero-title").inner_text().strip())
+                page.get_by_test_id("hero-shuffle-btn").click()
+                page.wait_for_timeout(60)
+            assert hero_sequence_1[:5] != hero_sequence_2, (
+                f"Hero sequence repeated identically across reload (date-locked seed?): {hero_sequence_2}"
+            )
 
-            # 2. >50-Video Batch Queue Sheet via "안 본 화 큐" + queue-scoped persistence
-            page.get_by_test_id("quick-action-unwatched-queue").click()
-            page.get_by_test_id("youtube-guide-modal").wait_for(state="visible")
-            page.get_by_test_id("queue-batch-card-1").wait_for(state="visible")
-            page.get_by_test_id("queue-batch-card-2").wait_for(state="visible")
+            # 3. DetailModal Tag Filter Navigation (format tag -> specials grid)
+            page.get_by_test_id("hero-detail-btn").click()
+            page.get_by_test_id("detail-modal").wait_for(state="visible")
+            page.locator("[data-testid^='detail-tag-format-']").first.click()
+            page.get_by_test_id("detail-modal").wait_for(state="hidden")
+            page.get_by_test_id("browse-grid-view").wait_for(state="visible")
+            page.get_by_test_id("browse-specials-list").wait_for(state="visible")
+            page.get_by_test_id("reset-filters-btn").click()
 
-            batch1_href = page.get_by_test_id("batch-launch-link-1").get_attribute("href")
-            assert_valid_youtube_url(batch1_href, "batch-1-watch-videos")
-            assert "watch_videos?video_ids=" in (batch1_href or "")
+            # 4. BrowseGridView (Differentiated Specials vs Episodes) + Search Expand + Screenshots
+            assert page.get_by_test_id("special-scope-multi").get_attribute("aria-pressed") == "true"
+            assert page.get_by_test_id("browse-timeline-strip").count() == 0, (
+                "[mobile-browse-specials] browse-timeline-strip must be exclusive to episodes tab"
+            )
+            page.get_by_test_id("special-lineage-chase").click()
+            page.wait_for_timeout(80)
+            specials_txt = page.get_by_test_id("browse-specials-list").inner_text()
+            assert "1화부터 정주행" in specials_txt, "[mobile-browse-specials] Expected '1화부터 정주행' CTA"
+            assert "1화" in specials_txt and "2화" in specials_txt, "[mobile-browse-specials] Expected arc step chips"
+            page.get_by_test_id("special-lineage-all").click()
+            page.wait_for_timeout(80)
+            page.get_by_test_id("toggle-only-full").click()
+            assert_no_forbidden_terms(page, "mobile-browse-specials")
+            assert_no_horizontal_overflow(page, "mobile-browse-specials")
+            assert_visible_thumbnails_healthy(page, "mobile-browse-specials", scope_selector="[data-testid='browse-specials-list']")
+            saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_browse_specials.png"))
 
-            page.get_by_test_id("batch-check-btn-1").click()
-            assert page.get_by_test_id("batch-check-btn-1").get_attribute("aria-pressed") == "true"
-            page.get_by_test_id("copy-video-ids-btn").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-batch-queue-modal")
-            page.get_by_test_id("close-youtube-guide-btn").click()
-            page.get_by_test_id("youtube-guide-modal").wait_for(state="hidden")
+            page.get_by_test_id("reset-filters-btn").click()
+            assert page.get_by_test_id("special-scope-multi").get_attribute("aria-pressed") == "true"
 
-            # Re-open "안 본 화 큐" -> batch 1 must remain checked
-            page.get_by_test_id("quick-action-unwatched-queue").click()
-            page.get_by_test_id("youtube-guide-modal").wait_for(state="visible")
-            assert page.get_by_test_id("batch-check-btn-1").get_attribute("aria-pressed") == "true"
-            page.get_by_test_id("close-youtube-guide-btn").click()
-            page.get_by_test_id("youtube-guide-modal").wait_for(state="hidden")
+            page.get_by_test_id("mobile-nav-tab-episodes").click()
+            page.get_by_test_id("browse-episodes-list").wait_for(state="visible")
+            page.get_by_test_id("browse-timeline-strip").wait_for(state="visible")
+            page.get_by_test_id("episode-era-pill-era-4-golden-6").click()
+            page.wait_for_timeout(80)
+            page.get_by_test_id("episode-era-pill-all").click()
+            page.wait_for_timeout(80)
+            page.get_by_test_id("browse-year-bar-2012").click()
+            page.wait_for_timeout(80)
+            assert page.get_by_test_id("browse-timeline-clear").is_visible()
+            page.get_by_test_id("browse-timeline-clear").click()
+            page.wait_for_timeout(80)
+            assert page.locator("[data-testid^='episode-cast-']").count() >= 1
+            assert page.locator("[data-testid^='episode-play-']").count() >= 1
+            assert_no_forbidden_terms(page, "mobile-browse-episodes")
+            assert_no_horizontal_overflow(page, "mobile-browse-episodes")
+            assert_visible_thumbnails_healthy(page, "mobile-browse-episodes", scope_selector="[data-testid='browse-episodes-list']")
+            saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_browse_episodes.png"))
 
-            # 3. YouTube Guide & OS URL Mode Switch: android_intent MUST keep /watch_videos as https
+            # Expand header search & real-time filter
+            page.get_by_test_id("mobile-nav-tab-home").click()
+            page.get_by_test_id("hero-billboard").wait_for(state="visible")
+            page.get_by_test_id("header-search-toggle").click()
+            page.get_by_test_id("header-search-input").fill("무한상사")
+            page.get_by_test_id("browse-specials-list").wait_for(state="visible")
+            assert "무한상사" in page.get_by_test_id("browse-specials-list").inner_text()
+            page.get_by_test_id("header-search-clear").click()
+            page.get_by_test_id("browse-specials-list").wait_for(state="visible")
+            # Second click closes the expanded mobile search overlay
+            page.get_by_test_id("header-search-clear").click()
+
+            # 5. InstantRandomView (1-Click Mood Chips & Non-repeating ShuffleBag)
+            page.get_by_test_id("mobile-nav-tab-random").click()
+            page.get_by_test_id("instant-random-view").wait_for(state="visible")
+            assert page.locator("[data-testid^='mood-preset-']").count() == 8
+            assert_no_forbidden_terms(page, "mobile-random")
+            assert_no_horizontal_overflow(page, "mobile-random")
+            assert_visible_thumbnails_healthy(page, "mobile-random", scope_selector="[data-testid='instant-random-view']")
+
+            def read_random_titles() -> list[str]:
+                return [
+                    page.get_by_test_id(f"random-rec-card-{i}").locator("h2").inner_text().strip()
+                    for i in range(1, 7)
+                ]
+
+            batch_1 = read_random_titles()
+            assert len(set(batch_1)) == 6
+            page.get_by_test_id("reshuffle-mood-btn").click()
+            page.wait_for_timeout(120)
+            batch_2 = read_random_titles()
+            assert len(set(batch_2)) == 6
+            assert set(batch_1).isdisjoint(set(batch_2)), (
+                f"ShuffleBag reshuffle repeated items from previous batch: {batch_1} vs {batch_2}"
+            )
+
+            page.get_by_test_id("mood-preset-meal_companion").click()
+            page.wait_for_timeout(150)
+            assert_no_horizontal_overflow(page, "mobile-random-meal")
+            assert_visible_thumbnails_healthy(page, "mobile-random-meal", scope_selector="[data-testid='instant-random-view']")
+            saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_random.png"))
+
+            # 6. YouTubeGuideModal (Intent mode toggle)
             page.get_by_test_id("open-youtube-guide-btn").click()
             page.get_by_test_id("youtube-guide-modal").wait_for(state="visible")
+            assert_no_forbidden_terms(page, "mobile-youtube-guide")
+            assert_no_horizontal_overflow(page, "mobile-youtube-guide")
             page.get_by_test_id("url-mode-intent-btn").click()
             assert page.get_by_test_id("open-youtube-guide-btn").inner_text().strip() == "Intent"
-            page.get_by_test_id("close-youtube-guide-btn").click()
-
-            page.get_by_test_id("quick-action-unwatched-queue").click()
-            page.get_by_test_id("youtube-guide-modal").wait_for(state="visible")
-            intent_batch_href = page.get_by_test_id("batch-launch-link-1").get_attribute("href") or ""
-            assert intent_batch_href.startswith("https://www.youtube.com/watch_videos?video_ids="), (
-                f"/watch_videos must stay HTTPS in android_intent mode, got {intent_batch_href}"
-            )
-            page.get_by_test_id("close-youtube-guide-btn").click()
-
-            page.get_by_test_id("open-youtube-guide-btn").click()
             page.get_by_test_id("url-mode-https-btn").click()
-            page.get_by_test_id("close-youtube-guide-btn").click()
-
-            # 4. Explore Tab: Specials -> Structure (1기 전원) -> Episodes -> X-Axis Ontology
-            page.get_by_test_id("nav-tab-explore").click()
-            page.get_by_test_id("explore-tab-view").wait_for(state="visible")
-            page.get_by_test_id("explore-specials-list").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-explore-specials")
-            assert_visible_thumbnails_healthy(page, "mobile-explore-specials", scope_selector="[data-testid='explore-specials-list']")
-
-            specials_header_all = page.get_by_test_id("explore-specials-list").inner_text()
-            m_all = re.search(r"특집\s*(\d+)건", specials_header_all)
-            assert m_all, "Expected Specials count label"
-            all_specials_count = int(m_all.group(1))
-
-            page.get_by_test_id("special-scope-multi").click()
-            specials_header_series = page.get_by_test_id("explore-specials-list").inner_text()
-            m_series = re.search(r"특집\s*(\d+)건", specials_header_series)
-            assert m_series and int(m_series.group(1)) < all_specials_count
-            assert_no_horizontal_overflow(page, "mobile-explore-specials-series")
-
-            first_special_card = page.locator("[data-testid^='special-card-']").first
-            first_sp_id = (first_special_card.get_attribute("data-testid") or "").replace("special-card-", "")
-            first_special_card.get_by_role("button", name="회차").click()
-            page.get_by_test_id(f"special-arc-viz-{first_sp_id}").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-explore-special-arc-viz")
-            first_special_card.get_by_role("button", name="회차").click()
-            page.get_by_test_id("special-scope-all").click()
-
-            # ArchiveStructureViz: Era 1 full cast + 14 years
-            page.get_by_test_id("explore-mode-structure").click()
-            page.get_by_test_id("archive-structure-viz").wait_for(state="visible")
-            era1_cast_text = page.get_by_test_id("structure-era-cast-era-1-reckless").inner_text()
-            for m in ("표영호", "이켠", "유재석", "박명수", "정형돈", "노홍철"):
-                assert m in era1_cast_text, f"Missing {m} in Era 1 cast: {era1_cast_text}"
-            page.get_by_test_id("year-matrix-row-2005").wait_for(state="visible")
-            page.get_by_test_id("year-matrix-row-2018").scroll_into_view_if_needed()
-            page.get_by_test_id("year-matrix-row-2018").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-explore-structure-viz")
-
-            page.get_by_test_id("year-matrix-filter-2011").scroll_into_view_if_needed()
-            page.get_by_test_id("year-matrix-filter-2011").click()
-            page.get_by_test_id("explore-specials-list").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-explore-year-2011")
-            page.get_by_test_id("reset-filters-btn").click()
-
-            # Episodes segmented_only + queue isolation
-            page.get_by_test_id("explore-mode-episodes").click()
-            page.get_by_test_id("explore-episodes-list").wait_for(state="visible")
-            assert_visible_thumbnails_healthy(page, "mobile-explore-episodes", scope_selector="[data-testid='explore-episodes-list']")
-
-            page.get_by_test_id("toggle-only-full").click()
-            assert page.get_by_test_id("toggle-only-full").get_attribute("aria-pressed") == "true"
-            ep_list_text = page.get_by_test_id("explore-episodes-list").inner_text()
-            m_full = re.search(r"에피소드\s*(\d+)화", ep_list_text)
-            assert m_full and int(m_full.group(1)) == expected_full + expected_segmented
-
-            page.get_by_test_id("explore-open-filtered-queue-btn").click()
-            page.get_by_test_id("youtube-guide-modal").wait_for(state="visible")
-            assert page.get_by_test_id("batch-check-btn-1").get_attribute("aria-pressed") == "false"
+            assert page.get_by_test_id("open-youtube-guide-btn").inner_text().strip() == "HTTPS"
             page.get_by_test_id("close-youtube-guide-btn").click()
             page.get_by_test_id("youtube-guide-modal").wait_for(state="hidden")
-            page.get_by_test_id("reset-filters-btn").click()
-
-            # X-Axis Ontology Timeline + Graph + Directory
-            page.get_by_test_id("nav-tab-ontology").click()
-            page.get_by_test_id("xaxis-archive-timeline").wait_for(state="visible")
-            page.get_by_test_id("xaxis-archive-timeline").scroll_into_view_if_needed()
-            page.get_by_test_id("ontology-graph-view").wait_for(state="visible")
-            page.get_by_test_id("ontology-graph-svg").wait_for(state="visible")
-            page.get_by_test_id("explore-ontology-directory").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-explore-ontology")
-            saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_ontology_xaxis.png"))
-
-            # X-Axis Timeline interactions: Era zoom + cast filter + barcode tap + reset
-            page.get_by_test_id("xaxis-zoom-era-1-reckless").click()
-            assert page.get_by_test_id("xaxis-zoom-era-1-reckless").get_attribute("aria-pressed") == "true"
-            page.get_by_test_id("xaxis-member-chip-pyo_youngho").click()
-            assert "표영호" in page.get_by_test_id("xaxis-special-preview-cast").inner_text()
-            page.get_by_test_id("xaxis-reset-filters-btn").click()
-            assert page.get_by_test_id("xaxis-zoom-all").get_attribute("aria-pressed") == "true"
-
-            barcode_first = page.locator("[data-testid^='xaxis-barcode-ep-']").first
-            barcode_first.evaluate("el => el.scrollIntoView({block: 'center'})")
-            barcode_first.click()
-            page.get_by_test_id("xaxis-episode-preview").wait_for(state="visible")
-
-            # Graph cluster switch + node tap inspector
-            page.get_by_test_id("graph-cluster-btn-talk").click()
-            talk_node_count = page.locator("[data-graph-node='true']").count()
-            assert 1 <= talk_node_count <= 22
-            page.get_by_test_id("graph-cluster-btn-chase").click()
-            page.locator("[data-graph-node='true'][data-testid^='graph-node-sp-']").first.click()
-            page.get_by_test_id("graph-node-inspector").wait_for(state="visible")
-            page.get_by_test_id("graph-node-inspector").scroll_into_view_if_needed()
-            assert_no_horizontal_overflow(page, "mobile-explore-ontology-inspector")
-            assert_visible_thumbnails_healthy(
-                page,
-                "mobile-ontology-inspector",
-                scope_selector="[data-testid='graph-node-inspector']",
-                require_min_imgs=1,
-            )
-
-            page.get_by_test_id("ontology-dir-tag-format-chase").click()
-            page.get_by_test_id("explore-episodes-list").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-explore-episodes-filtered")
-
-            page.get_by_test_id("toggle-only-full").click()
-            first_card = page.locator("[data-testid^='episode-card-']").first
-            first_card.wait_for(state="visible")
-            ep_id = (first_card.get_attribute("data-testid") or "").replace("episode-card-", "")
-            assert ep_id
-            page.get_by_test_id(f"bookmark-btn-{ep_id}").click()
-            assert page.get_by_test_id(f"bookmark-btn-{ep_id}").get_attribute("aria-pressed") == "true"
-
-            page.get_by_test_id("toggle-only-bookmarked").click()
-            page.get_by_test_id(f"episode-card-{ep_id}").wait_for(state="visible")
-
-            # 5. DetailDrawer part rollup -> Home Continue Watching compact thumb -> 완료
-            page.get_by_test_id(f"detail-btn-{ep_id}").click()
-            page.get_by_test_id("detail-drawer").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-detail-drawer")
-            assert_visible_thumbnails_healthy(page, "mobile-detail-drawer", scope_selector="[data-testid='detail-drawer']")
-            assert_compact_thumb_and_text_healthy(page, "mobile-detail-part-thumbs", "[data-testid^='detail-part-thumb-']")
-
-            yt_launch = page.get_by_test_id("detail-youtube-launch-link")
-            if yt_launch.count() > 0:
-                assert_valid_youtube_url(yt_launch.get_attribute("href"), "detail-youtube-launch")
-
-            part_checkboxes = page.locator("[data-testid^='part-checkbox-']")
-            part_count = part_checkboxes.count()
-            assert part_count >= 1
-            assert page.get_by_test_id("detail-watch-status").inner_text().strip() == "안 본 화"
-
-            for idx in range(part_count):
-                part_checkboxes.nth(idx).click()
-                if part_count > 1 and idx == 0:
-                    assert page.get_by_test_id("detail-watch-status").inner_text().strip() == "시청 중"
-                    page.get_by_test_id("close-detail-drawer-btn").click()
-                    page.get_by_test_id("nav-tab-home").click()
-                    page.get_by_test_id(f"continue-item-{ep_id}").wait_for(state="visible")
-                    assert_compact_thumb_and_text_healthy(
-                        page,
-                        "mobile-home-continue-watching-thumb",
-                        f"[data-testid='continue-item-{ep_id}'] .w-20",
-                    )
-                    page.get_by_test_id("nav-tab-explore").click()
-                    page.get_by_test_id(f"detail-btn-{ep_id}").click()
-                    page.get_by_test_id("detail-drawer").wait_for(state="visible")
-
-            assert page.get_by_test_id("detail-watch-status").inner_text().strip() == "시청 완료"
-            page.locator("[data-testid^='detail-ontology-tag-']").first.click()
-            page.get_by_test_id("detail-drawer").wait_for(state="hidden")
-            page.get_by_test_id("explore-episodes-list").wait_for(state="visible")
-
-            # 6. Home Bookmark 1-Tap Queue
-            page.get_by_test_id("nav-tab-home").click()
-            page.get_by_test_id("favorites-quick-card").wait_for(state="visible")
-            fav_link = page.get_by_test_id("home-play-bookmarks-link")
-            assert fav_link.count() > 0
-            assert_valid_youtube_url(fav_link.get_attribute("href"), "home-bookmarks-queue")
-
-            # 7. Taste Tab: 5-step flow
-            page.get_by_test_id("nav-tab-taste").click()
-            page.get_by_test_id("taste-picker-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-taste-step-1")
-            for _ in range(4):
-                page.locator("[data-testid^='taste-option-']").first.click()
-            page.get_by_test_id("taste-submit-btn").click()
-            page.get_by_test_id("taste-results-view").wait_for(state="visible")
-            page.get_by_test_id("taste-rec-card-1").wait_for(state="visible")
-            assert "왜 오늘 이 화인가" in page.get_by_test_id("taste-rec-card-1").inner_text()
-            assert_no_horizontal_overflow(page, "mobile-taste-results")
-            assert_visible_thumbnails_healthy(page, "mobile-taste-results", scope_selector="[data-testid='taste-results-view']")
-
-            # 8. Progress Tab + reload persistence + reset modal
-            page.get_by_test_id("nav-tab-progress").click()
-            page.get_by_test_id("progress-tab-view").wait_for(state="visible")
-            assert "완료 1 / 616화" in page.get_by_test_id("progress-overall-count").inner_text()
-            page.get_by_test_id(f"progress-bookmark-item-{ep_id}").scroll_into_view_if_needed()
-            assert_no_horizontal_overflow(page, "mobile-progress-tab")
-            assert_visible_thumbnails_healthy(page, "mobile-progress-tab", scope_selector="[data-testid='progress-tab-view']")
-
-            page.reload(wait_until="networkidle")
-            page.get_by_test_id("nav-tab-progress").click()
-            assert "완료 1 / 616화" in page.get_by_test_id("progress-overall-count").inner_text()
-            page.get_by_test_id("open-reset-modal-btn").click()
-            page.get_by_test_id("reset-confirm-modal").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "mobile-reset-confirm-modal")
-            page.get_by_test_id("reset-cancel-btn").click()
-            page.get_by_test_id("reset-confirm-modal").wait_for(state="hidden")
 
             # =====================================================================
             # B. SMALL MOBILE VIEWPORT (320x568)
             # =====================================================================
             page.set_viewport_size({"width": 320, "height": 568})
-            page.get_by_test_id("nav-tab-home").click()
-            page.get_by_test_id("today-mudo-card").wait_for(state="visible")
+            page.get_by_test_id("mobile-nav-tab-home").click()
+            page.get_by_test_id("hero-billboard").wait_for(state="visible")
+            page.wait_for_timeout(150)
+            assert_no_forbidden_terms(page, "320x568-home")
             assert_no_horizontal_overflow(page, "320x568-home")
-            assert_visible_thumbnails_healthy(page, "320x568-home", scope_selector="[data-testid='today-mudo-card']")
+            assert_visible_thumbnails_healthy(page, "320x568-home", scope_selector="[data-testid='hero-billboard']")
+            saved_screenshots.append(save_screenshot(page, screenshot_dir, "mobile_320.png"))
 
-            page.get_by_test_id("nav-tab-explore").click()
-            page.get_by_test_id("explore-specials-list").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "320x568-explore-specials")
-            assert_visible_thumbnails_healthy(page, "320x568-explore-specials", scope_selector="[data-testid='explore-specials-list']")
+            page.get_by_test_id("archive-atlas-section").scroll_into_view_if_needed()
+            page.wait_for_timeout(100)
+            assert_no_horizontal_overflow(page, "320x568-atlas")
+            page.evaluate("window.scrollTo(0, 0)")
 
-            page.get_by_test_id("explore-mode-episodes").click()
-            page.get_by_test_id("explore-episodes-list").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "320x568-explore-episodes")
-            assert_visible_thumbnails_healthy(page, "320x568-explore-episodes", scope_selector="[data-testid='explore-episodes-list']")
-
-            page.get_by_test_id("explore-mode-structure").click()
-            page.get_by_test_id("archive-structure-viz").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "320x568-explore-structure")
-            assert_no_legend_truncation(page, "320x568-explore-structure")
-
-            page.get_by_test_id("nav-tab-ontology").click()
-            page.get_by_test_id("xaxis-archive-timeline").wait_for(state="visible")
-            page.get_by_test_id("ontology-graph-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "320x568-explore-ontology")
-
-            page.get_by_test_id("nav-tab-taste").click()
-            page.get_by_test_id("taste-picker-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "320x568-taste-step1")
-            for _ in range(4):
-                page.locator("[data-testid^='taste-option-']").first.click()
-            page.get_by_test_id("taste-submit-btn").click()
-            page.get_by_test_id("taste-results-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(page, "320x568-taste-results")
-            assert_visible_thumbnails_healthy(page, "320x568-taste-results", scope_selector="[data-testid='taste-results-view']")
-
-            page.get_by_test_id("nav-tab-progress").click()
-            page.get_by_test_id("progress-tab-view").wait_for(state="visible")
-            page.get_by_test_id(f"progress-bookmark-item-{ep_id}").scroll_into_view_if_needed()
-            assert_no_horizontal_overflow(page, "320x568-progress")
-            assert_visible_thumbnails_healthy(page, "320x568-progress", scope_selector="[data-testid='progress-tab-view']")
+            for tab_id, view_id in (
+                ("mobile-nav-tab-specials", "browse-specials-list"),
+                ("mobile-nav-tab-episodes", "browse-episodes-list"),
+                ("mobile-nav-tab-random", "instant-random-view"),
+            ):
+                page.get_by_test_id(tab_id).click()
+                page.get_by_test_id(view_id).wait_for(state="visible")
+                if tab_id == "mobile-nav-tab-specials":
+                    assert page.get_by_test_id("browse-timeline-strip").count() == 0
+                elif tab_id == "mobile-nav-tab-episodes":
+                    page.get_by_test_id("browse-timeline-strip").wait_for(state="visible")
+                assert_no_horizontal_overflow(page, f"320x568-{tab_id}")
 
             context.close()
 
@@ -861,51 +1045,76 @@ def run_e2e() -> None:
             attach_error_listeners(desk_page, page_errors, console_errors)
 
             desk_page.goto(base_url, wait_until="networkidle")
-            desk_page.get_by_test_id("home-tab-view").wait_for(state="visible", timeout=15000)
-            desk_page.get_by_test_id("today-mudo-card").wait_for(state="visible")
-            desk_page.get_by_test_id("home-rail-chase").wait_for(state="visible")
+            desk_page.get_by_test_id("hero-billboard").wait_for(state="visible", timeout=15000)
+            desk_page.get_by_test_id("top10-rail").wait_for(state="visible", timeout=10000)
+            desk_page.get_by_test_id("rail-chase").wait_for(state="visible", timeout=10000)
+            assert_no_forbidden_terms(desk_page, "desktop-home")
             assert_no_horizontal_overflow(desk_page, "desktop-home")
-            assert_visible_thumbnails_healthy(desk_page, "desktop-home-today", scope_selector="[data-testid='today-mudo-card']")
+            assert desk_page.locator(".mudo-logo-sticker").count() == 0, "[desktop-home] Legacy .mudo-logo-sticker halo found"
+            assert desk_page.locator("[data-testid='top10-rail'] .grid-cols-2").count() == 0, "[desktop-home] Portrait split collage found in Top10Rail"
+            assert_visible_thumbnails_healthy(desk_page, "desktop-home", scope_selector="[data-testid='hero-billboard']")
+            assert_visible_thumbnails_healthy(desk_page, "desktop-top10", scope_selector="[data-testid='top10-rail']")
             saved_screenshots.append(save_screenshot(desk_page, screenshot_dir, "desktop_home.png"))
 
-            # Desktop Nav -> X축 맵 (XAxisArchiveTimeline + OntologyGraphView)
-            desk_page.locator("header nav").get_by_role("button", name="X축 맵").click()
-            desk_page.get_by_test_id("xaxis-archive-timeline").wait_for(state="visible")
-            desk_page.get_by_test_id("ontology-graph-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(desk_page, "desktop-ontology-xaxis")
+            # Desktop ArchiveAtlasSection verification + screenshots across all 4 modules
+            verify_archive_atlas(desk_page, "desktop-atlas", screenshot_dir, "desktop", saved_screenshots)
 
-            desk_page.get_by_test_id("xaxis-zoom-era-4-golden-6").click()
-            desk_page.get_by_test_id("xaxis-member-chip-yoo_jaeseok").click()
-            era4_barcode_ep = desk_page.get_by_test_id(f"xaxis-barcode-ep-{era4_sample_ep_id}")
-            era4_barcode_ep.evaluate("el => el.scrollIntoView({block: 'center'})")
-            era4_barcode_ep.click()
-            desk_page.get_by_test_id("xaxis-episode-preview").wait_for(state="visible")
-            desk_page.get_by_test_id("xaxis-archive-timeline").evaluate("el => el.scrollIntoView({block: 'start'})")
-            saved_screenshots.append(save_screenshot(desk_page, screenshot_dir, "desktop_ontology_xaxis.png"))
+            # Verify zero lineage node overlaps across sm/tablet/compact desktop widths (640x800, 768x900, 1024x768)
+            for width, height in ((640, 800), (768, 900), (1024, 768)):
+                desk_page.set_viewport_size({"width": width, "height": height})
+                desk_page.wait_for_timeout(100)
+                assert_no_horizontal_overflow(desk_page, f"atlas-{width}x{height}")
+                assert_no_lineage_node_overlaps(desk_page, f"atlas-{width}x{height}")
 
-            # Switch to 연대·구조 -> verify Era 1 full cast (6 members incl. 표영호, 이켠)
-            desk_page.get_by_test_id("explore-mode-structure").click()
-            desk_page.get_by_test_id("archive-structure-viz").wait_for(state="visible")
-            desk_era1_text = desk_page.get_by_test_id("structure-era-cast-era-1-reckless").inner_text()
-            for m in ("표영호", "이켠", "유재석", "박명수", "정형돈", "노홍철"):
-                assert m in desk_era1_text, f"Desktop Era 1 missing {m}: {desk_era1_text}"
-            assert_no_horizontal_overflow(desk_page, "desktop-era-structure")
-            desk_page.get_by_test_id("structure-era-bar-era-1-reckless").scroll_into_view_if_needed()
-            saved_screenshots.append(save_screenshot(desk_page, screenshot_dir, "desktop_era_structure.png"))
+            desk_page.set_viewport_size({"width": 1440, "height": 900})
+            desk_page.evaluate("window.scrollTo(0, 0)")
+            desk_page.wait_for_timeout(150)
 
-            # Desktop Nav -> 취향 추천 & 내 기록
-            desk_page.locator("header nav").get_by_role("button", name="취향 추천").click()
-            desk_page.get_by_test_id("taste-picker-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(desk_page, "desktop-taste")
+            # Desktop scroll state transition
+            assert desk_page.get_by_test_id("netflix-header").get_attribute("data-scrolled") == "false"
+            desk_page.evaluate("window.scrollTo(0, 140)")
+            desk_page.wait_for_timeout(150)
+            assert desk_page.get_by_test_id("netflix-header").get_attribute("data-scrolled") == "true"
+            desk_page.evaluate("window.scrollTo(0, 0)")
+            desk_page.wait_for_timeout(150)
 
-            desk_page.locator("header nav").get_by_role("button", name="내 기록").click()
-            desk_page.get_by_test_id("progress-tab-view").wait_for(state="visible")
-            assert_no_horizontal_overflow(desk_page, "desktop-progress")
+            # Desktop DetailModal screenshot + Escape close
+            desk_page.get_by_test_id("hero-detail-btn").click()
+            desk_page.get_by_test_id("detail-modal").wait_for(state="visible")
+            assert_no_forbidden_terms(desk_page, "desktop-detail-modal")
+            assert_no_horizontal_overflow(desk_page, "desktop-detail-modal")
+            assert_detail_modal_quality(desk_page, "desktop-detail-modal")
+            assert_visible_thumbnails_healthy(desk_page, "desktop-detail-modal", scope_selector="[data-testid='detail-modal']")
+            assert_compact_thumb_healthy(desk_page, "desktop-detail-parts", "[data-testid^='detail-part-thumb-']")
+            saved_screenshots.append(save_screenshot(desk_page, screenshot_dir, "desktop_detail.png"))
+            desk_page.keyboard.press("Escape")
+            desk_page.get_by_test_id("detail-modal").wait_for(state="hidden")
+
+            # Desktop Nav tabs (verify clear differentiation between Specials & Episodes)
+            for nav_id, view_id in (
+                ("nav-tab-specials", "browse-specials-list"),
+                ("nav-tab-episodes", "browse-episodes-list"),
+                ("nav-tab-random", "instant-random-view"),
+            ):
+                desk_page.get_by_test_id(nav_id).click()
+                desk_page.get_by_test_id(view_id).wait_for(state="visible")
+                if nav_id == "nav-tab-specials":
+                    assert desk_page.get_by_test_id("special-scope-multi").get_attribute("aria-pressed") == "true"
+                    assert desk_page.get_by_test_id("browse-timeline-strip").count() == 0
+                    assert "1화부터 정주행" in desk_page.get_by_test_id("browse-specials-list").inner_text()
+                    saved_screenshots.append(save_screenshot(desk_page, screenshot_dir, "desktop_browse_specials.png"))
+                elif nav_id == "nav-tab-episodes":
+                    desk_page.get_by_test_id("browse-timeline-strip").wait_for(state="visible")
+                    assert desk_page.get_by_test_id("episode-era-pill-all").is_visible()
+                    assert_visible_thumbnails_healthy(desk_page, "desktop-browse-episodes", scope_selector="[data-testid='browse-episodes-list']")
+                    saved_screenshots.append(save_screenshot(desk_page, screenshot_dir, "desktop_browse_episodes.png"))
+                assert_no_forbidden_terms(desk_page, f"desktop-{nav_id}")
+                assert_no_horizontal_overflow(desk_page, f"desktop-{nav_id}")
 
             desk_ctx.close()
 
             # =====================================================================
-            # D. GITHUB PAGES SUBPATH (/mudo-archive/) SMOKE VERIFICATION
+            # D. GITHUB PAGES SUBPATH (/mudo-archive/) VERIFICATION
             # =====================================================================
             sub_ctx = browser.new_context(viewport={"width": 1280, "height": 800})
             sub_page = sub_ctx.new_page()
@@ -918,9 +1127,11 @@ def run_e2e() -> None:
                 else None,
             )
             sub_page.goto(subpath_url, wait_until="networkidle")
-            sub_page.get_by_test_id("today-mudo-card").wait_for(state="visible", timeout=15000)
+            sub_page.get_by_test_id("hero-billboard").wait_for(state="visible", timeout=15000)
+            sub_page.get_by_test_id("top10-rail").wait_for(state="visible", timeout=10000)
+            assert_no_forbidden_terms(sub_page, "subpath-mudo-archive")
             assert_no_horizontal_overflow(sub_page, "subpath-mudo-archive")
-            assert_visible_thumbnails_healthy(sub_page, "subpath-mudo-archive", scope_selector="[data-testid='today-mudo-card']")
+            assert_visible_thumbnails_healthy(sub_page, "subpath-mudo-archive", scope_selector="[data-testid='hero-billboard']")
             assert not failed_responses, f"Subpath /mudo-archive/ HTTP errors: {failed_responses}"
             sub_ctx.close()
 

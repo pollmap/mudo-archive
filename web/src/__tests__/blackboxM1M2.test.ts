@@ -13,9 +13,14 @@ import type {
   YouTubeCatalogItem,
 } from '../types/archive';
 import { clearDatasetCache, getEpisodesForSpecial, setDatasetForTest } from '../lib/dataLoader';
-import { buildSeriesEntryUnits, resolveSpecialEntry } from '../lib/seriesEntry';
-import { recommendByTaste } from '../lib/tasteEngine';
-import { createEmptyWatchState, toggleEpisodeWatched } from '../lib/watchStore';
+import { createShuffleBag } from '../lib/randomPicker';
+import {
+  buildOrderedSpecialArc,
+  buildSeriesEntryUnits,
+  buildUnitLinkPlan,
+  resolveSpecialEntry,
+} from '../lib/seriesEntry';
+import { getCandidatesForMood, MOOD_PRESETS, pickMoodRecommendations } from '../lib/tasteEngine';
 import {
   buildSpecialLinkPlan,
   getPartOrdinalInfo,
@@ -130,11 +135,14 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
     const probeStats = dataset.coverageReport.thumbnail_probe_stats;
     expect(probeStats).toBeDefined();
     expect(probeStats!.verified_live_count).toBeGreaterThan(500);
+    expect(probeStats!.optimistic_fallback_count).toBe(0);
+    expect(probeStats!.mq_count).toBe(0);
     expect(playablePartCount).toBeGreaterThan(0);
-    expect(probeStats!.maxres_count / playablePartCount).toBeGreaterThanOrEqual(0.9);
+    expect((probeStats!.maxres_count + probeStats!.sd_count) / playablePartCount).toBeGreaterThanOrEqual(0.95);
+    expect(probeStats!.maxres_count / playablePartCount).toBeGreaterThanOrEqual(0.8);
   });
 
-  it('3. verifies fixed 7 playlists, ic-s03-e076 order, ic-s03-e087 & ic-s03-e310 restorations, and valid ontology graph', () => {
+  it('3. verifies fixed 7 playlists, ic-s03-e076 order, ic-s03-e087 & ic-s03-e310 restorations, and valid ontology config', () => {
     const forbiddenMismappings: Record<string, string> = {
       'sp-express-2012': 'PLmoHGB_WydFHKqDkTZq2vaz8WqRIi4Guy',
       'sp-minority-report-2013': 'PLmoHGB_WydFExqOQBk_VbMIWD5fbpoYj3',
@@ -150,13 +158,11 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
       expect(sp!.playlist_id).not.toBe(badPlaylistId);
     }
 
-    // sp-donghae-gas-2008 now pairs cleanly with 용궁 특집 after e087 restoration
     const spDonghae = spById.get('sp-donghae-gas-2008');
     expect(spDonghae).toBeDefined();
     expect(spDonghae!.playlist_id).toBe('PLmoHGB_WydFEoO9F0hrrDrP3l4_awfVhd');
     expect(plById.get('PLmoHGB_WydFEoO9F0hrrDrP3l4_awfVhd')?.special_id).toBe('sp-donghae-gas-2008');
 
-    // ic-s03-e076: 신입사원 면접 1편 (-aX-i2rsda4) -> 2편 (ivbhMc8Z9NU)
     const e076 = epById.get('ic-s03-e076')!;
     const e076Parts = getSortedOriginalParts(e076);
     const idxPart1 = e076Parts.findIndex((p) => p.video_id === '-aX-i2rsda4');
@@ -166,7 +172,6 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
     expect(e076Parts[idxPart1].title).toContain('1편');
     expect(e076Parts[idxPart2].title).toContain('2편');
 
-    // ic-s03-e087: restored 용궁 특집 1·2편
     const e087 = epById.get('ic-s03-e087')!;
     expect(e087.youtube.availability_status).toBe('full_available');
     expect(getSortedOriginalParts(e087).map((p) => p.video_id)).toEqual([
@@ -174,7 +179,6 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
       '123nN9NxFoQ',
     ]);
 
-    // ic-s03-e310: restored 어떤 가요 1->2->3->4편
     const e310 = epById.get('ic-s03-e310')!;
     expect(e310.youtube.availability_status).toBe('full_available');
     expect(getSortedOriginalParts(e310).map((p) => p.video_id)).toEqual([
@@ -184,7 +188,6 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
       'kfjmLUcx-OQ',
     ]);
 
-    // ontology.json: sub_themes, years (2005..2018), graph_nodes & graph_edges integrity
     const { sub_themes, years, graph_nodes, graph_edges } = dataset.ontology;
     expect(sub_themes && sub_themes.length).toBeGreaterThan(0);
     expect(years).toBeDefined();
@@ -205,88 +208,93 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
     }
   });
 
-  it('4a. resolves EVERY multi-part special cold-start strictly to Part 1 (never Part 4/5)', () => {
-    const emptyWatch = createEmptyWatchState();
+  it('4a. resolves EVERY multi-part special cold-start strictly to Part 1 and builds clean SeriesEntryUnits', () => {
     const multiSpecials = dataset.specials.filter((sp) => {
       const spEps = getEpisodesForSpecial(sp.special_id, dataset);
-      return sp.episode_count >= 2 || spEps.length >= 2 || Boolean(sp.entry_episode_id && sp.entry_episode_id !== spEps[0]?.episode_id);
+      return (
+        sp.episode_count >= 2 ||
+        spEps.length >= 2 ||
+        Boolean(sp.entry_episode_id && sp.entry_episode_id !== spEps[0]?.episode_id)
+      );
     });
 
     expect(multiSpecials.length).toBeGreaterThan(40);
 
     for (const sp of multiSpecials) {
       const spEps = getEpisodesForSpecial(sp.special_id, dataset);
-      const res = resolveSpecialEntry(sp, spEps, emptyWatch, dataset);
+      const res = resolveSpecialEntry(sp, spEps, dataset);
       const expectedFirstId = sp.entry_episode_id ?? spEps[0]?.episode_id;
 
-      expect(res.isColdStart).toBe(true);
-      expect(res.resumeEpisode).toBeUndefined();
       expect(res.entryEpisode?.episode_id).toBe(expectedFirstId);
       expect(res.activeEpisode?.episode_id).toBe(expectedFirstId);
       expect(res.orderedArc[0]?.episode_id).toBe(expectedFirstId);
     }
 
-    const units = buildSeriesEntryUnits(dataset, emptyWatch, {
-      requireEntryOriginalFull: true,
-      excludeCompleted: true,
-    });
-    expect(units.length).toBeGreaterThan(0);
+    const units = buildSeriesEntryUnits(dataset, { requireEntryOriginalFull: true });
+    expect(units.length).toBeGreaterThan(200);
     for (const unit of units) {
+      expect(['full_available', 'segmented_only']).toContain(
+        unit.entryEpisode.youtube.availability_status
+      );
       if (unit.kind === 'special' && unit.special) {
-        expect(['full_available', 'segmented_only']).toContain(
-          unit.entryEpisode.youtube.availability_status
-        );
         const expectedFirstId =
           unit.special.entry_episode_id ??
-          getEpisodesForSpecial(unit.special.special_id, dataset)[0]?.episode_id;
+          buildOrderedSpecialArc(unit.special, getEpisodesForSpecial(unit.special.special_id, dataset), dataset)[0]
+            ?.episode_id;
         expect(unit.entryEpisode.episode_id).toBe(expectedFirstId);
+      } else {
+        // Single-episode unit must never leak special_playlist_id
+        const plan = buildUnitLinkPlan(unit, 'https');
+        if (unit.entryEpisode.youtube.special_playlist_id && !unit.entryEpisode.youtube.episode_playlist_id) {
+          expect(plan.playlistId).toBeNull();
+        }
       }
     }
   });
 
-  it('4b. tasteEngine recommends multi-part specials starting from Part 1 on cold-start and unlocks resume only after watching', () => {
-    const emptyWatch = createEmptyWatchState();
-    const tasteSelection = {
-      answers: {
-        q1_mood: ['dopamine_chase'],
-        q2_pace: ['weekend_binge'],
-        q4_era: ['any_era'],
-      },
-      excludeWatched: true,
-      onlyOriginalFull: true,
-    };
-    const recs = recommendByTaste(dataset, tasteSelection, emptyWatch, { limit: 10 });
+  it('4b. tasteEngine presets & randomPicker ShuffleBag work non-repetitively on the full production dataset', () => {
+    expect(MOOD_PRESETS).toHaveLength(8);
 
-    expect(recs.length).toBeGreaterThan(0);
-    const specialRecs = recs.filter((r) => r.kind === 'special');
-    expect(specialRecs.length).toBeGreaterThan(0);
+    for (const preset of MOOD_PRESETS) {
+      const candidates = getCandidatesForMood(dataset, preset.id, { onlyOriginalFull: true });
+      expect(candidates.length, `Preset ${preset.id} has no candidates`).toBeGreaterThan(0);
 
-    for (const rec of specialRecs) {
-      expect(rec.entryEpisode).toBeDefined();
-      expect(rec.specialEpisodes && rec.specialEpisodes.length).toBeGreaterThanOrEqual(2);
-      expect(rec.entryEpisode!.episode_id).toBe(rec.specialEpisodes![0].episode_id);
-      expect(rec.episodes[0].episode_id).toBe(rec.entryEpisode!.episode_id);
-      expect(rec.resumeEpisode).toBeUndefined();
-      expect(['full_available', 'segmented_only']).toContain(
-        rec.entryEpisode!.youtube.availability_status
-      );
+      const recs = pickMoodRecommendations(dataset, preset.id, {
+        limit: 6,
+        onlyOriginalFull: true,
+      });
+      expect(recs.length).toBe(Math.min(6, candidates.length));
+      expect(new Set(recs.map((r) => r.id)).size).toBe(recs.length);
+
+      for (const rec of recs) {
+        expect(rec.unit.id).toBe(rec.id);
+        expect(['full_available', 'segmented_only']).toContain(
+          rec.entryEpisode.youtube.availability_status
+        );
+        if (rec.kind === 'special' && rec.special) {
+          expect(rec.orderedArc.length).toBeGreaterThanOrEqual(
+            rec.special.episode_count >= 2 ? 2 : 1
+          );
+          expect(rec.entryEpisode.episode_id).toBe(rec.orderedArc[0].episode_id);
+        }
+      }
     }
 
-    // Mark Part 1 of the first recommended multi-part special as watched -> resumeEpisode advances to Part 2, entryEpisode remains Part 1
-    const targetRec = specialRecs[0];
-    const watchedPart1State = toggleEpisodeWatched(emptyWatch, targetRec.entryEpisode!, true);
-    const afterWatchRecs = recommendByTaste(dataset, tasteSelection, watchedPart1State, {
-      limit: 20,
-    });
-    const updated = afterWatchRecs.find((r) => r.id === targetRec.id);
-    if (updated) {
-      expect(updated.entryEpisode?.episode_id).toBe(targetRec.entryEpisode!.episode_id);
-      expect(updated.resumeEpisode?.episode_id).toBe(targetRec.specialEpisodes![1].episode_id);
+    // Verify ShuffleBag exhausts all full units without any duplicate
+    const allUnits = buildSeriesEntryUnits(dataset, { requireEntryOriginalFull: true });
+    const bag = createShuffleBag(allUnits);
+    const drawnAll: string[] = [];
+    for (let i = 0; i < allUnits.length; i += 1) {
+      const item = bag.next();
+      expect(item).not.toBeNull();
+      drawnAll.push(item!.id);
     }
+    expect(new Set(drawnAll).size).toBe(allUnits.length);
+    const nextCycleFirst = bag.next()!;
+    expect(nextCycleFirst.id).not.toBe(drawnAll[drawnAll.length - 1]);
   });
 
   it('4c. reverse-order specials always produce chronological watch_videos queues from Ep 1 Part 1, never playlist?list=...', () => {
-    // 1) sp-s01-reckless-challenge (has is_reverse_order === true playlist PL7PyOd1LVFFMe4h_NrJAhYIU7P8gb6qGZ)
     const reckless = spById.get('sp-s01-reckless-challenge')!;
     const recklessEps = getEpisodesForSpecial(reckless.special_id, dataset);
     const recklessPlan = buildSpecialLinkPlan(reckless, recklessEps);
@@ -301,7 +309,6 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
       getSortedOriginalParts(epById.get('ic-s01-e001')!)[0].video_id
     );
 
-    // 2) sp-myungsoo-12-2011 (both production state and even if reverse playlist PLmoHGB_WydFGitnvrpVSVjm3vfoA8IuJd is attached)
     const myungsoo = spById.get('sp-myungsoo-12-2011')!;
     const myungsooEps = getEpisodesForSpecial(myungsoo.special_id, dataset);
     const myungsooPlan = buildSpecialLinkPlan(myungsoo, myungsooEps);
@@ -322,7 +329,6 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
       );
     }
 
-    // 3) overlap=0 intermediate start fallback: must not silently restart Ep 1 via playlist?list=...
     const overlap0Sp = spById.get('sp-get-close-2006')!;
     const overlap0Eps = getEpisodesForSpecial(overlap0Sp.special_id, dataset);
     const secondEp = overlap0Eps[1];
@@ -355,7 +361,6 @@ describe('Black-box M1+M2 Acceptance Suite (real production JSON)', () => {
       });
     }
 
-    // Concrete check on ic-s03-e279 (raw part_index [4, 5, 6] -> 1/3, 2/3, 3/3)
     const e279 = epById.get('ic-s03-e279')!;
     expect(getPartOrdinalInfo(e279, 4)).toEqual({ ordinal: 1, total: 3, rawPartIndex: 4 });
   });

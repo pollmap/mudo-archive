@@ -337,6 +337,22 @@ def crawl_primary_sources(
                 item["season_ep_number"] = season_ep_num
             mbc_search_playlists.append(item)
 
+    # Merge cached/discovered targeted MBCentertainment date playlists missed by year-scoped top-80 search
+    targeted_cache = CACHE_DIR / "mbc_targeted_playlists.json"
+    if targeted_cache.exists():
+        try:
+            targeted_payload = json.loads(targeted_cache.read_text(encoding="utf-8"))
+            for entry in targeted_payload.get("entries") or []:
+                pl_id = str(entry.get("id") or "").strip()
+                if not pl_id or pl_id in seen_mbc_pl_ids:
+                    continue
+                if str(entry.get("channel_id") or "") not in ("", MBC_ENT_CHANNEL_ID):
+                    continue
+                seen_mbc_pl_ids.add(pl_id)
+                mbc_search_playlists.append(dict(entry))
+        except (OSError, json.JSONDecodeError):
+            pass
+
     # 4. 오분순삭 blacklist sample
     obunsunsak_raw = run_yt_dlp_flat(
         OBUNSUNSAK_SEARCH_URL,
@@ -449,11 +465,35 @@ def crawl_primary_sources(
             if not entry.get("channel"):
                 entry["channel"] = "옛드"
 
+    # Load cached/targeted MBCentertainment individual video uploads (covers unplaylisted air dates)
+    mbc_targeted_videos: list[dict[str, Any]] = []
+    seen_mbc_target_vids: set[str] = set()
+    targeted_vid_cache = CACHE_DIR / "mbc_targeted_videos.json"
+    if targeted_vid_cache.exists():
+        try:
+            targeted_vid_payload = json.loads(targeted_vid_cache.read_text(encoding="utf-8"))
+            for entry in targeted_vid_payload.get("entries") or []:
+                vid = str(entry.get("id") or "").strip()
+                if not vid or vid in seen_mbc_target_vids:
+                    continue
+                if str(entry.get("channel_id") or "") not in ("", MBC_ENT_CHANNEL_ID):
+                    continue
+                seen_mbc_target_vids.add(vid)
+                e_copy = dict(entry)
+                if not e_copy.get("channel_id"):
+                    e_copy["channel_id"] = MBC_ENT_CHANNEL_ID
+                if not e_copy.get("channel"):
+                    e_copy["channel"] = "MBCentertainment"
+                mbc_targeted_videos.append(e_copy)
+        except (OSError, json.JSONDecodeError):
+            pass
+
     return {
         "ollkeul_total_scanned": ollkeul_total_scanned,
         "ollkeul_upload_entries": ollkeul_upload_entries,
         "ollkeul_playlists": ollkeul_playlists,
         "mbc_search_playlists": mbc_search_playlists,
+        "mbc_targeted_videos": mbc_targeted_videos,
         "obunsunsak_videos": obunsunsak_videos,
         "curated_playlists": curated_playlists,
         "yetdeu_upload_entries": yetdeu_upload_entries,
@@ -470,12 +510,48 @@ def crawl_mbc_segmented_playlists(
 ) -> list[dict[str, Any]]:
     """Fetch MBCentertainment `Infinite Challenge YYYYMMDD` playlists matching target dates."""
     target_metas: list[dict[str, Any]] = []
+    covered_dates: set[str] = set()
+    seen_pl_ids: set[str] = set()
     for pl in mbc_search_playlists:
+        pl_id = str(pl.get("id") or "").strip()
         pl_dates = set(pl.get("parsed_air_dates") or [])
         if pl.get("parsed_air_date"):
             pl_dates.add(str(pl["parsed_air_date"]))
         if pl_dates & uncovered_dates:
-            target_metas.append(pl)
+            if pl_id and pl_id not in seen_pl_ids:
+                seen_pl_ids.add(pl_id)
+                target_metas.append(pl)
+            covered_dates.update(pl_dates)
+
+    # When crawling live, search specific `Infinite Challenge YYYYMMDD` playlists for any missing dates
+    missing_dates = sorted(d for d in uncovered_dates if d not in covered_dates and d >= "2006-05-06")
+    if not skip_crawl and missing_dates:
+        for air_date in missing_dates:
+            d8 = air_date.replace("-", "")
+            q = quote_plus(f"Infinite Challenge {d8}")
+            search_url = f"https://www.youtube.com/results?search_query={q}&sp=EgIQAw%3D%3D"
+            payload = run_yt_dlp_flat(
+                search_url,
+                f"mbc_date_search_{d8}",
+                skip_crawl=False,
+                playlist_end=8,
+                timeout_sec=25,
+            )
+            if not payload:
+                continue
+            for entry in payload.get("entries") or []:
+                pl_id = str(entry.get("id") or "").strip()
+                title = str(entry.get("title") or "")
+                ch_id = str(entry.get("channel_id") or "")
+                if not pl_id or pl_id in seen_pl_ids or ch_id != MBC_ENT_CHANNEL_ID:
+                    continue
+                parsed_dates = parse_mbc_segmented_playlist_dates(title)
+                if air_date in parsed_dates:
+                    seen_pl_ids.add(pl_id)
+                    item = dict(entry)
+                    item["parsed_air_date"] = parsed_dates[0]
+                    item["parsed_air_dates"] = parsed_dates
+                    target_metas.append(item)
 
     fetched = _fetch_playlists_parallel(
         target_metas,

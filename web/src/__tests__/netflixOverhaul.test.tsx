@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
   ArchiveDataset,
@@ -13,22 +13,33 @@ import type {
   Special,
   YouTubeCatalogItem,
 } from '../types/archive';
-import { clearDatasetCache, setDatasetForTest } from '../lib/dataLoader';
-import { getEraCastMembers, getSpecialCastMembers } from '../lib/seriesEntry';
-import { createEmptyWatchState } from '../lib/watchStore';
-import ArchiveStructureViz from '../components/ArchiveStructureViz';
-import DetailDrawer from '../components/DetailDrawer';
-import EpisodeCard from '../components/EpisodeCard';
-import OntologyExplorer, { DEFAULT_EXPLORE_FILTERS } from '../components/OntologyExplorer';
-import OntologyGraphView from '../components/OntologyGraphView';
-import TastePicker from '../components/TastePicker';
-import XAxisArchiveTimeline from '../components/XAxisArchiveTimeline';
+import { clearDatasetCache, getEpisodeById, setDatasetForTest } from '../lib/dataLoader';
+import { buildSeriesEntryUnits, getEraCastMembers, getSpecialCastMembers } from '../lib/seriesEntry';
+import { getEpisodeThumbnailUrls } from '../components/ThumbnailImage';
+import App from '../App';
+import BrowseGridView, { DEFAULT_BROWSE_FILTERS } from '../components/BrowseGridView';
+import DetailModal from '../components/DetailModal';
+import InstantRandomView from '../components/InstantRandomView';
+import Top10Rail from '../components/Top10Rail';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WEB_DIR = path.resolve(__dirname, '../..');
 const PUBLIC_DIR = path.join(WEB_DIR, 'public');
 const PUBLIC_DATA_DIR = path.join(PUBLIC_DIR, 'data');
+
+const FORBIDDEN_TERMS = [
+  '온톨로지',
+  'X축',
+  '내 기록',
+  '봤어요',
+  '시청 완료',
+  '시청 완료 체크',
+  '찜한 화',
+  '안 본 화',
+  '취향 추천',
+  '1 / 5단계',
+] as const;
 
 function readPublicJson<T>(filename: string): T {
   return JSON.parse(fs.readFileSync(path.join(PUBLIC_DATA_DIR, filename), 'utf8')) as T;
@@ -47,7 +58,13 @@ function listFilesRecursive(dir: string): string[] {
   return out;
 }
 
-describe('MUDOFLIX M4 Overhaul Acceptance & Regression Suite', () => {
+function assertNoForbiddenTerms(text: string, contextLabel: string): void {
+  for (const term of FORBIDDEN_TERMS) {
+    expect(text, `[${contextLabel}] Forbidden term "${term}" leaked`).not.toContain(term);
+  }
+}
+
+describe('MUDOFLIX Netflix Overhaul Acceptance & Regression Suite', () => {
   let dataset: ArchiveDataset;
 
   beforeAll(() => {
@@ -65,13 +82,14 @@ describe('MUDOFLIX M4 Overhaul Acceptance & Regression Suite', () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   afterAll(() => {
     clearDatasetCache();
   });
 
-  describe('1. Brand assets, HTML metadata, and dark PWA manifest', () => {
+  describe('1. Brand assets, HTML/manifest metadata, Netflix CSS tokens, and forbidden-copy purge', () => {
     it('contains zero legacy .svg files in web/public and ships all dark PNG/ICO/OG assets', () => {
       const publicFiles = listFilesRecursive(PUBLIC_DIR);
       const svgFiles = publicFiles.filter((f) => f.toLowerCase().endsWith('.svg'));
@@ -94,7 +112,7 @@ describe('MUDOFLIX M4 Overhaul Acceptance & Regression Suite', () => {
       }
     });
 
-    it('verifies index.html cache-busted favicons, #141414 theme-color, absolute OG/Twitter URLs, and manifest.webmanifest', () => {
+    it('verifies index.html & manifest.webmanifest preserve PWA/OG metadata with zero forbidden copy', () => {
       const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
       expect(html).toContain('<meta name="theme-color" content="#141414"');
       expect(html).toContain('./favicon.ico?v=20261226');
@@ -105,33 +123,40 @@ describe('MUDOFLIX M4 Overhaul Acceptance & Regression Suite', () => {
       expect(html).toContain('property="og:image" content="https://pollmap.github.io/mudo-archive/og-image.png?v=20261226"');
       expect(html).toContain('name="twitter:image" content="https://pollmap.github.io/mudo-archive/og-image.png?v=20261226"');
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
+      assertNoForbiddenTerms(html, 'index.html');
 
-      const manifest = JSON.parse(
-        fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8')
-      ) as {
+      const manifestRaw = fs.readFileSync(path.join(PUBLIC_DIR, 'manifest.webmanifest'), 'utf8');
+      assertNoForbiddenTerms(manifestRaw, 'manifest.webmanifest');
+      const manifest = JSON.parse(manifestRaw) as {
         background_color: string;
         theme_color: string;
+        start_url: string;
+        scope: string;
         icons: Array<{ sizes: string; purpose?: string; src: string }>;
       };
       expect(manifest.background_color).toBe('#141414');
       expect(manifest.theme_color).toBe('#141414');
+      expect(manifest.start_url).toBe('./');
+      expect(manifest.scope).toBe('./');
+      expect(manifest.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any')).toBe(true);
+      expect(manifest.icons.some((i) => i.sizes === '192x192' && i.purpose === 'maskable')).toBe(true);
+      expect(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'any')).toBe(true);
+      expect(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable')).toBe(true);
+    });
 
-      const has192Any = manifest.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any');
-      const has192Maskable = manifest.icons.some(
-        (i) => i.sizes === '192x192' && i.purpose === 'maskable'
-      );
-      const has512Any = manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'any');
-      const has512Maskable = manifest.icons.some(
-        (i) => i.sizes === '512x512' && i.purpose === 'maskable'
-      );
-      expect(has192Any).toBe(true);
-      expect(has192Maskable).toBe(true);
-      expect(has512Any).toBe(true);
-      expect(has512Maskable).toBe(true);
+    it('defines Netflix colors, GPU motion keyframes, reduced-motion, and hover-capable media rules in index.css', () => {
+      const css = fs.readFileSync(path.join(WEB_DIR, 'src', 'index.css'), 'utf8');
+      expect(css).toContain('#141414');
+      expect(css).toContain('#181818');
+      expect(css).toContain('#E50914');
+      expect(css).toContain('nf-hero-enter');
+      expect(css).toContain('nf-modal-in');
+      expect(css).toContain('prefers-reduced-motion: reduce');
+      expect(css).toContain('@media (hover: hover)');
     });
   });
 
-  describe('2. Zero-truncation cast display across helpers and all UI views', () => {
+  describe('2. Zero-truncation cast display & DetailModal interactive contracts', () => {
     it('extracts complete cast members for era-1, era-2, and multi-episode specials via seriesEntry helpers', () => {
       const era1 = dataset.eras.find((e) => e.era_id === 'era-1-reckless')!;
       const era2 = dataset.eras.find((e) => e.era_id === 'era-2-unreasonable')!;
@@ -150,24 +175,22 @@ describe('MUDOFLIX M4 Overhaul Acceptance & Regression Suite', () => {
         (sp) => getSpecialCastMembers(sp, dataset).length >= 7
       )!;
       expect(richSpecial).toBeDefined();
-      const spCast = getSpecialCastMembers(richSpecial, dataset);
-      expect(spCast.length).toBeGreaterThanOrEqual(7);
+      expect(getSpecialCastMembers(richSpecial, dataset).length).toBeGreaterThanOrEqual(7);
     });
 
-    it('renders full cast lists without 3-member truncation in EpisodeCard, OntologyExplorer, ArchiveStructureViz, DetailDrawer, and TastePicker', () => {
-      // A. EpisodeCard with 7+ cast members
+    it('renders full cast lists without truncation across BrowseGridView, DetailModal, and InstantRandomView', () => {
       const richEpisode = dataset.episodes.find((ep) => ep.cast_members.length >= 7)!;
       expect(richEpisode).toBeDefined();
+
       render(
-        <EpisodeCard
-          episode={richEpisode}
-          watchStatus="unwatched"
-          isBookmarked={false}
+        <BrowseGridView
+          dataset={dataset}
+          mode="episodes"
+          filters={{ ...DEFAULT_BROWSE_FILTERS, query: richEpisode.title_ko }}
           urlMode="https"
-          tagLabelMap={new Map()}
+          onFiltersChange={vi.fn()}
           onOpenDetail={vi.fn()}
-          onToggleWatched={vi.fn()}
-          onToggleBookmark={vi.fn()}
+          onOpenQueueSheet={vi.fn()}
         />
       );
       const epCastEl = screen.getByTestId(`episode-cast-${richEpisode.episode_id}`);
@@ -175,269 +198,194 @@ describe('MUDOFLIX M4 Overhaul Acceptance & Regression Suite', () => {
         expect(epCastEl.textContent).toContain(member);
       }
 
-      // B. OntologyExplorer Special Card with 7+ cast members
       cleanup();
-      const richSpecial = dataset.specials.find(
-        (sp) => getSpecialCastMembers(sp, dataset).length >= 7
-      )!;
-      const expectedSpCast = getSpecialCastMembers(richSpecial, dataset);
+      const onClose = vi.fn();
+      const onSelectFilter = vi.fn();
+      const richSpecial = dataset.specials.find((s) => s.special_id === richEpisode.special_id);
       render(
-        <OntologyExplorer
-          dataset={dataset}
-          watchState={createEmptyWatchState()}
-          urlMode="https"
-          filters={{ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', query: richSpecial.title_ko }}
-          onFiltersChange={vi.fn()}
-          onOpenDetail={vi.fn()}
-          onToggleWatched={vi.fn()}
-          onToggleBookmark={vi.fn()}
-          onOpenQueueSheet={vi.fn()}
-        />
-      );
-      const spCastEl = screen.getByTestId(`special-cast-${richSpecial.special_id}`);
-      for (const member of expectedSpCast) {
-        expect(spCastEl.textContent).toContain(member);
-      }
-
-      // C. ArchiveStructureViz: Era 1 (6), Era 2 (8), and 4 highlight specials per year (no .slice(0, 3))
-      cleanup();
-      render(
-        <ArchiveStructureViz
-          dataset={dataset}
-          watchState={createEmptyWatchState()}
-          onFilterByEra={vi.fn()}
-          onFilterByFormat={vi.fn()}
-          onFilterByYear={vi.fn()}
-          onFilterByPlayableFull={vi.fn()}
-          onOpenEpisode={vi.fn()}
-        />
-      );
-      const era1CastEl = screen.getByTestId('structure-era-cast-era-1-reckless');
-      for (const member of ['유재석', '박명수', '정형돈', '노홍철', '표영호', '이켠']) {
-        expect(era1CastEl.textContent).toContain(member);
-      }
-      const era2CastEl = screen.getByTestId('structure-era-cast-era-2-unreasonable');
-      for (const member of ['이윤석', '조혜련', '하하', '정준하']) {
-        expect(era2CastEl.textContent).toContain(member);
-      }
-      const fourHighlightYear = dataset.ontology.years?.find(
-        (y) => y.highlight_special_ids.length === 4
-      );
-      if (fourHighlightYear) {
-        const yearRow = screen.getByTestId(`year-matrix-row-${fourHighlightYear.year}`);
-        const highlightButtons = within(yearRow).getAllByTestId(
-          new RegExp(`^year-highlight-special-${fourHighlightYear.year}-`)
-        );
-        expect(highlightButtons).toHaveLength(4);
-      }
-
-      // D. DetailDrawer: renders all cast_members
-      cleanup();
-      render(
-        <DetailDrawer
+        <DetailModal
           episode={richEpisode}
           dataset={dataset}
-          specialEpisodes={[]}
+          special={richSpecial}
+          specialEpisodes={richSpecial ? dataset.episodes.filter((e) => e.special_id === richSpecial.special_id) : []}
           relatedSpecials={[]}
-          ontology={dataset.ontology}
-          watchState={createEmptyWatchState()}
           urlMode="https"
-          onClose={vi.fn()}
+          onClose={onClose}
           onSelectEpisode={vi.fn()}
           onSelectSpecial={vi.fn()}
-          onToggleWatched={vi.fn()}
-          onTogglePartWatched={vi.fn()}
-          onToggleBookmark={vi.fn()}
-          onSelectOntologyTag={vi.fn()}
+          onSelectFilter={onSelectFilter}
           onOpenQueueSheet={vi.fn()}
         />
       );
+
       const detailCastEl = screen.getByTestId('detail-cast-members');
-      expect(detailCastEl.textContent).toContain(`고정 멤버 (${richEpisode.cast_members.length}인)`);
       for (const member of richEpisode.cast_members) {
         expect(detailCastEl.textContent).toContain(member);
       }
+      assertNoForbiddenTerms(screen.getByTestId('detail-modal').textContent ?? '', 'DetailModal');
 
-      // E. TastePicker results: renders all cast members for top recommendation without 3-member cap
+      // Escape key closes DetailModal
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      // Clicking a format tag calls onSelectFilter({ format })
+      const firstFmt = richEpisode.ontology.format[0];
+      fireEvent.click(screen.getByTestId(`detail-tag-format-${firstFmt}`));
+      expect(onSelectFilter).toHaveBeenCalledWith({ format: firstFmt });
+
+      // InstantRandomView: 1-click mood chips, full cast, no forbidden copy
       cleanup();
       render(
-        <TastePicker
+        <InstantRandomView
           dataset={dataset}
-          watchState={createEmptyWatchState()}
           urlMode="https"
           onOpenDetail={vi.fn()}
           onOpenQueueSheet={vi.fn()}
         />
       );
-      for (let step = 0; step < 4; step += 1) {
-        const firstOption = screen.getAllByTestId(/^taste-option-/)[0];
-        fireEvent.click(firstOption);
-      }
-      fireEvent.click(screen.getByTestId('taste-submit-btn'));
-      const rec1Cast = screen.getByTestId('taste-rec-cast-1');
-      // Every recommended real episode/special has >= 4 core cast members; verify none are truncated to 3
+      const rec1Cast = screen.getByTestId('random-rec-cast-1');
       const renderedCastTokens = (rec1Cast.textContent ?? '')
-        .replace(/^출연\s*·\s*/, '')
         .split('·')
         .map((s) => s.trim())
         .filter(Boolean);
       expect(renderedCastTokens.length).toBeGreaterThanOrEqual(4);
       expect(rec1Cast.textContent).not.toContain('...');
+      assertNoForbiddenTerms(screen.getByTestId('instant-random-view').textContent ?? '', 'InstantRandomView');
     });
   });
 
-  describe('3. Co-aired special thumbnails & XAxisArchiveTimeline matrix', () => {
-    it('connects co-aired entry_episode_id thumbnail for sp-hanamana-3 in SpecialThumbnailCollage', () => {
-      const hana = dataset.specials.find((s) => s.special_id === 'sp-hanamana-3')!;
-      expect(hana).toBeDefined();
+  describe('3. Co-aired special thumbnails, Top10Rail fallback, and full App integration', () => {
+    it('connects co-aired entry_episode_id thumbnail for sp-hanamana-3 in BrowseGridView TitleCard', () => {
+      const hanaSpecial = dataset.specials.find((s) => s.special_id === 'sp-hanamana-3')!;
+      const entryEp = getEpisodeById(hanaSpecial.entry_episode_id!, dataset)!;
+      const entryThumbUrl = getEpisodeThumbnailUrls(entryEp).thumbnailUrl;
 
       render(
-        <OntologyExplorer
+        <BrowseGridView
           dataset={dataset}
-          watchState={createEmptyWatchState()}
+          mode="specials"
+          filters={{ ...DEFAULT_BROWSE_FILTERS, query: '하나마나 시즌3' }}
           urlMode="https"
-          filters={{ ...DEFAULT_EXPLORE_FILTERS, viewMode: 'specials', query: '하나마나 시즌3' }}
           onFiltersChange={vi.fn()}
           onOpenDetail={vi.fn()}
-          onToggleWatched={vi.fn()}
-          onToggleBookmark={vi.fn()}
           onOpenQueueSheet={vi.fn()}
         />
       );
 
-      const hanaCard = screen.getByTestId('special-card-sp-hanamana-3');
-      const collage = within(hanaCard).getByTestId('special-collage-sp-hanamana-3');
-      const imgs = collage.querySelectorAll('img');
+      const hanaCard = screen.getByTestId('title-card-sp-hanamana-3');
+      const imgs = Array.from(hanaCard.querySelectorAll('img'));
       expect(imgs.length).toBeGreaterThanOrEqual(1);
-    });
-
-    it('renders full 292 specials across 9 swimlanes and 616-episode barcode with era zoom & cast filtering', () => {
-      const onOpenEpisode = vi.fn();
-      const { container } = render(
-        <XAxisArchiveTimeline
-          dataset={dataset}
-          watchState={createEmptyWatchState()}
-          urlMode="https"
-          onOpenEpisode={onOpenEpisode}
-        />
-      );
-
-      const root = screen.getByTestId('xaxis-archive-timeline');
-      expect(root.textContent).toContain(`전체 ${dataset.specials.length}특집 × ${dataset.episodes.length}화`);
-
-      const specialNodes = container.querySelectorAll('[data-testid^="xaxis-special-node-"]');
-      expect(specialNodes).toHaveLength(dataset.specials.length);
-
-      const barcodeNodes = container.querySelectorAll('[data-testid^="xaxis-barcode-ep-"]');
-      expect(barcodeNodes).toHaveLength(dataset.episodes.length);
-
-      // Verify 9 core format swimlanes exist
-      const lanes = container.querySelectorAll('[data-testid^="xaxis-lane-"]');
-      expect(lanes).toHaveLength(9);
-
-      // Era zoom into 1기 무모한 도전
-      fireEvent.click(screen.getByTestId('xaxis-zoom-era-1-reckless'));
-      expect(screen.getByTestId('xaxis-zoom-era-1-reckless').getAttribute('aria-pressed')).toBe('true');
-
-      // Cast filter for 2005 early member 표영호
-      fireEvent.click(screen.getByTestId('xaxis-member-chip-pyo_youngho'));
-      expect(screen.getByTestId('xaxis-member-chip-pyo_youngho').getAttribute('aria-pressed')).toBe('true');
-      expect(screen.getByTestId('xaxis-special-preview-cast').textContent).toContain('표영호');
-
-      // Reset filters
-      fireEvent.click(screen.getByTestId('xaxis-reset-filters-btn'));
-      expect(screen.getByTestId('xaxis-zoom-all').getAttribute('aria-pressed')).toBe('true');
-    });
-
-    it('defensively renders XAxisArchiveTimeline on tiny single-year mock data without NaN styles', () => {
-      const tinyEp: Episode = {
-        ...dataset.episodes[0],
-        episode_id: 'mock-e001',
-        global_number: 1,
-        air_date: '2011-06-11',
-        special_id: 'mock-sp-1',
-      };
-      const tinySp: Special = {
-        ...dataset.specials[0],
-        special_id: 'mock-sp-1',
-        episode_ids: ['mock-e001'],
-        episode_count: 1,
-        start_date: '2011-06-11',
-        end_date: '2011-06-11',
-      };
-      const tinyDataset: ArchiveDataset = {
-        ...dataset,
-        episodes: [tinyEp],
-        specials: [tinySp],
-      };
-
-      const { container } = render(
-        <XAxisArchiveTimeline
-          dataset={tinyDataset}
-          watchState={createEmptyWatchState()}
-          urlMode="https"
-          onOpenEpisode={vi.fn()}
-        />
-      );
-
-      expect(screen.getByTestId('xaxis-archive-timeline')).toBeDefined();
-      expect(container.querySelectorAll('[data-testid^="xaxis-special-node-"]')).toHaveLength(1);
-      expect(container.querySelectorAll('[data-testid^="xaxis-barcode-ep-"]')).toHaveLength(1);
-
-      const styledNodes = container.querySelectorAll('[style]');
-      for (const el of styledNodes) {
-        expect(el.getAttribute('style') ?? '').not.toContain('NaN');
+      if (entryThumbUrl) {
+        expect(imgs.some((img) => img.src === entryThumbUrl)).toBe(true);
       }
     });
-  });
 
-  describe('4. OntologyGraphView hub-node slice & neighbor jump regression', () => {
-    it('jumps from sports node (sp-worldcup-2006) to hub era node (era:era-3-early-classic) without hub truncation or fallback and keeps <= 22 SVG nodes', () => {
-      const { container } = render(
-        <OntologyGraphView
+    it('renders Top10Rail cleanly even on small datasets', () => {
+      const fewUnits = buildSeriesEntryUnits(dataset).slice(0, 3);
+      render(
+        <Top10Rail
+          title="오늘의 무도 TOP 10"
+          items={fewUnits}
           dataset={dataset}
           urlMode="https"
-          onOpenEpisode={vi.fn()}
-          onFilterByEra={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onOpenQueueSheet={vi.fn()}
         />
       );
+      expect(screen.getByTestId('top10-rail')).toBeDefined();
+      expect(screen.getAllByTestId(/^top10-item-/)).toHaveLength(3);
+    });
 
-      // Switch to sports cluster and select sp-worldcup-2006
-      fireEvent.click(screen.getByTestId('graph-cluster-btn-sports'));
-      const sportsNodes = container.querySelectorAll('[data-graph-node="true"]');
-      expect(sportsNodes.length).toBeGreaterThan(0);
-      expect(sportsNodes.length).toBeLessThanOrEqual(22);
+    it('mounts App with Netflix 4-tab layout, search transition, DetailModal, YouTubeGuideModal, and zero forbidden terms', async () => {
+      clearDatasetCache();
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      const fileMap: Record<string, unknown> = {
+        'eras.json': dataset.eras,
+        'ontology.json': dataset.ontology,
+        'specials.json': dataset.specials,
+        'episodes.json': dataset.episodes,
+        'youtube_catalog.json': dataset.youtubeCatalog,
+        'playlists.json': dataset.playlists,
+        'coverage_report.json': dataset.coverageReport,
+      };
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        const fileName = url.split('/').pop() ?? '';
+        return new Response(JSON.stringify(fileMap[fileName]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
 
-      const worldcupNode = screen.getByTestId('graph-node-sp-worldcup-2006');
-      fireEvent.click(worldcupNode);
+      const { container } = render(<App />);
+      await waitFor(() => {
+        expect(screen.getByTestId('hero-billboard')).toBeDefined();
+      });
 
-      const inspector = screen.getByTestId('graph-node-inspector');
-      expect(inspector.textContent).toContain('독일 월드컵');
+      expect(screen.getByTestId('netflix-header')).toBeDefined();
+      expect(screen.getByTestId('top10-rail')).toBeDefined();
+      expect(screen.getAllByTestId(/^top10-item-/)).toHaveLength(10);
+      expect(screen.getByTestId('rail-chase')).toBeDefined();
+      expect(screen.getByTestId('rail-meal')).toBeDefined();
+      assertNoForbiddenTerms(container.textContent ?? '', 'App-home');
 
-      // Jump to connected era hub neighbor (era:era-3-early-classic -> '3기 초기 도약')
-      const eraJumpBtn = within(inspector).getByRole('button', { name: /3기 초기 도약/ });
-      fireEvent.click(eraJumpBtn);
+      // Typing in header search transitions from home -> specials + shows cross-tab switcher chip
+      fireEvent.click(screen.getByTestId('header-search-toggle'));
+      fireEvent.change(screen.getByTestId('header-search-input'), {
+        target: { value: '무한상사' },
+      });
+      expect(screen.getByTestId('browse-specials-list')).toBeDefined();
+      expect(screen.getByTestId('cross-tab-switch-episodes').textContent).toContain('전체 회차에서도');
+      assertNoForbiddenTerms(container.textContent ?? '', 'App-search-specials');
 
-      // Must switch to 'hub' cluster and preserve exact era:era-3-early-classic node (no fallback)
-      expect(screen.getByTestId('graph-cluster-btn-hub').getAttribute('aria-pressed')).toBe('true');
-      const hubNodes = container.querySelectorAll('[data-graph-node="true"]');
-      expect(hubNodes.length).toBeGreaterThan(0);
-      expect(hubNodes.length).toBeLessThanOrEqual(22);
+      // Cross-tab switcher jumps to episodes tab with matching search results
+      fireEvent.click(screen.getByTestId('cross-tab-switch-episodes'));
+      expect(screen.getByTestId('browse-episodes-list')).toBeDefined();
+      expect(screen.getByTestId('cross-tab-switch-specials').textContent).toContain('특집에서도');
 
-      // All era hubs era-2..era-6 must remain present in hub cluster (MAX_HUB_NODES = 12)
-      for (const eraHubId of [
-        'era:era-2-unreasonable',
-        'era:era-3-early-classic',
-        'era:era-4-golden-6',
-        'era:era-5-10th-anniv',
-        'era:era-6-late-finale',
-      ]) {
-        expect(screen.getByTestId(`graph-node-${eraHubId}`)).toBeDefined();
-      }
+      // Searching a single-episode special auto-falls back from multi -> all in specials tab
+      fireEvent.change(screen.getByTestId('header-search-input'), {
+        target: { value: '빨간 하이힐' },
+      });
+      fireEvent.click(screen.getByTestId('nav-tab-specials'));
+      expect(screen.getByTestId('special-scope-all').getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByTestId('browse-specials-list').textContent).toContain('빨간 하이힐');
 
-      const updatedInspector = screen.getByTestId('graph-node-inspector');
-      expect(updatedInspector.textContent).toContain('방송 시대');
-      expect(updatedInspector.textContent).toContain('무한도전 초기·전성기 도약');
+      // Clearing search stays on specials and restores multi default
+      fireEvent.click(screen.getByTestId('header-search-clear'));
+      expect(screen.getByTestId('browse-specials-list')).toBeDefined();
+      expect(screen.getByTestId('special-scope-multi').getAttribute('aria-pressed')).toBe('true');
+
+      // Cross-tab filter isolation: picking 2018 in episodes does not leak into specials
+      fireEvent.click(screen.getByTestId('nav-tab-episodes'));
+      expect(screen.getByTestId('browse-episodes-list')).toBeDefined();
+      fireEvent.click(screen.getByTestId('browse-year-bar-2018'));
+      expect(screen.getByTestId('browse-grid-view').textContent).toContain('12개');
+      fireEvent.click(screen.getByTestId('nav-tab-specials'));
+      expect(screen.getByTestId('browse-specials-list')).toBeDefined();
+      expect(screen.getByTestId('browse-grid-view').textContent).not.toContain('12개');
+      assertNoForbiddenTerms(container.textContent ?? '', 'App-specials-isolated');
+
+      // Return home -> click rail-long-travel-see-all -> includes both long_project and travel_variety
+      fireEvent.click(screen.getByTestId('nav-tab-home'));
+      fireEvent.click(screen.getByTestId('rail-long-travel-see-all'));
+      expect(screen.getByTestId('browse-specials-list')).toBeDefined();
+      expect(screen.getByTestId('active-format-filter-badge').textContent).toContain('장기 도전 · 해외 특집');
+
+      // Switch to random tab
+      fireEvent.click(screen.getByTestId('nav-tab-random'));
+      expect(screen.getByTestId('instant-random-view')).toBeDefined();
+      assertNoForbiddenTerms(container.textContent ?? '', 'App-random');
+
+      // Open YouTubeGuideModal & verify zero forbidden terms
+      fireEvent.click(screen.getByTestId('open-youtube-guide-btn'));
+      expect(screen.getByTestId('youtube-guide-modal')).toBeDefined();
+      assertNoForbiddenTerms(screen.getByTestId('youtube-guide-modal').textContent ?? '', 'App-YouTubeGuideModal');
+      fireEvent.click(screen.getByTestId('close-youtube-guide-btn'));
+
+      // Header shuffle returns to home
+      fireEvent.click(screen.getByTestId('header-shuffle-btn'));
+      expect(screen.getByTestId('hero-billboard')).toBeDefined();
     });
   });
 });

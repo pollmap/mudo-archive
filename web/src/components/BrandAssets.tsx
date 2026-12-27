@@ -14,6 +14,7 @@ export interface MudoEmblemProps {
   className?: string;
   title?: string;
   withBacking?: boolean;
+  variant?: 'editorial' | 'sticker';
 }
 
 export function MudoEmblem({
@@ -21,8 +22,10 @@ export function MudoEmblem({
   className = '',
   title = '무한도전 공식 로고',
   withBacking = false,
+  variant = 'editorial',
 }: MudoEmblemProps) {
   const src = resolveBrandAssetUrl('brand/mudo-logo.png');
+  const applySticker = !withBacking && variant === 'sticker';
   const imgEl = (
     <img
       src={src}
@@ -30,14 +33,14 @@ export function MudoEmblem({
       width={Math.round(size * 1.5)}
       height={size}
       decoding="async"
-      className={`object-contain select-none shrink-0 ${withBacking ? '' : 'mudo-logo-sticker'} ${className}`}
+      className={`object-contain select-none shrink-0 ${applySticker ? 'mudo-logo-sticker' : ''} ${className}`}
       style={
-        withBacking
-          ? undefined
-          : {
+        applySticker
+          ? {
               filter:
                 'drop-shadow(0 0 1.5px rgba(250,248,242,0.96)) drop-shadow(0 0 5px rgba(250,248,242,0.45))',
             }
+          : undefined
       }
     />
   );

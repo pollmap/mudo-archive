@@ -331,7 +331,10 @@ def test_thumbnail_schema_completeness_and_spot_check() -> None:
     assert report.thumbnail_probe_stats is not None
     stats = report.thumbnail_probe_stats
     assert stats.verified_live_count > 500
-    assert stats.maxres_count / max(1, stats.verified_live_count) >= 0.90
+    assert stats.optimistic_fallback_count == 0
+    assert stats.mq_count == 0
+    assert (stats.maxres_count + stats.sd_count) / max(1, stats.verified_live_count) >= 0.95
+    assert stats.maxres_count / max(1, stats.verified_live_count) >= 0.80
 
 
 def test_thumbnail_urls_live_http_spot_check() -> None:

@@ -374,7 +374,31 @@ export function SpecialThumbnailCollage({
     return (
       <div
         data-testid={testId}
-        className={`aspect-video w-full grid grid-cols-2 gap-[2px] rounded-lg overflow-hidden bg-[#181818] ${className}`}
+        className={`aspect-video w-full grid grid-cols-2 items-center gap-[2px] rounded-lg overflow-hidden bg-[#141414] ${className}`}
+      >
+        {tiles.map((tile, idx) => (
+          <div key={`${tile.thumbnailUrl}-${idx}`} className="w-full">
+            <ThumbnailImage
+              thumbnailUrl={tile.thumbnailUrl}
+              hqThumbnailUrl={tile.hqThumbnailUrl}
+              alt={`${special.title_ko} 썸네일 ${idx + 1}`}
+              badge={`${idx + 1}화`}
+              placeholderTitle={special.title_ko}
+              formatId={formatId}
+              eraId={eraId}
+              compact
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (tiles.length === 3) {
+    return (
+      <div
+        data-testid={testId}
+        className={`aspect-video w-full grid grid-cols-2 grid-rows-2 gap-[2px] rounded-lg overflow-hidden bg-[#141414] ${className}`}
       >
         {tiles.map((tile, idx) => (
           <div key={`${tile.thumbnailUrl}-${idx}`} className="w-full h-full min-h-0">
@@ -391,44 +415,14 @@ export function SpecialThumbnailCollage({
             />
           </div>
         ))}
-      </div>
-    );
-  }
-
-  if (tiles.length === 3) {
-    return (
-      <div
-        data-testid={testId}
-        className={`aspect-video w-full grid grid-cols-2 grid-rows-2 gap-[2px] rounded-lg overflow-hidden bg-[#181818] ${className}`}
-      >
-        <div className="row-span-2 w-full h-full min-h-0">
-          <ThumbnailImage
-            thumbnailUrl={tiles[0].thumbnailUrl}
-            hqThumbnailUrl={tiles[0].hqThumbnailUrl}
-            alt={`${special.title_ko} 썸네일 1`}
-            badge={`특집 · ${special.episode_count}화`}
-            placeholderTitle={special.title_ko}
-            formatId={formatId}
-            eraId={eraId}
-            fillContainer
-            compact
-          />
+        <div className="w-full h-full min-h-0 bg-[#181818] flex flex-col items-center justify-center p-1.5 text-center select-none">
+          <span className="text-[9px] font-bold tracking-[0.12em] text-[#E50914] uppercase">
+            ARC
+          </span>
+          <span className="text-[11px] font-extrabold text-[#F5F2EB] tabular-nums">
+            총 {special.episode_count}화
+          </span>
         </div>
-        {tiles.slice(1, 3).map((tile, idx) => (
-          <div key={`${tile.thumbnailUrl}-${idx + 1}`} className="w-full h-full min-h-0">
-            <ThumbnailImage
-              thumbnailUrl={tile.thumbnailUrl}
-              hqThumbnailUrl={tile.hqThumbnailUrl}
-              alt={`${special.title_ko} 썸네일 ${idx + 2}`}
-              badge={`${idx + 2}`}
-              placeholderTitle={special.title_ko}
-              formatId={formatId}
-              eraId={eraId}
-              fillContainer
-              compact
-            />
-          </div>
-        ))}
       </div>
     );
   }
@@ -437,7 +431,7 @@ export function SpecialThumbnailCollage({
   return (
     <div
       data-testid={testId}
-      className={`aspect-video w-full grid grid-cols-2 grid-rows-2 gap-0.5 rounded-lg overflow-hidden border border-white/10 bg-[#181818] ${className}`}
+      className={`aspect-video w-full grid grid-cols-2 grid-rows-2 gap-[2px] rounded-lg overflow-hidden bg-[#181818] ${className}`}
     >
       {tiles.slice(0, 4).map((tile, idx) => (
         <div key={`${tile.thumbnailUrl}-${idx}`} className="w-full h-full min-h-0">

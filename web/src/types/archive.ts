@@ -300,42 +300,74 @@ export interface ArchiveDataset {
   coverageReport: CoverageReport;
 }
 
-export type WatchStatus = 'watched' | 'in_progress' | 'unwatched';
+export type NavTab = 'home' | 'specials' | 'episodes' | 'random';
 
-export interface EpisodeWatchRecord {
-  status: WatchStatus;
-  partProgress: Record<string, boolean>;
-  lastWatchedAt: string | null;
+export type BrowseSortMode = 'chronological' | 'newest' | 'episode_count' | 'availability';
+
+export type SpecialScopeFilter = 'all' | 'multi' | 'single';
+
+export interface BrowseFilterState {
+  query: string;
+  eraId: string;
+  year: number | null;
+  format: string;
+  mood: string;
+  onlyFullAvailable: boolean;
+  specialScope: SpecialScopeFilter;
+  sort: BrowseSortMode;
 }
 
-export interface WatchState {
-  version: 1;
-  episodes: Record<string, EpisodeWatchRecord>;
-  bookmarked: string[];
-  updatedAt: string | null;
+export interface SeriesEntryResolution {
+  special: Special;
+  orderedArc: Episode[];
+  firstEpisode: Episode | undefined;
+  entryEpisode: Episode | undefined;
+  entryPartIndex: number | undefined;
+  totalCount: number;
+  activeEpisode: Episode | undefined;
+  isMultiPart: boolean;
+  isEntryPlayable: boolean;
+  isEntryOriginalFull: boolean;
 }
 
-export interface TasteSelection {
-  answers: Record<string, string[]>;
-  excludeWatched: boolean;
-  onlyOriginalFull: boolean;
-}
-
-export interface TasteRecommendation {
+export interface SeriesEntryUnit {
   kind: 'special' | 'episode';
   id: string;
   title_ko: string;
   summary_ko: string;
-  score: number;
   availability_status: AvailabilityStatus;
-  reasons: string[];
-  reason_summary: string;
-  matched_tags: string[];
+  yearLabel: string;
+  castMembers: string[];
+  primaryFormat: string | undefined;
+  viewingContexts: string[];
+  eraId: string;
   special?: Special;
-  episodes: Episode[];
-  specialEpisodes?: Episode[];
-  entryEpisode?: Episode;
-  resumeEpisode?: Episode;
+  orderedArc: Episode[];
+  entryEpisode: Episode;
+  resolution?: SeriesEntryResolution;
+}
+
+export interface MoodPreset {
+  id: string;
+  label_ko: string;
+  formatIds?: string[];
+  moodIds?: string[];
+  viewingContextIds?: string[];
+  themeIds?: string[];
+}
+
+export interface MoodRecommendation {
+  kind: 'special' | 'episode';
+  id: string;
+  title_ko: string;
+  summary_ko: string;
+  availability_status: AvailabilityStatus;
+  special?: Special;
+  orderedArc: Episode[];
+  entryEpisode: Episode;
+  yearLabel: string;
+  castMembers: string[];
+  unit: SeriesEntryUnit;
 }
 
 export type YouTubeUrlMode = 'https' | 'android_intent';
