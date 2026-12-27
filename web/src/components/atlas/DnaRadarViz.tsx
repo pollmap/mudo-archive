@@ -328,9 +328,15 @@ export function DnaRadarViz({
               );
             })}
 
-            {/* Ring Tick Values along vertical top axis */}
+            {/* Ring Tick Values along vertical top axis (hidden if colliding with focused top vertex label) */}
             {RINGS.map((ringVal) => {
               const pt = polarPoint(-Math.PI / 2, ringVal);
+              const topVertexPos =
+                focusedSeries && focusedSeries.axes[0]
+                  ? polarVertexLabelPoint(axisAngles[0], focusedSeries.axes[0].value)
+                  : null;
+              const collidesWithTopLabel =
+                topVertexPos !== null && Math.abs(pt.y - topVertexPos.y) < 14;
               return (
                 <text
                   key={`tick-${ringVal}`}
@@ -338,6 +344,7 @@ export function DnaRadarViz({
                   y={pt.y + 3}
                   fill="#808080"
                   fontSize={9}
+                  opacity={collidesWithTopLabel ? 0 : 1}
                   className="tabular-nums pointer-events-none"
                 >
                   {ringVal}

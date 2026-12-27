@@ -198,12 +198,19 @@ describe('ArchiveAtlasSection 4-Module Editorial Visualization Suite', () => {
     fireEvent.click(erasModeBtn);
     expect(erasModeBtn.getAttribute('aria-pressed')).toBe('true');
 
-    // 03: MultidimExplorerViz (Korean units, crosshair tags, same-year stepper)
+    // 03: MultidimExplorerViz (Korean units, crosshair tags, non-overlapping axis ticks, same-year stepper)
     const explorer = screen.getByTestId('atlas-4d-explorer');
     expect(explorer.textContent).toContain('03 · ARCHIVE DISTRIBUTION · 292편');
     expect(explorer.textContent).toContain('가로축:');
     expect(explorer.textContent).toContain('세로축:');
     assertNoForbiddenTerms(explorer.textContent ?? '', 'Viz3-initial');
+
+    // Initial selection is sp-money-bag (2008-06-21): nearby 2008 X-tick & 150분 Y-tick must be hidden (opacity=0)
+    const explorerSvgTexts = Array.from(explorer.querySelectorAll('svg text'));
+    const tick150 = explorerSvgTexts.find((el) => el.textContent === '150분');
+    const tick2008 = explorerSvgTexts.find((el) => el.textContent === '2008');
+    expect(tick150?.getAttribute('opacity')).toBe('0');
+    expect(tick2008?.getAttribute('opacity')).toBe('0');
 
     fireEvent.click(within(explorer).getByRole('button', { name: '특집 화수' }));
     expect(explorer.textContent).toContain('특집 화수(제곱근 척도)');

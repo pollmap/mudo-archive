@@ -274,7 +274,24 @@ export function LineageContactAtlas({
                           );
                         }
                       }
-                      const showDesktopYearLabel = minSameLaneGap >= 6.5 && !isSelected;
+                      const selectedIdInTrack =
+                        track.milestones.find(
+                          (item) =>
+                            item.special.special_id ===
+                            selectedLineage?.milestone.special.special_id
+                        );
+                      const selectedPctInTrack = selectedIdInTrack
+                        ? (safePosMap?.get(selectedIdInTrack.special.special_id) ??
+                          Math.max(2.5, Math.min(97.5, selectedIdInTrack.positionPct)))
+                        : null;
+                      const nearSelectedCallout =
+                        selectedIdInTrack !== undefined &&
+                        selectedPctInTrack !== null &&
+                        selectedIdInTrack.lane === m.lane &&
+                        Math.abs(selectedPctInTrack - clampedPct) < 14;
+
+                      const showDesktopYearLabel =
+                        minSameLaneGap >= 6.5 && !isSelected && !nearSelectedCallout;
 
                       return (
                         <div key={m.special.special_id} className="contents">

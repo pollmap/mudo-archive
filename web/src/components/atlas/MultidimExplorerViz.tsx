@@ -468,60 +468,77 @@ export function MultidimExplorerViz({
           aria-label="4차원 아카이브 버블 차트"
           className="w-full h-auto select-none block"
         >
-          {/* Y-Axis Gridlines */}
-          {yScale.ticks.map((tick) => {
-            const y = yScale.toY(tick.value);
-            return (
-              <g key={`y-${tick.value}`}>
-                <line
-                  x1={PAD_L}
-                  y1={y}
-                  x2={SVG_W - PAD_R}
-                  y2={y}
-                  stroke="rgba(245,242,235,0.08)"
-                  strokeWidth={1}
-                />
-                <text
-                  x={PAD_L - 8}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fill="#808080"
-                  fontSize={10}
-                  className="tabular-nums"
-                >
-                  {tick.label}
-                </text>
-              </g>
-            );
-          })}
+          {(() => {
+            const tagCenterY = activePlottedBubble
+              ? Math.max(PAD_T + 8, Math.min(PAD_T + PLOT_H - 8, activePlottedBubble.y))
+              : null;
+            const tagCenterX = activePlottedBubble
+              ? Math.max(PAD_L + 32, Math.min(SVG_W - PAD_R - 32, activePlottedBubble.x))
+              : null;
 
-          {/* X-Axis Year Ticks */}
-          {YEAR_TICKS.map((yr) => {
-            const pct = ((yr - 2005) / 14) * 100;
-            const x = PAD_L + (pct / 100) * PLOT_W;
             return (
-              <g key={`x-${yr}`}>
-                <line
-                  x1={x}
-                  y1={PAD_T}
-                  x2={x}
-                  y2={PAD_T + PLOT_H}
-                  stroke="rgba(245,242,235,0.06)"
-                  strokeWidth={1}
-                />
-                <text
-                  x={x}
-                  y={SVG_H - 12}
-                  textAnchor="middle"
-                  fill={yr === 2012 ? '#F5C518' : '#808080'}
-                  fontSize={10}
-                  className="tabular-nums"
-                >
-                  {yr}
-                </text>
-              </g>
+              <>
+                {/* Y-Axis Gridlines */}
+                {yScale.ticks.map((tick) => {
+                  const y = yScale.toY(tick.value);
+                  const overlapsYTag = tagCenterY !== null && Math.abs(y - tagCenterY) < 15;
+                  return (
+                    <g key={`y-${tick.value}`}>
+                      <line
+                        x1={PAD_L}
+                        y1={y}
+                        x2={SVG_W - PAD_R}
+                        y2={y}
+                        stroke="rgba(245,242,235,0.08)"
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={PAD_L - 8}
+                        y={y + 3.5}
+                        textAnchor="end"
+                        fill="#808080"
+                        fontSize={10}
+                        opacity={overlapsYTag ? 0 : 1}
+                        className="tabular-nums"
+                      >
+                        {tick.label}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* X-Axis Year Ticks */}
+                {YEAR_TICKS.map((yr) => {
+                  const pct = ((yr - 2005) / 14) * 100;
+                  const x = PAD_L + (pct / 100) * PLOT_W;
+                  const overlapsXTag = tagCenterX !== null && Math.abs(x - tagCenterX) < 46;
+                  return (
+                    <g key={`x-${yr}`}>
+                      <line
+                        x1={x}
+                        y1={PAD_T}
+                        x2={x}
+                        y2={PAD_T + PLOT_H}
+                        stroke="rgba(245,242,235,0.06)"
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={x}
+                        y={SVG_H - 12}
+                        textAnchor="middle"
+                        fill={yr === 2012 ? '#F5C518' : '#808080'}
+                        fontSize={10}
+                        opacity={overlapsXTag ? 0 : 1}
+                        className="tabular-nums"
+                      >
+                        {yr}
+                      </text>
+                    </g>
+                  );
+                })}
+              </>
             );
-          })}
+          })()}
 
           {/* Plot Baseline */}
           <line
